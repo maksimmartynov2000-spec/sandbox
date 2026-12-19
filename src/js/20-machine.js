@@ -1,0 +1,144 @@
+// ===================== Машинка: данные и правила сборки =====================
+// Машинка — простой JSON: { cab: [i, j] — клетка кабины, parts: [...] }.
+// Деталь: { t: 'beam'|'spring', a: [i, j], b: [i, j] } · { t: узловая, p: [i, j], d?: 0..3 } · { t: 'plate', c: [i, j] }.
+// Узлы сетки: i = 0…W, j = 0…H; клетки: i = 0…W-1, j = 0…H-1.
+function newMachine(grid) {
+  return { cab: grid && grid.cab ? grid.cab.slice() : [1, 1], parts: [] };
+}
+const mCount = (m) => m.parts.length;
+const sameNode = (a, b) => a[0] === b[0] && a[1] === b[1];
+const edgeLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+// узлы сетки, через которые проходит балка (дырочки планки)
+function edgeNodes(a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = gcd(dx, dy) || 1, out = [];
+  for (let k = 0; k <= n; k++) out.push([a[0] + dx / n * k, a[1] + dy / n * k]);
+  return out;
+}
+
+function partAt(m, t, p) { return m.parts.find((q) => q.t === t && q.p && sameNode(q.p, p)); }
+function slotAt(m, slot, p) { return m.parts.find((q) => q.p && PARTS[q.t].slot === slot && sameNode(q.p, p)); }
+
+// Можно ли поставить деталь: { ok } или { ok: false, why }
+function canPlace(m, part, grid, extra) {
+  const P = PARTS[part.t];
+  if (!P) return { ok: false, why: 'Нет такой детали' };
+  const inNode = (p) => p[0] >= 0 && p[1] >= 0 && p[0] <= grid.W && p[1] <= grid.H;
+  if (P.kind === 'edge') {
+    if (!inNode(part.a) || !inNode(part.b)) return { ok: false, why: 'За пределами сетки' };
+    if (sameNode(part.a, part.b)) return { ok: false, why: 'Нужны две разные точки' };
+    if (edgeLen(part.a, part.b) > P.max + 0.01) return { ok: false, why: `${P.name} — не длиннее ${P.max} клеток` };
+    if (m.parts.some((q) => q.a && ((sameNode(q.a, part.a) && sameNode(q.b, part.b)) || (sameNode(q.a, part.b) && sameNode(q.b, part.a)))))
+      return { ok: false, why: 'Здесь уже есть деталь' };
+    return { ok: true };
+  }
+  if (P.kind === 'cell') {
+    const c = part.c;
+    if (c[0] < 0 || c[1] < 0 || c[0] >= grid.W || c[1] >= grid.H) return { ok: false, why: 'За пределами сетки' };
+    if (sameNode(c, m.cab)) return { ok: false, why: 'Здесь кабина' };
+    if (m.parts.some((q) => q.c && sameNode(q.c, c))) return { ok: false, why: 'Здесь уже есть пластина' };
+    return { ok: true };
+  }
+  if (!inNode(part.p)) return { ok: false, why: 'За пределами сетки' };
+  if (part.t === 'motor') {
+    if (!slotAt(m, 'wheel', part.p)) return { ok: false, why: 'Мотор ставится на колесо' };
+    if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
+    return { ok: true };
+  }
+  if (slotAt(m, P.slot, part.p)) {
+    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят' }[P.slot];
+    return { ok: false, why };
+  }
+  return { ok: true };
+}
+
+// Поставить деталь (с проверкой). Возвращает { ok, why }.
+function placePart(m, part, grid) {
+  const r = canPlace(m, part, grid);
+  if (r.ok) m.parts.push(plain(part));
+  return r;
+}
+
+// Убрать деталь. С колесом уходит и его мотор.
+function removePart(m, part) {
+  const i = m.parts.indexOf(part);
+  if (i < 0) return;
+  m.parts.splice(i, 1);
+  if (PARTS[part.t].slot === 'wheel') {
+    const mo = partAt(m, 'motor', part.p);
+    if (mo) m.parts.splice(m.parts.indexOf(mo), 1);
+  }
+}
+
+// Подогнать машинку под сетку уровня: убрать то, что вылезает, и детали, которых нет в уровне.
+function fitMachine(m, grid, allowed) {
+  const out = { cab: m.cab.slice(), parts: [] };
+  if (out.cab[0] >= grid.W || out.cab[1] >= grid.H) out.cab = grid.cab.slice();
+  for (const q of m.parts) {
+    if (allowed && !allowed.includes(q.t)) continue;
+    placePart(out, q, grid);
+  }
+  return out;
+}
+
+// Ближайшая к точке деталь (для ластика и поворота ракеты): x, y — в клетках
+function partHit(m, x, y, tol) {
+  let best = null, bd = tol;
+  const consider = (q, d) => { if (d < bd) { bd = d; best = q; } };
+  for (const q of m.parts) {
+    const P = PARTS[q.t];
+    if (P.kind === 'node') {
+      // мотор «ближе» колеса — чтобы его можно было снять отдельно
+      const r = q.t === 'motor' ? 0 : q.t === 'big' ? 0.25 : 0.1;
+      consider(q, Math.max(0, Math.hypot(x - q.p[0], y - q.p[1]) - r));
+    } else if (P.kind === 'edge') {
+      const ax = q.a[0], ay = q.a[1], bx = q.b[0], by = q.b[1];
+      const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2, 0, 1);
+      consider(q, Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay))) + 0.05);
+    } else {
+      const cx = q.c[0] + 0.5, cy = q.c[1] + 0.5;
+      consider(q, Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= 0.5 ? 0.3 : 9);
+    }
+  }
+  return best;
+}
+
+// Габариты машинки в клетках (для показа и для подъёма над землёй)
+function machineBox(m) {
+  let x0 = m.cab[0], y0 = m.cab[1], x1 = m.cab[0] + 1, y1 = m.cab[1] + 1;
+  const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+  for (const q of m.parts) {
+    if (q.a) { add(q.a[0], q.a[1], 0.11); add(q.b[0], q.b[1], 0.11); }
+    else if (q.c) { add(q.c[0], q.c[1], 0); add(q.c[0] + 1, q.c[1] + 1, 0); }
+    else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
+    else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
+    else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
+  }
+  return { x0, y0, x1, y1 };
+}
+
+// Самая высокая точка машинки над столбцом [x, x+1] — сюда кладут груз
+function topAt(m, x) {
+  let top = -Infinity;
+  const over = (a, b) => b > x + 0.05 && a < x + 0.95;
+  if (over(m.cab[0], m.cab[0] + 1)) top = Math.max(top, m.cab[1] + 1);
+  for (const q of m.parts) {
+    if (q.c && over(q.c[0], q.c[0] + 1)) top = Math.max(top, q.c[1] + 1);
+    else if (q.a) {
+      const lo = Math.min(q.a[0], q.b[0]), hi = Math.max(q.a[0], q.b[0]);
+      if (!over(lo - 0.11, hi + 0.11)) continue;
+      if (hi === lo) { top = Math.max(top, Math.max(q.a[1], q.b[1]) + 0.11); continue; }
+      // высота отрезка на краях и середине столбца
+      for (const xs of [x + 0.05, x + 0.5, x + 0.95]) {
+        if (xs < lo || xs > hi) continue;
+        const t = (xs - q.a[0]) / (q.b[0] - q.a[0]);
+        top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
+      }
+    } else if (q.p) {
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : 0;
+      if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
+    }
+  }
+  return top;
+}

@@ -1,0 +1,114 @@
+// ===================== Интерфейс =====================
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const UI = { view: 'home', mode: null, lv: null, g: null, sheet: false, touchAt: 0 };
+
+const ICO = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" class="f"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>'
+};
+const starSvg = (on) => `<svg class="st${on ? ' on' : ''}" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
+const MODES = {
+  drive: { name: 'Водитель', sub: 'Собрать и провести самому: газ, назад, «штучки»' },
+  auto: { name: 'Автопилот', sub: 'Машинка едет сама — всё решает конструкция' }
+};
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень' };
+
+let toastTm = 0;
+function toast(text, ms) {
+  const el = $('#toast'); el.textContent = text; el.hidden = false;
+  requestAnimationFrame(() => el.classList.add('on'));
+  clearTimeout(toastTm); toastTm = setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 250); }, ms || 2000);
+}
+function sheet(html, onClick) {
+  const sh = $('#sheet'), veil = $('#veil');
+  sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true;
+  sh.onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'close') closeSheet(); else if (onClick) onClick(b.dataset.act, b); };
+  veil.onclick = closeSheet;
+}
+function closeSheet() { $('#sheet').hidden = true; $('#veil').hidden = true; UI.sheet = false; }
+
+// ---------- экраны меню ----------
+function show(view) {
+  UI.view = view;
+  const game = view === 'game';
+  $('#game').hidden = !game; $('#app').hidden = game;
+  document.body.classList.toggle('in-game', game);
+  if (!game) { gameStop(); }
+}
+function logoSvg() {
+  return `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#F2B630" stroke="#C68E17" stroke-width="4"/>
+  <path d="M60 24l31 18v36L60 96 29 78V42z" fill="#C5CAD1" stroke="#7D848E" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="48" cy="56" r="7" fill="#fff"/><circle cx="72" cy="56" r="7" fill="#fff"/><circle cx="49.5" cy="56.5" r="4" fill="#2B2D31"/><circle cx="73.5" cy="56.5" r="4" fill="#2B2D31"/>
+  <path d="M50 72q10 7 20 0" fill="none" stroke="#2B2D31" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+}
+function renderHome() {
+  show('home');
+  const card = (mode) => {
+    const n = LEVELS[mode].length, st = starTotal(mode);
+    return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
+      <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
+      <span class="mc-t"><b>${MODES[mode].name}</b><small>${MODES[mode].sub}</small></span>
+      <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
+  };
+  $('#app').innerHTML = `<div class="home">
+    <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <div class="hero">${logoSvg()}<h1>Болтик</h1><p>Собери машинку из деталей — и вперёд</p></div>
+    <div class="mcards">${card('drive')}${card('auto')}
+      <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b><small>Все детали, свои трассы, без правил</small></span><span class="mc-s"></span></button>
+    </div></div>`;
+}
+function renderLevels(mode) {
+  UI.mode = mode;
+  show('levels');
+  const list = LEVELS[mode];
+  let tiles = '';
+  for (const lv of list) {
+    const open = levelOpen(mode, lv.i), st = starsOf(mode, lv.i);
+    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}" data-act="level" data-i="${lv.i}" ${open ? '' : 'aria-disabled="true"'}>
+      <b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+  }
+  $('#app').innerHTML = `<div class="levels">
+    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span class="hs">${starSvg(true)} ${starTotal(mode)}</span></header>
+    <p class="lsub">${MODES[mode].sub}</p>
+    <div class="lgrid">${tiles}</div>
+    <p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p></div>`;
+}
+function renderSettings() {
+  const th = store.get('theme', 'auto');
+  sheet(`<h3>Настройки</h3>
+    <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
+    <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
+    <div class="set-row"><span>Прогресс</span><button type="button" class="btn ghost danger" data-act="reset">Сбросить звёзды</button></div>
+    <p class="ver">Версия ${esc(BUILD || '—')}</p>
+    <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
+    if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
+    else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
+    else if (act === 'reset') {
+      if (b.dataset.armed) { store.set('prog', { drive: {}, auto: {} }); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
+    }
+  });
+}
+
+$('#app').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  sndUnlock();
+  const a = b.dataset.act;
+  if (a === 'mode') renderLevels(b.dataset.m);
+  else if (a === 'home') renderHome();
+  else if (a === 'settings') renderSettings();
+  else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
+  else if (a === 'sandbox') renderSandbox();
+  else if (typeof sandboxAct === 'function') sandboxAct(a, b);
+});

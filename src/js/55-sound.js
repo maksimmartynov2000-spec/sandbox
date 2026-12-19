@@ -1,0 +1,58 @@
+// ===================== Звук: синтезированный (Web Audio), без файлов =====================
+const SND = { ctx: null, on: true, motor: null, rocket: null };
+function sndInit() {
+  if (SND.ctx || !SND.on) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try { SND.ctx = new AC(); } catch (e) { SND.ctx = null; }
+}
+function sndUnlock() { sndInit(); if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume().catch(() => {}); }
+function tone(f, dur, type, vol, f2, delay) {
+  if (!SND.on || !SND.ctx) return;
+  const c = SND.ctx, t = c.currentTime + (delay || 0);
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBuf() {
+  const c = SND.ctx, b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+  let s = 7; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
+  return b;
+}
+function sfx(name) {
+  if (!SND.on) return;
+  sndInit(); if (!SND.ctx) return;
+  if (name === 'put') { tone(1400, 0.05, 'square', 0.05, 900); tone(320, 0.06, 'triangle', 0.08, 200); }
+  else if (name === 'del') tone(500, 0.08, 'triangle', 0.08, 220);
+  else if (name === 'turn') tone(900, 0.05, 'square', 0.04, 1200);
+  else if (name === 'no') { tone(160, 0.14, 'square', 0.05, 120); }
+  else if (name === 'star') [880, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.1, 0, i * 0.07));
+  else if (name === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.26, 'triangle', 0.12, 0, i * 0.11));
+  else if (name === 'fail') [392, 330, 262].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, 0, i * 0.13));
+  else if (name === 'go') tone(440, 0.12, 'triangle', 0.08, 660);
+}
+// мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда
+function sndLoop(motorRate, rocketOn) {
+  if (!SND.on || !SND.ctx) { sndStop(); return; }
+  const c = SND.ctx;
+  if (!SND.motor) {
+    const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0;
+    o.connect(f); f.connect(g); g.connect(c.destination); o.start();
+    SND.motor = { o, g };
+    const n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+    n.buffer = noiseBuf(); n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.7; ng.gain.value = 0;
+    n.connect(nf); nf.connect(ng); ng.connect(c.destination); n.start();
+    SND.rocket = { n, g: ng };
+  }
+  const t = c.currentTime;
+  SND.motor.o.frequency.setTargetAtTime(45 + Math.min(motorRate, 30) * 5, t, 0.08);
+  SND.motor.g.gain.setTargetAtTime(motorRate > 0.2 ? 0.035 : 0.0, t, 0.1);
+  SND.rocket.g.gain.setTargetAtTime(rocketOn ? 0.09 : 0, t, 0.05);
+}
+function sndStop() {
+  if (SND.motor) { try { SND.motor.o.stop(); SND.rocket.n.stop(); } catch (e) { /* уже остановлен */ } }
+  SND.motor = null; SND.rocket = null;
+}

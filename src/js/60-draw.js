@@ -1,0 +1,267 @@
+// ===================== Рисунок: металлический конструктор =====================
+// Все функции рисуют в координатах сетки/мира (метры, ось y вверх); масштаб задаёт вызывающий.
+const COL = {
+  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
+  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
+};
+const PAINT = {
+  beam: '#D9443A', beamEdge: '#A8322B', plate: '#3D70B8', plateEdge: '#2B5590', cab: '#F2B630', cabEdge: '#C68E17',
+  steel: '#C5CAD1', steelEdge: '#7D848E', tire: '#2F3237', tireEdge: '#1E2024', hub: '#F2B630', hubEdge: '#B9861A',
+  weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
+  crate: '#C99659', crateEdge: '#8F6534', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
+};
+let THEME_COL = COL.light;
+
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+function disc(c, x, y, r, fill, stroke, lw) {
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 0.04; c.stroke(); }
+}
+
+// --- детали (в координатах сетки) ---
+function drawBeam(c, a, b, color, edge) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), w = PHYS.beamW;
+  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+  rrect(c, -w / 2, -w / 2, L + w, w, w / 2);
+  c.fillStyle = color || PAINT.beam; c.fill();
+  c.strokeStyle = edge || PAINT.beamEdge; c.lineWidth = 0.035; c.stroke();
+  // дырочки на каждом узле сетки, через который идёт балка
+  const n = gcd(b[0] - a[0], b[1] - a[1]) || 1;
+  for (let k = 0; k <= n; k++) disc(c, L * k / n, 0, 0.045, THEME_COL.hole);
+  c.restore();
+}
+function drawPlate(c, x, y) {
+  rrect(c, x + 0.02, y + 0.02, 0.96, 0.96, 0.1);
+  c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
+  for (const [dx, dy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) disc(c, x + dx, y + dy, 0.05, 'rgba(0,0,0,.25)');
+}
+function drawCab(c, x, y, face) {
+  rrect(c, x + 0.05, y + 0.05, 0.9, 0.9, 0.16);
+  c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.04; c.stroke();
+  // Болтик: шестигранная головка болта с глазами
+  const cx = x + 0.5, cy = y + 0.52, r = 0.3;
+  c.beginPath();
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  c.closePath(); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.03; c.stroke();
+  const blink = face && face.blink;
+  for (const s of [-1, 1]) {
+    if (blink) { c.beginPath(); c.moveTo(cx + s * 0.11 - 0.04, cy + 0.04); c.lineTo(cx + s * 0.11 + 0.04, cy + 0.04); c.strokeStyle = '#2B2D31'; c.lineWidth = 0.025; c.stroke(); }
+    else { disc(c, cx + s * 0.11, cy + 0.05, 0.05, '#fff'); disc(c, cx + s * 0.11 + 0.012, cy + 0.045, 0.028, '#2B2D31'); }
+  }
+  c.beginPath();
+  if (face && face.sad) c.arc(cx, cy - 0.17, 0.07, 0.25 * Math.PI, 0.75 * Math.PI);
+  else c.arc(cx, cy - 0.04, 0.08, 1.2 * Math.PI, 1.8 * Math.PI);
+  c.strokeStyle = '#2B2D31'; c.lineWidth = 0.025; c.lineCap = 'round'; c.stroke();
+}
+function drawWeight(c, x, y) {
+  c.beginPath(); c.moveTo(x - 0.3, y - 0.3); c.lineTo(x + 0.3, y - 0.3); c.lineTo(x + 0.22, y + 0.2); c.lineTo(x - 0.22, y + 0.2); c.closePath();
+  c.fillStyle = PAINT.weight; c.fill(); c.strokeStyle = PAINT.weightEdge; c.lineWidth = 0.03; c.stroke();
+  c.beginPath(); c.arc(x, y + 0.22, 0.1, Math.PI, 0, true); c.strokeStyle = PAINT.weight; c.lineWidth = 0.06; c.stroke();
+  disc(c, x, y, 0.05, THEME_COL.hole);
+}
+function drawRocket(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0];
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) {
+    const fl = 0.45 + 0.2 * Math.sin(t * 60) + 0.1 * Math.sin(t * 37);
+    c.beginPath(); c.moveTo(-0.4, 0.13); c.lineTo(-0.4 - fl, 0); c.lineTo(-0.4, -0.13); c.closePath(); c.fillStyle = '#F2B630'; c.fill();
+    c.beginPath(); c.moveTo(-0.4, 0.07); c.lineTo(-0.4 - fl * 0.55, 0); c.lineTo(-0.4, -0.07); c.closePath(); c.fillStyle = '#FFF4D6'; c.fill();
+  }
+  // корпус, нос, стабилизаторы
+  c.beginPath(); c.moveTo(-0.42, 0.24); c.lineTo(-0.25, 0.13); c.lineTo(-0.25, -0.13); c.lineTo(-0.42, -0.24); c.closePath(); c.fillStyle = PAINT.rocketEdge; c.fill();
+  rrect(c, -0.42, -0.15, 0.62, 0.3, 0.06); c.fillStyle = PAINT.rocket; c.fill(); c.strokeStyle = PAINT.rocketEdge; c.lineWidth = 0.03; c.stroke();
+  c.beginPath(); c.moveTo(0.2, 0.15); c.quadraticCurveTo(0.42, 0.1, 0.47, 0); c.quadraticCurveTo(0.42, -0.1, 0.2, -0.15); c.closePath(); c.fillStyle = '#F7F3EA'; c.fill(); c.strokeStyle = PAINT.rocketEdge; c.stroke();
+  disc(c, 0, 0, 0.045, THEME_COL.hole);
+  c.restore();
+}
+function drawWing(c, x, y) {
+  c.beginPath(); c.moveTo(x - 1, y); c.quadraticCurveTo(x - 0.6, y + 0.16, x + 0.1, y + 0.11); c.quadraticCurveTo(x + 0.8, y + 0.05, x + 1, y - 0.02);
+  c.quadraticCurveTo(x, y - 0.08, x - 1, y); c.closePath();
+  c.fillStyle = PAINT.wing; c.fill(); c.strokeStyle = PAINT.wingEdge; c.lineWidth = 0.03; c.stroke();
+  disc(c, x, y + 0.03, 0.045, THEME_COL.hole);
+}
+function drawWheel(c, x, y, r, ang, motor, t) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  disc(c, 0, 0, r, PAINT.tire, PAINT.tireEdge, 0.04);
+  // протектор
+  c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 0.05;
+  const n = r > 0.7 ? 14 : 9;
+  for (let k = 0; k < n; k++) { const a = k * Math.PI * 2 / n; c.beginPath(); c.moveTo(Math.cos(a) * (r - 0.03), Math.sin(a) * (r - 0.03)); c.lineTo(Math.cos(a) * (r - 0.11), Math.sin(a) * (r - 0.11)); c.stroke(); }
+  const h = r * 0.56;
+  if (motor) {
+    // шестерёнка мотора
+    c.beginPath();
+    for (let k = 0; k < 20; k++) { const a = k * Math.PI / 10, R = k % 2 ? h + 0.07 : h + 0.13; c.lineTo(Math.cos(a) * R, Math.sin(a) * R); }
+    c.closePath(); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.025; c.stroke();
+  }
+  disc(c, 0, 0, h, PAINT.hub, PAINT.hubEdge, 0.03);
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; disc(c, Math.cos(a) * h * 0.58, Math.sin(a) * h * 0.58, h * 0.16, 'rgba(0,0,0,.22)'); }
+  disc(c, 0, 0, 0.075, PAINT.steel, PAINT.steelEdge, 0.02);
+  c.restore();
+}
+function drawSpring(c, a, b) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return;
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+  const e = Math.min(0.18, L * 0.2), n = Math.max(4, Math.round(L * 5));
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(e, 0);
+  for (let k = 0; k < n; k++) c.lineTo(e + (L - 2 * e) * (k + 0.5) / n, k % 2 ? -0.12 : 0.12);
+  c.lineTo(L - e, 0); c.lineTo(L, 0);
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.07; c.lineJoin = 'round'; c.stroke();
+  c.strokeStyle = PAINT.steel; c.lineWidth = 0.035; c.stroke();
+  disc(c, 0, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02); disc(c, L, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
+  c.restore();
+}
+function drawBolt(c, x, y, hinge) {
+  if (hinge) { disc(c, x, y, 0.15, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.06, PAINT.steelEdge); return; }
+  disc(c, x, y, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
+}
+function drawBalloon(c, ax, ay, bx, by, i) {
+  c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + bx) / 2 + 0.1, (ay + by) / 2, bx, by - 0.4);
+  c.strokeStyle = THEME_COL.text; c.globalAlpha = 0.5; c.lineWidth = 0.025; c.stroke(); c.globalAlpha = 1;
+  c.beginPath(); c.ellipse(bx, by, 0.36, 0.44, 0, 0, Math.PI * 2);
+  const col = PAINT.balloons[i % PAINT.balloons.length];
+  c.fillStyle = col; c.fill();
+  c.beginPath(); c.moveTo(bx - 0.06, by - 0.47); c.lineTo(bx + 0.06, by - 0.47); c.lineTo(bx, by - 0.42); c.closePath(); c.fill();
+  c.beginPath(); c.ellipse(bx - 0.12, by + 0.15, 0.07, 0.12, -0.5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
+}
+function drawCrate(c, x, y, ang, ghost) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  if (ghost) { c.globalAlpha = 0.45; c.setLineDash([0.08, 0.06]); }
+  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.crate; c.fill(); c.strokeStyle = PAINT.crateEdge; c.lineWidth = 0.04; c.stroke();
+  c.beginPath(); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.moveTo(-0.3, 0.3); c.lineTo(0.3, -0.3); c.stroke();
+  c.restore();
+}
+function drawTarget(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -0.12, -1.2, 0.24, 1.9, 0.05); c.fillStyle = '#B08A5C'; c.fill();
+  disc(c, 0, 0.75, 0.45, '#F7F3EA', '#B4392F', 0.05); disc(c, 0, 0.75, 0.3, '#D9443A'); disc(c, 0, 0.75, 0.16, '#F7F3EA'); disc(c, 0, 0.75, 0.07, '#D9443A');
+  c.restore();
+}
+function starPath(c, x, y, R, rot) {
+  c.beginPath();
+  for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + rot + k * Math.PI / 5, r = k % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  c.closePath();
+}
+function drawStar(c, x, y, t) {
+  const yy = y + Math.sin(t * 2.4) * 0.08;
+  starPath(c, x, yy, 0.42, Math.sin(t * 1.3) * 0.15);
+  c.fillStyle = PAINT.star; c.fill(); c.strokeStyle = PAINT.starEdge; c.lineWidth = 0.05; c.lineJoin = 'round'; c.stroke();
+}
+function drawFlag(c, x, y) {
+  c.fillStyle = THEME_COL.text; c.fillRect(x - 0.04, y, 0.08, 3.2);
+  const w = 1.3, h = 0.8, n = 4, m = 3;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    c.fillStyle = (i + j) % 2 ? '#2B2D31' : '#F7F3EA';
+    c.fillRect(x + 0.04 + i * w / n, y + 3.2 - (j + 1) * h / m, w / n, h / m);
+  }
+  c.strokeStyle = '#2B2D31'; c.lineWidth = 0.03; c.strokeRect(x + 0.04, y + 3.2 - h, w, h);
+}
+function drawZone(c, z, lo, hi, t) {
+  c.fillStyle = 'rgba(242,182,48,.13)'; c.fillRect(z[0], lo - 2, z[1] - z[0], hi - lo + 30);
+  c.strokeStyle = 'rgba(242,182,48,.55)'; c.lineWidth = 0.05; c.setLineDash([0.25, 0.2]);
+  c.beginPath(); c.moveTo(z[0], lo - 2); c.lineTo(z[0], hi + 28); c.stroke(); c.setLineDash([]);
+}
+function boltIcon(c, x, y, s) { // молния
+  c.beginPath(); c.moveTo(x + 0.1 * s, y + 0.5 * s); c.lineTo(x - 0.22 * s, y - 0.05 * s); c.lineTo(x + 0.02 * s, y - 0.05 * s);
+  c.lineTo(x - 0.1 * s, y - 0.5 * s); c.lineTo(x + 0.22 * s, y + 0.07 * s); c.lineTo(x - 0.02 * s, y + 0.07 * s); c.closePath();
+  c.fillStyle = PAINT.star; c.fill(); c.strokeStyle = PAINT.starEdge; c.lineWidth = 0.04; c.stroke();
+}
+
+// --- земля ---
+function drawTrack(c, tr, x0, x1) {
+  const deep = tr.lo - PIT - 5;
+  for (const s of tr.segs) {
+    c.beginPath(); c.moveTo(s[0][0], deep);
+    for (const p of s) c.lineTo(p[0], p[1]);
+    c.lineTo(s[s.length - 1][0], deep); c.closePath();
+    c.fillStyle = THEME_COL.ground; c.fill();
+  }
+  // слой поглубже
+  c.save();
+  for (const s of tr.tops) {
+    c.beginPath(); c.moveTo(s[0][0], s[0][1] - 0.6);
+    for (const p of s) c.lineTo(p[0], p[1] - 0.6);
+    c.strokeStyle = THEME_COL.groundDeep; c.lineWidth = 0.12; c.stroke();
+  }
+  for (const s of tr.tops) {
+    c.beginPath(); c.moveTo(s[0][0], s[0][1]);
+    for (const p of s) c.lineTo(p[0], p[1]);
+    c.strokeStyle = THEME_COL.groundTop; c.lineWidth = 0.2; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+  }
+  c.restore();
+}
+
+// --- машинка по данным (в мастерской) ---
+function drawMachine(c, m, opts) {
+  opts = opts || {};
+  const el = machineGeom(m);
+  const hinges = new Set(m.parts.filter((q) => q.t === 'hinge').map((q) => nkey(q.p[0], q.p[1])));
+  // шары — за машинкой
+  let bi = 0;
+  for (const q of m.parts) if (q.t === 'balloon') drawBalloon(c, q.p[0], q.p[1], q.p[0] + 0.05, q.p[1] + 1.6, bi++);
+  drawElems(c, el, opts);
+  for (const q of m.parts) if (q.t === 'spring') drawSpring(c, q.a, q.b);
+  for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
+  drawBolts(c, el, hinges, true);
+}
+function drawElems(c, el, opts) {
+  const ord = { plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, cab: 5 };
+  const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
+  for (const e of list) {
+    if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
+    else if (e.k === 'beam') drawBeam(c, e.q.a, e.q.b);
+    else if (e.k === 'cab') { const b = e.f.box; drawCab(c, b[0] - 0.5, b[1] - 0.5, opts.face); }
+    else if (e.k === 'weight') drawWeight(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'rocket') drawRocket(c, e.q.p[0], e.q.p[1], e.q.d, opts.fire && opts.fire.has(e.q), opts.t || 0);
+    else if (e.k === 'wing') drawWing(c, e.q.p[0], e.q.p[1]);
+  }
+}
+function drawBolts(c, el, hinges, all) {
+  const cnt = new Map();
+  for (const e of el) for (const k of e.nodes) cnt.set(k, (cnt.get(k) || 0) + 1);
+  for (const [k, n] of cnt) if (n > 1 && !hinges.has(k)) { const [i, j] = unkey(k); drawBolt(c, i, j); }
+  for (const k of hinges) if (all || cnt.has(k)) { const [i, j] = unkey(k); drawBolt(c, i, j, true); }
+}
+
+// --- машинка в заезде (по телам физики) ---
+function drawSim(c, S) {
+  const t = S.t;
+  const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
+  const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
+  // шары
+  S.balloons.forEach((b, i) => {
+    if (!b.body) return;
+    const p = b.body.getWorldPoint(b.lp), v = b.body.getLinearVelocity();
+    b.sway += (clamp(-v.x * 0.08, -0.6, 0.6) - b.sway) * 0.08;
+    drawBalloon(c, p.x, p.y, p.x + b.sway, p.y + 1.6 - Math.abs(b.sway) * 0.3, i);
+  });
+  for (const { body, draw } of S.bodies) {
+    const p = body.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
+    drawElems(c, draw, { fire, t, face });
+    c.restore();
+  }
+  for (const s of S.springs) {
+    if (!s.joint) { drawSpring(c, [S.X0 + s.q.a[0], S.Y0 + s.q.a[1]], [S.X0 + s.q.b[0], S.Y0 + s.q.b[1]]); continue; }
+    let A, B;
+    if (s.susp) { A = s.a.getWorldPoint(s.la); B = s.b.getPosition(); }
+    else { A = s.joint.getAnchorA(); B = s.joint.getAnchorB(); }
+    drawSpring(c, [A.x, A.y], [B.x, B.y]);
+  }
+  for (const w of S.wheels) { const p = w.body.getPosition(); drawWheel(c, p.x, p.y, w.r, w.body.getAngle(), w.motor); }
+  // болты и шарниры — поверх
+  for (const { body, draw } of S.bodies) {
+    const p = body.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
+    drawBolts(c, draw, S.hingeSet);
+    c.restore();
+  }
+}

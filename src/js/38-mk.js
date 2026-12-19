@@ -1,0 +1,18 @@
+// ===================== Короткая запись машинки (для уровней и эталонных решений) =====================
+// mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
+//   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
+//   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло (одна точка); p — пластина (клетка).
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', p: 'plate' };
+function mkM(cab, spec) {
+  const m = { cab: cab.slice(), parts: [] };
+  for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {
+    const [c, ...n] = s.split(/\s+/);
+    const t = MK[c], v = n.map(Number);
+    if (!t) throw new Error('mkM: ' + s);
+    const P = PARTS[t];
+    if (P.kind === 'edge') m.parts.push({ t, a: [v[0], v[1]], b: [v[2], v[3]] });
+    else if (P.kind === 'cell') m.parts.push({ t, c: [v[0], v[1]] });
+    else m.parts.push(t === 'rocket' ? { t, p: [v[0], v[1]], d: v[2] || 0 } : { t, p: [v[0], v[1]] });
+  }
+  return m;
+}

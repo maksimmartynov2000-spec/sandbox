@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="app-build" content="dev">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15181D" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Болтик">
+<meta name="application-name" content="Болтик">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Болтик</title>
+<!--
+  Болтик — игра: собрать машинку из деталей конструктора и доехать до флага.
+  Этот файл собран из исходников в src/ командой python3 tools/build.py — руками его не править.
+  Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py,
+  а приложение сравнивает её со свежим index.html на сайте и обновляется само.
+  Физика — planck.js (MIT, © Erin Catto, Ali Shakiba), встроена ниже отдельным скриптом.
+-->
+<script>try{var t=JSON.parse(localStorage.getItem('btk:theme')||'"auto"');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/*@CSS@*/
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="game" hidden>
+  <canvas id="cv"></canvas>
+  <header class="gbar">
+    <button type="button" class="ib" id="gBack" aria-label="Назад"></button>
+    <div class="gtitle"><b id="gTitle"></b><small id="gTask"></small></div>
+    <div class="gtools" id="gTools"></div>
+  </header>
+  <div class="pal" id="pal"></div>
+  <div class="gfoot" id="gFoot"></div>
+  <div class="gnote" id="gNote" hidden></div>
+  <div class="gres" id="gRes" hidden></div>
+</div>
+<div class="veil" id="veil" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+/*@PLANCK@*/
+</script>
+<script>
+'use strict';
+/*@JS@*/
+</script>
+</body>
+</html>

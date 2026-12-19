@@ -1,0 +1,221 @@
+// ===================== Игра: мастерская и заезд =====================
+// G — текущая игра: { mode, lv, grid, m, undo, tool, phase: 'build'|'run', S, cam, … }
+const BUILD_Y = 1.1;    // где стоит сетка мастерской над землёй (метры)
+let G = null;
+
+function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab }; }
+function machineKey(G) { return G.sbx ? null : 'm:' + G.mode + ':' + G.lv.i; }
+
+function openLevel(mode, i) {
+  const lv = LEVELS[mode][i - 1];
+  const grid = levelGrid(lv);
+  // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
+  const saved = store.get('m:' + mode + ':' + i, null) || (i > 1 ? store.get('m:' + mode + ':' + (i - 1), null) : null);
+  const m = saved ? fitMachine(saved, grid, lv.parts) : newMachine(grid);
+  gameStart({ mode, lv, grid, m, parts: lv.parts });
+}
+
+function gameStart(o) {
+  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
+  show('game');
+  buildPalette();
+  setPhase('build');
+  const seen = store.get('seen', {});
+  const sk = G.sbx ? null : G.mode + G.lv.i;
+  if (sk && !seen[sk] && (G.lv.hint || G.lv.nw)) showNote();
+  else hideNote();
+  resize();
+  loop();
+}
+function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } }
+
+// ---------- шапка, палитра, подвал ----------
+function partsLine() {
+  if (G.sbx) return 'Деталей: ' + mCount(G.m);
+  return `${TASK_TXT[G.lv.task]} · деталей ${mCount(G.m)}${G.lv.lim ? ' из ' + G.lv.lim : ''}`;
+}
+function setPhase(ph) {
+  G.phase = ph;
+  const build = ph === 'build';
+  $('#game').dataset.phase = ph;
+  $('#gTitle').textContent = G.sbx ? 'Песочница · ' + G.trackName : `${G.lv.i}. ${G.lv.n}`;
+  $('#gTask').textContent = partsLine();
+  const tools = build
+    ? `<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">${ICO.eye}</button>
+       <button type="button" class="ib" data-g="undo" aria-label="Отменить" title="Отменить">${ICO.undo}</button>
+       <button type="button" class="ib" data-g="clear" aria-label="Очистить" title="Очистить">${ICO.trash}</button>
+       ${G.sbx ? `<button type="button" class="ib" data-g="save" aria-label="Сохранить машинку" title="Сохранить машинку">${ICO.save}</button>` : `<button type="button" class="ib" data-g="info" aria-label="Задание и детали" title="Задание и детали">${ICO.info}</button>`}`
+    : `<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>`;
+  $('#gTools').innerHTML = tools;
+  $('#gBack').setAttribute('aria-label', build ? 'Назад' : 'В мастерскую');
+  $('#gBack').innerHTML = build ? ICO.back : ICO.wrench;
+  $('#pal').hidden = !build;
+  const foot = $('#gFoot');
+  if (build) foot.innerHTML = `<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`;
+  else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
+  else {
+    const gad = G.m.parts.some((q) => q.t === 'rocket');
+    foot.innerHTML = `<div class="ctl l"><button type="button" class="pad" data-pad="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+      <div class="ctl r">${gad ? '<button type="button" class="pad gad" data-pad="gad" aria-label="Штучки"><svg viewBox="0 0 24 24"><path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/></svg></button>' : ''}
+      <button type="button" class="pad gas" data-pad="gas" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
+    bindPads();
+  }
+  $('#gRes').hidden = true;
+  if (!build) hideNote();
+  G.dirty = true;
+}
+function buildPalette() {
+  const ids = G.parts.slice();
+  const items = ids.map((t) => ({ t, n: PARTS[t].name }));
+  items.push({ t: 'cab', n: 'Кабина' }, { t: 'erase', n: 'Ластик' });
+  $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="88" height="88" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
+  $('#pal').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
+}
+function drawIcon(cv) {
+  const t = cv.dataset.ico, c = cv.getContext('2d');
+  c.clearRect(0, 0, 88, 88);
+  c.setTransform(44, 0, 0, -44, 44, 44); // 1 клетка = 44 px (иконка 2×2 клетки), y вверх
+  c.lineCap = 'round';
+  if (t === 'beam') drawBeam(c, [-0.75, -0.55], [0.75, 0.55]);
+  else if (t === 'wheel') drawWheel(c, 0, 0, 0.6, 0.3, false);
+  else if (t === 'big') drawWheel(c, 0, 0, 0.85, 0.3, false);
+  else if (t === 'motor') { drawWheel(c, 0, 0, 0.62, 0.3, true); }
+  else if (t === 'weight') { c.save(); c.scale(1.4, 1.4); drawWeight(c, 0, -0.03); c.restore(); }
+  else if (t === 'hinge') { drawBeam(c, [-0.75, -0.3], [0, 0.1]); drawBeam(c, [0, 0.1], [0.7, -0.45]); c.save(); c.scale(1.6, 1.6); drawBolt(c, 0, 0.0625, true); c.restore(); }
+  else if (t === 'spring') drawSpring(c, [-0.7, -0.5], [0.7, 0.5]);
+  else if (t === 'rocket') { c.save(); c.scale(1.4, 1.4); drawRocket(c, 0.05, 0, 0, false, 0); c.restore(); }
+  else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
+  else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'erase') {
+    c.save(); c.rotate(-0.6);
+    rrect(c, -0.55, -0.25, 1.1, 0.5, 0.1); c.fillStyle = '#E8A0A0'; c.fill(); c.strokeStyle = '#B46A6A'; c.lineWidth = 0.05; c.stroke();
+    rrect(c, -0.55, -0.25, 0.45, 0.5, 0.1); c.fillStyle = '#5FA8D3'; c.fill(); c.stroke();
+    c.restore();
+  }
+}
+function selectTool(t) {
+  G.tool = t; G.pend = null;
+  $('#pal').querySelectorAll('.pi').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  const about = t === 'cab' ? 'Нажмите на клетку — кабина переедет туда.' : t === 'erase' ? 'Нажмите на деталь (или ведите пальцем) — она исчезнет.' : PARTS[t].about;
+  toast(about, 2600);
+  G.dirty = true;
+}
+$('#pal').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) { sndUnlock(); selectTool(b.dataset.tool); } });
+
+// подсказка уровня / новая деталь
+function showNote() {
+  const lv = G.lv, el = $('#gNote');
+  const nw = lv.nw ? `<p><b>Новая деталь — ${PARTS[lv.nw].name}.</b> ${PARTS[lv.nw].about}</p>` : '';
+  el.innerHTML = `${nw}${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}<button type="button" class="btn sm" data-g="note">Понятно</button>`;
+  el.hidden = false;
+}
+function hideNote() { $('#gNote').hidden = true; }
+
+// ---------- действия ----------
+function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); }
+function saved() {
+  const k = machineKey(G);
+  if (k) store.set(k, G.m); else sandboxSaveCur();
+  $('#gTask').textContent = partsLine();
+  G.dirty = true;
+}
+$('#game').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-g]'); if (!b || !G) return;
+  sndUnlock();
+  const a = b.dataset.g;
+  if (a === 'go') runStart();
+  else if (a === 'again') runStart();
+  else if (a === 'build') setPhase('build');
+  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.mode][i - 1]) openLevel(G.mode, i); else { renderLevels(G.mode); toast('Новые уровни — скоро'); } }
+  else if (a === 'note') { const seen = store.get('seen', {}); seen[G.mode + G.lv.i] = 1; store.set('seen', seen); hideNote(); }
+  else if (a === 'preview') { G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
+  else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
+  else if (a === 'clear') {
+    if (!G.m.parts.length) { toast('Сетка и так пустая'); return; }
+    if (b.dataset.armed) { remember(); G.m.parts = []; sfx('del'); saved(); delete b.dataset.armed; b.classList.remove('warn'); toast('Очищено — «Отменить» вернёт'); }
+    else { b.dataset.armed = '1'; b.classList.add('warn'); toast('Нажмите ещё раз, чтобы убрать все детали'); setTimeout(() => { delete b.dataset.armed; b.classList.remove('warn'); }, 2500); }
+  }
+  else if (a === 'info') showInfo();
+  else if (a === 'save') sandboxSaveDialog();
+});
+$('#gBack').addEventListener('click', () => {
+  if (!G) return;
+  if (G.phase === 'run') { setPhase('build'); return; }
+  if (G.sbx) renderSandbox(); else renderLevels(G.mode);
+});
+function showInfo() {
+  const lv = G.lv;
+  const rows = [`<li>${starSvg(true)} ${TASK_TXT[lv.task]}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
+  sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
+    <p class="muted">${G.mode === 'auto' ? 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.') : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.'}</p>
+    <ul class="goals">${rows.join('')}</ul>
+    ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
+    <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
+    <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
+}
+
+// ---------- заезд ----------
+function runStart() {
+  sfx('go');
+  G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
+  G.acc = 0; G.inp = { gas: 0, gad: false }; G.resShown = false;
+  G.cam = null;
+  setPhase('run');
+}
+function bindPads() {
+  $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
+    const k = b.dataset.pad;
+    const set = (on) => {
+      b.classList.toggle('on', on);
+      if (k === 'gas') G.inp.gas = on ? 1 : (G.inp.gas === 1 ? 0 : G.inp.gas);
+      else if (k === 'back') G.inp.gas = on ? -1 : (G.inp.gas === -1 ? 0 : G.inp.gas);
+      else G.inp.gad = on;
+    };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); sndUnlock(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } set(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => set(false));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+}
+const KEYS = {};
+document.addEventListener('keydown', (e) => {
+  if (!G || UI.sheet) return;
+  if (G.phase === 'build' && (e.key === ' ' || e.key === 'Enter') && e.target === document.body) { e.preventDefault(); runStart(); return; }
+  if (G.phase !== 'run') return;
+  KEYS[e.key] = 1; keyInput();
+  if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key === 'r' || e.key === 'к') runStart();
+  if (e.key === 'Escape') setPhase('build');
+});
+document.addEventListener('keyup', (e) => { delete KEYS[e.key]; if (G && G.phase === 'run') keyInput(); });
+function keyInput() {
+  if (G.mode === 'auto' && !G.sbx) return;
+  const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
+  G.inp.gas = r ? 1 : l ? -1 : 0;
+  G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
+}
+function showResult() {
+  const S = G.S, won = S.state === 'won';
+  G.resShown = true;
+  const el = $('#gRes');
+  if (G.sbx) {
+    el.innerHTML = `<div class="rc"><h3>${won ? 'Финиш!' : esc(S.why)}</h3><p class="muted">${won ? 'Время: ' + S.endT.toFixed(1) + ' с' : 'Попробуйте ещё раз или переделайте машинку'}</p>
+      <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn" data-g="again">Ещё раз</button></div></div>`;
+    el.hidden = false; return;
+  }
+  const st = simStars(S);
+  const fresh = won ? saveStars(G.mode, G.lv.i, st) : [0, 0, 0];
+  const best = starsOf(G.mode, G.lv.i);
+  const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
+  const n = mCount(G.m);
+  const hasNext = !!LEVELS[G.mode][G.lv.i];
+  el.innerHTML = `<div class="rc">
+    <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
+    <ul class="goals">${row(st.goal, TASK_TXT[G.lv.task])}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
+    ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
+    ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
+    <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
+    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : ''}</div></div>`;
+  el.hidden = false;
+}

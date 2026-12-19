@@ -1,0 +1,80 @@
+// Проверка ядра: правила сборки, трассы и все уровни (у каждого есть эталонная машинка — она должна пройти на три звезды).
+// node tests/levels.js            — всё
+// node tests/levels.js drive 14   — один уровень
+const { load } = require('./load.js');
+const G = load();
+
+let fails = 0, oks = 0;
+function ok(cond, msg) { if (cond) oks++; else { fails++; console.log('  ✗ ' + msg); } }
+
+const only = process.argv.slice(2);
+
+if (!only.length) {
+  console.log('Правила сборки');
+  const grid = { W: 8, H: 4, cab: [3, 1] };
+  const m = G.newMachine(grid);
+  ok(G.placePart(m, { t: 'beam', a: [0, 0], b: [3, 0] }, grid).ok, 'балка на 3 клетки ставится');
+  ok(!G.placePart(m, { t: 'beam', a: [0, 0], b: [4, 0] }, grid).ok, 'балка на 4 клетки не ставится');
+  ok(!G.placePart(m, { t: 'beam', a: [3, 0], b: [0, 0] }, grid).ok, 'вторая балка на том же месте не ставится');
+  ok(!G.placePart(m, { t: 'beam', a: [8, 0], b: [9, 0] }, grid).ok, 'за сеткой не ставится');
+  ok(!G.placePart(m, { t: 'motor', p: [0, 0] }, grid).ok, 'мотор без колеса не ставится');
+  ok(G.placePart(m, { t: 'wheel', p: [0, 0] }, grid).ok, 'колесо ставится');
+  ok(!G.placePart(m, { t: 'big', p: [0, 0] }, grid).ok, 'два колеса в одном узле — нельзя');
+  ok(G.placePart(m, { t: 'motor', p: [0, 0] }, grid).ok, 'мотор на колесо ставится');
+  ok(!G.placePart(m, { t: 'motor', p: [0, 0] }, grid).ok, 'второй мотор — нельзя');
+  ok(!G.placePart(m, { t: 'plate', c: [3, 1] }, grid).ok, 'пластина на кабину — нельзя');
+  ok(G.placePart(m, { t: 'rocket', p: [1, 1], d: 1 }, grid).ok, 'ракета ставится');
+  ok(!G.placePart(m, { t: 'balloon', p: [1, 1] }, grid).ok, 'шар в узел с ракетой — нельзя');
+  const w = m.parts.find((q) => q.t === 'wheel');
+  G.removePart(m, w);
+  ok(!m.parts.some((q) => q.t === 'motor'), 'с колесом снимается и мотор');
+  const big = G.mkM([1, 0], 'b 0 0 7 0; w 0 0; m 0 0; o 1 1');
+  const fit = G.fitMachine(big, { W: 8, H: 4, cab: [3, 1] }, ['beam', 'wheel', 'motor']);
+  ok(fit.parts.length === 2, 'подгонка под уровень убирает лишнее (длинную балку, шар)');
+
+  console.log('Трассы');
+  for (const t of G.TRACKS) {
+    const tr = G.buildTrack(t.tr);
+    ok(tr.endX > 40 && tr.segs.length >= 1, 'трасса песочницы ' + t.n);
+  }
+  const h = G.flatHeights(); for (let k = 30; k < 33; k++) h[k] = null; for (let k = 50; k < 60; k++) h[k] = 2;
+  const own = G.buildTrack(G.heightsToTrack(h));
+  ok(own.segs.length === 2 && G.groundAt(own, 12 + 31) === null && G.groundAt(own, 12 + 55) === 2, 'своя трасса: яма и подъём');
+  const tr = G.buildTrack([['f', 5], ['g', 3, 1], ['f', 5]]);
+  ok(G.groundAt(tr, 18.5) === null && Math.abs(G.groundAt(tr, 21) - 1) < 1e-9, 'яма: земли нет, за ней выше на 1');
+}
+
+console.log('Уровни');
+for (const mode of ['drive', 'auto']) {
+  if (only[0] && only[0] !== mode) continue;
+  const list = G.LEVELS[mode];
+  if (!only.length) ok(list.length === 25, `${mode}: 25 уровней (сейчас ${list.length})`);
+  const names = new Set();
+  for (const lv of list) {
+    if (only[1] && +only[1] !== lv.i) continue;
+    const tag = `${mode} #${lv.i} «${lv.n}»`;
+    ok(!names.has(lv.n), tag + ': название не повторяется'); names.add(lv.n);
+    ok(lv.ref && lv.ref.m, tag + ': есть эталон');
+    if (!lv.ref) continue;
+    const m = lv.ref.m, grid = { W: lv.W, H: lv.H, cab: lv.cab };
+    ok(m.parts.every((q) => lv.parts.includes(q.t)), tag + ': эталон только из доступных деталей');
+    const fit = G.fitMachine(m, grid, lv.parts);
+    ok(fit.parts.length === m.parts.length, tag + ': эталон помещается в сетку');
+    ok(G.mCount(m) <= lv.lim, tag + `: эталон не больше ${lv.lim} деталей`);
+    if (lv.cargo) ok(lv.cargo.every((c) => c >= 0 && c < lv.W), tag + ': груз над сеткой');
+    if (lv.nw) ok(lv.parts.includes(lv.nw), tag + ': новая деталь доступна');
+    const gad = lv.ref.gad;
+    const S = G.simRun(lv, m, mode, (S) => { const x = S.cabPos().x; return { gas: 1, gad: !!(gad && gad.some(([a, b]) => x >= a && x <= b)) }; }, 70);
+    const st = G.simStars(S), t1 = S.t, x1 = S.cabPos().x;
+    for (let k = 0; k < 400; k++) G.simStep(S, { gas: 1 });
+    ok(S.state === 'won', tag + `: после финиша итог не меняется (${S.state})`);
+    ok(st.goal, tag + `: эталон проходит (${S.state} ${S.why || ''} x=${S.cabPos().x.toFixed(1)})`);
+    ok(st.budget && st.pick, tag + `: эталон берёт все три звезды (${+st.goal}${+st.budget}${+st.pick})`);
+    // тот же запуск даёт тот же результат
+    const S2 = G.simRun(lv, m, mode, (S) => { const x = S.cabPos().x; return { gas: 1, gad: !!(gad && gad.some(([a, b]) => x >= a && x <= b)) }; }, 70);
+    ok(S2.t === t1 && S2.cabPos().x === x1, tag + ': повторяется один в один');
+  }
+}
+
+console.log(fails ? `НЕ ПРОШЛО: ${fails} (прошло ${oks})` : `Всё прошло (${oks} проверок)`);
+process.exit(fails ? 1 : 0);

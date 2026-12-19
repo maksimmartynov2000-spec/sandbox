@@ -1,0 +1,17 @@
+// Загружает физику и ядро игры (src/vendor/planck.min.js + src/js/00–49) в отдельную область, как в браузере.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const NAMES = ['PARTS', 'PART_IDS', 'PHYS', 'newMachine', 'canPlace', 'placePart', 'removePart', 'partHit', 'fitMachine', 'machineBox', 'topAt', 'mCount',
+  'buildTrack', 'groundAt', 'heightsToTrack', 'flatHeights', 'simCreate', 'simStep', 'simStars', 'simRun', 'LEVELS', 'TRACKS', 'REFS', 'mkM'];
+function load() {
+  const root = path.join(__dirname, '..', 'src');
+  const dir = path.join(root, 'js');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f < '5').sort();
+  const code = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const ctx = vm.createContext({ console, Math });
+  vm.runInContext(fs.readFileSync(path.join(root, 'vendor', 'planck.min.js'), 'utf8'), ctx);
+  const names = NAMES.filter((n) => new RegExp('(const|function|let) ' + n + '\\b').test(code));
+  return vm.runInContext(code + '\n;({' + names.join(',') + '})', ctx);
+}
+module.exports = { load };

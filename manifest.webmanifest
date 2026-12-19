@@ -1,6 +1,6 @@
 {
-  "name": "Болтик",
-  "short_name": "Болтик",
+  "name": "Sandbox",
+  "short_name": "Sandbox",
   "description": "Игра: собери машинку из деталей конструктора",
   "lang": "ru",
   "start_url": "./",

@@ -1,6 +1,7 @@
-// Проверка «Болтика» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
+// Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
 // главный экран, уровни, мастерская всех 50 уровней, сборка касаниями, заезд и итог, песочница и рисование трассы,
-// настройки, самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
+// настройки, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
+// «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js   (нужен Playwright)      node tools/check.js quick — только iPhone 15 и iPad Pro 11
 const { chromium } = require('playwright');
 const http = require('http');
@@ -74,10 +75,17 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   put('2026-01-01·aaaaaaaa');
+  let SPLASH_NAMES = [];
+  {
+    const ctx = await browser.newContext(); await ctx.addInitScript(() => { window.__noSplash = true; });
+    const page = await ctx.newPage(); await page.goto(url);
+    SPLASH_NAMES = await page.evaluate(() => window.__app.SPLASH.map((s) => s.name));
+    await ctx.close();
+  }
 
   for (const [name, w, h] of QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES) {
     for (const scheme of ['light', 'dark']) {
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' });
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; });
       const page = await ctx.newPage();
       const errs = [];
       page.on('pageerror', (e) => errs.push(String(e)));
@@ -201,9 +209,96 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     }
   }
 
+  // ---------- заставка ----------
+  {
+    // вид: все сцены на всех экранах (последний кадр — через «уменьшение движения», тот же рисунок без анимации)
+    const SD = QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES;
+    for (const [name, w, h] of SD) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce', hasTouch: name !== 'desktop' });
+      const page = await ctx.newPage();
+      const errs = [];
+      page.on('pageerror', (e) => errs.push(String(e)));
+      for (let k = 1; k <= 6; k++) {
+        await page.goto(url + '?scene=' + k);
+        await page.waitForTimeout(150);
+        const r = await page.evaluate(() => {
+          const q = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+          const sp = q('#splash'), cv = q('#spCv'), ti = q('.sp-title'), su = q('.sp-sub'), tp = q('.sp-tap');
+          const lh = ti ? parseFloat(getComputedStyle(document.querySelector('.sp-title')).fontSize) * 1.6 : 0;
+          const cvEl = document.getElementById('spCv');
+          // на холсте что-то нарисовано: в средней полосе есть цвета деталей (не только фон)
+          let colors = 0;
+          if (cvEl) { const c = cvEl.getContext('2d'), d = c.getImageData(0, 0, cvEl.width, cvEl.height).data, seen = new Set();
+            for (let i = 0; i < d.length; i += 4 * 37) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); colors = seen.size; }
+          return { sp, cv, ti, su, tp, lh, still: document.getElementById('splash')?.classList.contains('still'), scene: window.__app.splashScene(), colors,
+            ws: document.documentElement.scrollWidth, small: parseFloat(getComputedStyle(document.querySelector('.sp-sub')).fontSize) };
+        });
+        const L = `заставка ${name} сцена ${k}`;
+        if (!ok(r.sp, `${L}: заставка на экране`)) continue;
+        ok(r.sp.left <= 0 && r.sp.top <= 0 && r.sp.right >= w && r.sp.bottom >= h, `${L}: закрывает весь экран`);
+        ok(r.still, `${L}: «уменьшение движения» — сразу последний кадр`);
+        ok(r.cv.height >= 150 && r.cv.width >= w - 1, `${L}: рисунок крупный (${Math.round(r.cv.width)}×${Math.round(r.cv.height)})`);
+        ok(r.colors >= 12, `${L}: на рисунке что-то нарисовано (${r.colors} цветов)`);
+        ok(r.ti.height < r.lh && r.ti.left >= 0 && r.ti.right <= w, `${L}: название в одну строку и в ширину экрана`);
+        ok(r.su.left >= 0 && r.su.right <= w && r.small >= 13, `${L}: подпись в ширину экрана, не мельче 13px`);
+        ok(r.tp.bottom <= h, `${L}: «Коснитесь» на экране`);
+        const mid = (r.cv.top + r.tp.bottom) / 2;
+        ok(Math.abs(mid - h / 2) < h * 0.08, `${L}: блок по центру по вертикали (${Math.round(mid)} из ${h})`);
+        ok(r.ws <= w, `${L}: нет прокрутки вбок`);
+        ok(r.scene === SPLASH_NAMES[k - 1], `${L}: ?scene=${k} — нужная сцена (${r.scene})`);
+        if (['iphone15', 'iphone15-land', 'ipadpro11', 'desktop'].includes(name)) await page.screenshot({ path: path.join(WORK, `splash-${name}-${k}.png`) });
+      }
+      ok(errs.length === 0, `заставка ${name}: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
+      await ctx.close();
+    }
+
+    // поведение: касание до 5-й секунды ничего не делает, после — открывает игру; без касания — сама через 10 с
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    const since = () => page.evaluate(() => performance.now());
+    const up = () => page.evaluate(() => !!document.getElementById('splash') && !document.getElementById('splash').classList.contains('done'));
+    await page.goto(url);
+    await page.waitForTimeout(1200);
+    ok(await up(), 'заставка: показана при запуске');
+    ok(!(await page.evaluate(() => window.__app.splashGone())), 'заставка: пока она на экране, игра её ждёт');
+    await page.screenshot({ path: path.join(WORK, 'splash-anim-1s.png') });
+    await page.mouse.click(196, 426);
+    await page.waitForTimeout(2400);
+    ok(await up(), 'заставка: касание до 5-й секунды ничего не делает');
+    ok(!(await page.evaluate(() => document.getElementById('splash').classList.contains('cantap'))), 'заставка: до 5-й секунды «Коснитесь» не видно');
+    await page.screenshot({ path: path.join(WORK, 'splash-anim-3.6s.png') });
+    await page.waitForTimeout(Math.max(0, 5300 - (await since())));
+    ok(await page.evaluate(() => document.getElementById('splash').classList.contains('cantap')), 'заставка: после 5-й секунды — «Коснитесь, чтобы начать»');
+    await page.screenshot({ path: path.join(WORK, 'splash-anim-5.3s.png') });
+    const s1 = await page.evaluate(() => window.__app.splashScene());
+    await page.mouse.click(196, 426);
+    await page.waitForTimeout(700);
+    ok(!(await page.evaluate(() => !!document.getElementById('splash'))), 'заставка: касание после 5-й секунды — сразу игра');
+    ok(await page.isVisible('[data-act="sandbox"]'), 'заставка: за ней главный экран');
+    // не та же сцена подряд
+    const names = [s1];
+    for (let i = 0; i < 5; i++) { await page.reload(); await page.waitForTimeout(200); names.push(await page.evaluate(() => window.__app.splashScene())); }
+    ok(names.every((n, i) => !i || n !== names[i - 1]), `заставка: сцена не повторяется подряд (${names.join(', ')})`);
+    // без касания — уходит сама через 10 с
+    await page.reload();
+    await page.waitForTimeout(9000);
+    ok(await up(), 'заставка: на 9-й секунде ещё на экране');
+    await page.screenshot({ path: path.join(WORK, 'splash-anim-9s.png') });
+    await page.waitForTimeout(1900);
+    ok(!(await page.evaluate(() => !!document.getElementById('splash'))), 'заставка: через 10 с уходит сама');
+    // после самообновления (?v=) заставки нет
+    await page.goto(url + '?v=x');
+    await page.waitForTimeout(200);
+    ok(!(await page.evaluate(() => !!document.getElementById('splash'))), 'заставка: после самообновления её нет');
+    ok(errs.length === 0, `заставка: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
+    await ctx.close();
+  }
+
   // ---------- самообновление ----------
   {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; });
     const page = await ctx.newPage();
     put('2026-01-01·aaaaaaaa');
     await page.goto(url);
@@ -233,7 +328,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
   // ---------- без интернета (service worker работает только на https или localhost) ----------
   {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; });
     const page = await ctx.newPage();
     await page.goto(url.replace('127.0.0.1', 'localhost'));
     await page.evaluate(() => navigator.serviceWorker.register('sw.js'));

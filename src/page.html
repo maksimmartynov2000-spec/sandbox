@@ -10,15 +10,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Болтик">
-<meta name="application-name" content="Болтик">
+<meta name="apple-mobile-web-app-title" content="Sandbox">
+<meta name="application-name" content="Sandbox">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Болтик</title>
+<title>Sandbox</title>
 <!--
-  Болтик — игра: собрать машинку из деталей конструктора и доехать до флага.
+  Sandbox — игра: собрать машинку из деталей конструктора и доехать до флага.
   Этот файл собран из исходников в src/ командой python3 tools/build.py — руками его не править.
   Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py,
   а приложение сравнивает её со свежим index.html на сайте и обновляется само.
@@ -30,6 +30,16 @@
 </style>
 </head>
 <body>
+<!-- Заставка: видна сразу, ещё до скрипта. Картинку рисует и заставку закрывает 90-splash.js: через 10 секунд и после загрузки; после загрузки и не раньше 5 секунд — касанием. -->
+<div id="splash" role="img" aria-label="Sandbox — загрузка">
+  <div class="sp-in">
+    <canvas id="spCv"></canvas>
+    <div class="sp-title">Sandbox</div>
+    <div class="sp-sub">Собери машинку — и вперёд</div>
+    <div class="sp-bar"><i></i></div>
+    <div class="sp-tap">Коснитесь, чтобы начать</div>
+  </div>
+</div>
 <main id="app"></main>
 <div id="game" hidden>
   <canvas id="cv"></canvas>

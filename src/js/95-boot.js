@@ -30,6 +30,7 @@ const updGet = () => { try { return JSON.parse(sessionStorage.getItem(UPD_KEY) |
 const updPut = (v) => { try { if (v) sessionStorage.setItem(UPD_KEY, JSON.stringify(v)); else sessionStorage.removeItem(UPD_KEY); } catch (e) { /* нет хранилища */ } };
 
 async function updCheck(force) {
+  if (!splashGone) { afterSplash(() => updCheck(true)); return; }   // пока заставка — ждём
   if (!UPD_ON || updBusy || updGoing || (!force && Date.now() - updAt < 60000) || navigator.onLine === false) return null;
   updBusy = true; updAt = Date.now();
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -91,6 +92,7 @@ function updBar(on) {
 function boot() {
   SND.on = store.get('sound', true) !== false;
   applyTheme(store.get('theme', 'auto'));
+  splashStart();
   $('#veil').addEventListener('click', closeSheet);
   renderHome();
   if (UPD_ON) {
@@ -110,7 +112,7 @@ function boot() {
 // для проверок (tools/check.js)
 window.__app = {
   get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
-  ui: UI, game: () => G, LEVELS, mkM, openLevel, renderHome, renderLevels, simStars, store,
+  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, renderHome, renderLevels, simStars, store,
   // экранная точка узла сетки мастерской (i, j)
   nodeXY: (i, j) => { const r = cv.getBoundingClientRect(), [x, y] = toScreen(G.camB, i, j + BUILD_Y); return [r.left + x, r.top + y]; }
 };

@@ -63,7 +63,7 @@ function renderHome() {
   };
   $('#app').innerHTML = `<div class="home">
     <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
-    <div class="hero">${logoSvg()}<h1>Болтик</h1><p>Собери машинку из деталей — и вперёд</p></div>
+    <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     <div class="mcards">${card('drive')}${card('auto')}
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b><small>Все детали, свои трассы, без правил</small></span><span class="mc-s"></span></button>
     </div></div>`;

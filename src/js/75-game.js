@@ -22,9 +22,11 @@ function gameStart(o) {
   setPhase('build');
   const seen = store.get('seen', {});
   const sk = G.sbx ? null : G.mode + G.lv.i;
-  if (sk && !seen[sk] && (G.lv.hint || G.lv.nw)) showNote();
-  else hideNote();
+  hideNote();
   resize();
+  // облёт трассы от финиша к старту; подсказка уровня — после него
+  const flying = flyStart();
+  if (sk && !seen[sk] && (G.lv.hint || G.lv.nw)) { if (flying) G.noteAfter = true; else showNote(); }
   loop();
 }
 function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } }
@@ -35,6 +37,7 @@ function partsLine() {
   return `${TASK_TXT[G.lv.task]} · деталей ${mCount(G.m)}${G.lv.lim ? ' из ' + G.lv.lim : ''}`;
 }
 function setPhase(ph) {
+  if (ph !== 'build' && G.fly) { G.noteAfter = false; flyEnd(); }
   G.phase = ph;
   const build = ph === 'build';
   $('#game').dataset.phase = ph;
@@ -130,7 +133,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'build') setPhase('build');
   else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.mode][i - 1]) openLevel(G.mode, i); else { renderLevels(G.mode); toast('Новые уровни — скоро'); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[G.mode + G.lv.i] = 1; store.set('seen', seen); hideNote(); }
-  else if (a === 'preview') { G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
+  else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
   else if (a === 'clear') {
     if (!G.m.parts.length) { toast('Сетка и так пустая'); return; }

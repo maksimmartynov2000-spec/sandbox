@@ -68,6 +68,7 @@ for (const mode of ['drive', 'auto']) {
     const st = G.simStars(S), t1 = S.t, x1 = S.cabPos().x;
     for (let k = 0; k < 400; k++) G.simStep(S, { gas: 1 });
     ok(S.state === 'won', tag + `: после финиша итог не меняется (${S.state})`);
+    if (S.state === 'won') ok(S.cabPos().x - x1 < 8, tag + `: после финиша машинка тормозит и встаёт недалеко (${(S.cabPos().x - x1).toFixed(1)} м)`);
     ok(st.goal, tag + `: эталон проходит (${S.state} ${S.why || ''} x=${S.cabPos().x.toFixed(1)})`);
     ok(st.budget && st.pick, tag + `: эталон берёт все три звезды (${+st.goal}${+st.budget}${+st.pick})`);
     // тот же запуск даёт тот же результат

@@ -58,6 +58,86 @@ function camRun() {
   return { s, ox: r.x + r.w / 2 - G.cam.x * s, oy: r.y + r.h * (VW > VH ? 0.55 : 0.6) + G.cam.y * s };
 }
 
+// ---------- облёт трассы при открытии: от финиша к старту, потом камера опускается к мастерской ----------
+const FLY_HOLD = 0.7, FLY_ZOOM = 0.9;   // секунд: постоять у флага; переход к мастерской
+const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+function flyStart() {
+  if (!G || window.__noFly || reduceMotion()) return false;
+  const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
+  const x1 = lv.flag != null ? lv.flag : tr.endX + 3, x0 = G.grid.W / 2;
+  const pan = clamp((x1 - x0) / 16, 1.4, 4.2);   // длинная трасса — дольше, но не утомительно
+  G.fly = { t0: performance.now(), x0, x1, pan, dur: FLY_HOLD + pan + FLY_ZOOM };
+  G.dirty = true;
+  return true;
+}
+function flyEnd() {
+  if (!G || !G.fly) return;
+  G.fly = null; G.dirty = true;
+  if (G.noteAfter) { G.noteAfter = false; showNote(); }
+}
+function camFly(now) {
+  const F = G.fly, t = (now - F.t0) / 1000, r = viewRect(), tr = G.tr, B = camBuild();
+  const s = clamp(Math.min(r.w / (VW > VH ? 15 : 11), r.h / 8.5), 24, 70);   // масштаб как в заезде
+  const x = F.x1 + (F.x0 - F.x1) * easeIO(clamp((t - FLY_HOLD) / F.pan, 0, 1));
+  let gy = 0, n = 0;
+  for (let k = -3; k <= 3; k++) { const g = groundAt(tr, x + k * 1.5); if (g !== null) { gy += g; n++; } }
+  gy = n ? gy / n : 0;
+  const ccx = r.x + r.w / 2, ccy = r.y + r.h * 0.6;
+  const bx = (ccx - B.ox) / B.s, by = (B.oy - ccy) / B.s;           // что в середине экрана у мастерской
+  const k = easeIO(clamp((t - FLY_HOLD - F.pan) / FLY_ZOOM, 0, 1));
+  const S2 = s * Math.pow(B.s / s, k), cx = x + (bx - x) * k, cy = gy + 2 + (by - gy - 2) * k;
+  return { cam: { s: S2, ox: ccx - cx * S2, oy: ccy + cy * S2 }, k, done: t >= F.dur };
+}
+
+// ---------- финиш: конфетти и надпись ----------
+const PARTY_T = 2.6;
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!' };
+function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
+function drawParty(cam, now) {
+  const P = G.party, t = (now - P.t0) / 1000;
+  if (t > PARTY_T) { G.party = null; return; }
+  const c = cx2, r = viewRect(), S = G.S;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!P.ps && !reduceMotion()) {
+    // конфетти вылетают от флага (или от машинки, если флаг за краем экрана)
+    let [fx, fy] = toScreen(cam, S.flagX, (groundAt(S.tr, S.flagX) || 0) + 3);
+    if (fx > VW - 20 || fx < 20) [fx, fy] = toScreen(cam, S.cabPos().x, S.cabPos().y + 1);
+    const cols = PAINT.balloons.concat(['#D9443A', '#FFFFFF']);
+    P.ps = [];
+    for (let i = 0; i < 120; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, v = 380 + Math.random() * 520;
+      P.ps.push({ x: fx, y: fy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4,
+        r: Math.random() * 6, vr: (Math.random() - 0.5) * 14, col: cols[i % cols.length], sw: Math.random() * 6 });
+    }
+    P.last = now;
+  }
+  if (P.ps) {
+    const dt = Math.min(0.05, (now - P.last) / 1000); P.last = now;
+    c.globalAlpha = clamp((PARTY_T - t) / 0.6, 0, 1);
+    for (const q of P.ps) {
+      q.vy += 900 * dt; q.vx *= 1 - 1.2 * dt; q.vy *= 1 - 0.8 * dt;
+      q.x += (q.vx + Math.sin(t * 6 + q.sw) * 40) * dt; q.y += q.vy * dt; q.r += q.vr * dt;
+      c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.scale(1, Math.abs(Math.cos(q.r * 0.7)) * 0.8 + 0.2);
+      c.fillStyle = q.col; c.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  // надпись: выпрыгивает и держится, пока не появится итог
+  const txt = PARTY_TXT[(G.sbx ? G.sbxLv : G.lv).task] || 'Финиш!';
+  const u = clamp(t / 0.35, 0, 1);
+  const sc = 0.55 + 0.45 * (1 - Math.pow(1 - u, 3)) + 0.12 * Math.sin(u * Math.PI);
+  const fs = clamp(Math.min(VW * 0.1, r.h * 0.13), 30, 64);
+  c.save();
+  c.globalAlpha = clamp(t / 0.15, 0, 1) * clamp((PARTY_T - 0.4 - t) / 0.4, 0, 1);
+  c.translate(r.x + r.w / 2, r.y + r.h * 0.26); c.scale(sc, sc);
+  c.font = `800 ${fs}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.lineWidth = fs * 0.16; c.strokeStyle = THEME_COL.text; c.strokeText(txt, 0, 0);
+  c.fillStyle = '#F2B630'; c.fillText(txt, 0, 0);
+  c.restore();
+}
+
 function drawScene(cam, t) {
   const c = cx2;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -91,8 +171,9 @@ function render(now) {
   const t = (now - G.t0) / 1000;
   const c = cx2;
   if (G.phase === 'build') {
-    const cam = camBuild();
+    let cam = camBuild(), boardA = 1;
     G.camB = cam;
+    if (G.fly) { const f = camFly(now); if (f.done) flyEnd(); else { cam = f.cam; boardA = f.k; } }
     const { tr } = drawScene(cam, t);
     const lv = curLv();
     // звёздочка, мишень, груз-призрак
@@ -101,6 +182,7 @@ function render(now) {
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
+    c.globalAlpha = boardA;
     rrect(c, -0.5, -0.5, W + 1, H + 1, 0.3); c.fillStyle = THEME_COL.board; c.fill(); c.strokeStyle = THEME_COL.boardLine; c.lineWidth = 0.04; c.stroke();
     c.strokeStyle = THEME_COL.grid; c.lineWidth = 0.03;
     for (let i = 0; i <= W; i++) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.stroke(); }
@@ -111,6 +193,7 @@ function render(now) {
       drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true);
     }
     drawMachine(c, G.m);
+    c.globalAlpha = 1;
     // подсветка: начало балки, перетаскивание
     if (G.pend) disc(c, G.pend[0], G.pend[1], 0.24, null, '#2F9E5A', 0.07);
     if (G.drag && G.drag.a && G.drag.b) {
@@ -123,7 +206,7 @@ function render(now) {
     }
     if (G.flash && now - G.flash.at < 400) disc(c, G.flash.p[0], G.flash.p[1], 0.3, null, '#D9443A', 0.08);
     c.restore();
-    G.dirty = !!(G.flash && now - G.flash.at < 400);
+    G.dirty = !!G.fly || !!(G.flash && now - G.flash.at < 400);
     return;
   }
   // заезд
@@ -134,6 +217,7 @@ function render(now) {
   if (S.target) { const b = S.target.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
   drawSim(c, S);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle()); }
+  if (G.party) drawParty(cam, now);
 }
 
 function loop() {
@@ -150,7 +234,7 @@ function loop() {
       if (n === 6 * k) G.acc = 0;
       for (const ev of S.events.splice(0)) {
         if (ev === 'star') sfx('star');
-        else if (ev === 'win') sfx('win');
+        else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
       }
@@ -229,6 +313,7 @@ function eraseAt(p, sound) {
 cv.addEventListener('pointerdown', (e) => {
   if (!G || G.phase !== 'build') return;
   sndUnlock(); UI.touchAt = Date.now();
+  if (G.fly) { flyEnd(); return; }
   if (G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ }
   const p = gridPt(e);

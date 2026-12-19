@@ -76,5 +76,18 @@ for (const mode of ['drive', 'auto']) {
   }
 }
 
+if (!only.length) {
+  console.log('Заставка');
+  ok(G.SPLASH.length === 6, 'шесть сцен');
+  for (const sc of G.SPLASH) {
+    const S = G.simCreate(G.splashLevel(sc), sc.m, 'drive'), ctl = G.splashCtl(sc);
+    let maxA = 0;
+    for (let k = 0; k < Math.round(G.SPLASH_RUN / G.DT); k++) { G.simStep(S, ctl(S)); maxA = Math.max(maxA, Math.abs(S.cab.getAngle())); }
+    const p = S.cabPos();
+    ok(S.state === 'run', `сцена «${sc.name}»: машинка едет до конца заставки (${S.state} ${S.why})`);
+    ok(p.x > 24 && maxA < 0.8, `сцена «${sc.name}»: проехала ${p.x.toFixed(1)} м и не перевернулась (наклон до ${maxA.toFixed(2)})`);
+  }
+}
+
 console.log(fails ? `НЕ ПРОШЛО: ${fails} (прошло ${oks})` : `Всё прошло (${oks} проверок)`);
 process.exit(fails ? 1 : 0);

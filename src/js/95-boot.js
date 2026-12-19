@@ -112,7 +112,7 @@ function boot() {
 // для проверок (tools/check.js)
 window.__app = {
   get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
-  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, renderHome, renderLevels, simStars, store,
+  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, openSandbox, renderHome, renderLevels, simStars, store,
   // экранная точка узла сетки мастерской (i, j)
   nodeXY: (i, j) => { const r = cv.getBoundingClientRect(), [x, y] = toScreen(G.camB, i, j + BUILD_Y); return [r.left + x, r.top + y]; }
 };

@@ -182,7 +182,7 @@ function simStep(S, inp) {
   const pl = planck;
   inp = inp || {};
   let gas = S.mode === 'auto' ? 1 : (inp.gas || 0);
-  if (S.state !== 'run') gas = 0; // после финиша машинка катится сама
+  if (S.state !== 'run') gas = 0; // после финиша газа нет, колёса тормозят (simBrake)
   const cx = S.cabPos().x;
   // штучки
   let gad = false;
@@ -213,6 +213,10 @@ function simStep(S, inp) {
     const sp = Math.hypot(v.x, v.y), drag = PHYS.wingDrag * sp;
     w.body.applyForce(pl.Vec2(up.x * lift - v.x * drag, up.y * lift - v.y * drag), p, true);
   }
+  if (S.braking) for (const { body } of S.bodies) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
+    const v = body.getLinearVelocity();
+    body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
+  }
   S.world.step(DT, 8, 3);
   S.t += DT;
 
@@ -227,12 +231,17 @@ function simStep(S, inp) {
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else if (lv.task === 'target') { const t = S.target.body; const p = t.getPosition(); win = Math.abs(t.getAngle()) > 0.7 || Math.hypot(p.x - S.target.x, p.y - S.target.y) > 1.2; }
     else win = c.x >= S.flagX;
-    if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); }
+    if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
     else if (S.cargoHit) fail(S, 'Груз упал на землю');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
+}
+// финиш: колёса плавно тормозят, чтобы машинка остановилась недалеко за флагом (в воздухе тормоз не действует)
+function simBrake(S) {
+  S.braking = true;
+  for (const w of S.wheels) w.body.setAngularDamping(PHYS.brake);
 }
 function fail(S, why) { S.state = 'fail'; S.why = why; S.endT = S.t; S.events.push('fail'); }
 

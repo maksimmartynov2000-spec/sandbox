@@ -1,8 +1,8 @@
 // ===================== Короткая запись машинки (для уровней и эталонных решений) =====================
 // mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
 //   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
-//   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло (одна точка); p — пластина (клетка).
-const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', p: 'plate' };
+//   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло, c — сцепка (одна точка); p — пластина (клетка).
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate' };
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {

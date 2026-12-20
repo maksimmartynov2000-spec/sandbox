@@ -39,8 +39,9 @@ function camBuild() {
     return { s, ox: r.x + (r.w - (x1 - x0) * s) / 2 - x0 * s, oy: r.y + r.h - (r.h - (y1 - y0) * s) / 2 + y0 * s };
   }
   const padX = land ? 3.2 : 1.1, padY = 1.4;
-  const s = Math.min(78, r.w / (W + padX * 2 - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
-  const gx = land ? r.x + Math.max(s * 1.0, (r.w - W * s) * 0.32) : r.x + (r.w - W * s) / 2;
+  const tl = curLv().trailer ? TRL.bar + TRL.len + 0.4 : 0;   // место слева под прицеп
+  const s = Math.min(78, r.w / (W + padX * 2 + tl - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
+  const gx = land ? r.x + Math.max(s * (1.0 + tl), (r.w - W * s) * 0.32) : r.x + (r.w - (W + tl) * s) / 2 + tl * s;
   const gy = r.y + (r.h + H * s) / 2 + s * 0.35;   // экранный y нижнего ряда сетки
   return { s, ox: gx, oy: gy + BUILD_Y * s };
 }
@@ -93,7 +94,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -194,6 +195,19 @@ function render(now) {
       const top = topAt(G.m, col);
       drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
     }
+    const tspec = lv.trailer || (G.sbx && G.m.parts.some((q) => q.t === 'hitch'));
+    if (tspec) {   // прицеп: за сцепкой или (без сцепки) стоит позади
+      const g = trailerAt(G.m), h = hitchOf(G.m), on = h && h.ok;
+      c.globalAlpha = boardA * (on ? 1 : 0.55);
+      drawTrailer(c, g);
+      for (const [wx, wy] of g.wheels) drawWheel(c, wx, wy, TRL.r, 0, false);
+      const n = (lv.trailer && lv.trailer.cargo) || 0;
+      for (let k = 0; k < n; k++) {
+        const cx = (g.x0 + g.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
+        drawCrate(c, cx, g.by + TRL.bedT + (lv.load === 'ball' ? 0.36 : 0.38) + 0.02, 0, true, lv.load);
+      }
+      c.globalAlpha = boardA;
+    }
     drawMachine(c, G.m);
     c.globalAlpha = 1;
     // подсветка: начало балки, перетаскивание
@@ -250,7 +264,7 @@ function loop() {
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
-      if (S.lv.task === 'time' && !G.sbx) runTimer(S);
+      if (S.lv.time && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {
@@ -312,6 +326,10 @@ function tapAt(p) {
     if (t === 'rocket') { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
+  }
+  if (t === 'hitch') {   // сцепка одна: нажатие на другой узел переносит её
+    const old = G.m.parts.find((q) => q.t === 'hitch');
+    if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
   }
   commit(t === 'rocket' ? { t, p: n, d: 0 } : { t, p: n });
 }

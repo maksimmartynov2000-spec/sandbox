@@ -3,7 +3,9 @@
 // Режимы: 'drive' — газ и «штучки» кнопками; 'auto' — моторы всегда вперёд, штучки включаются в зоне-молнии.
 // Состояние: S.state = 'run' | 'win' | 'fail', S.why — причина, S.picked — звёздочка собрана.
 // Задания: 'flag' — доехать до флага, 'time' — доехать за lv.time секунд, 'cargo' — довезти груз (lv.load: ящик,
-// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x).
+// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x),
+// 'tow' — довезти прицеп за флаг (lv.trailer: { cargo — сколько грузов lv.load на нём, heavy — тяжёлый });
+// lv.time у 'tow' — ещё и успеть за столько секунд.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
 const STUCK_T = 6;          // автопилот: столько секунд без продвижения — «застряла»
@@ -37,7 +39,7 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -156,6 +158,45 @@ function simCreate(lv, m, mode) {
     S.balloons.push({ q, body: e ? e.body : null, lp: e ? e.body.getLocalPoint(W(q.p[0], q.p[1])) : null, sway: 0 });
   }
 
+  // прицеп: цепляется к сцепке; без сцепки стоит за машинкой
+  const tspec = lv.trailer || (lv.sbx && m.parts.some((q) => q.t === 'hitch') ? {} : null);
+  if (tspec) {
+    const g = trailerAt(m), hx = X0 + g.hx, hy = Y0 + g.hy;
+    const tg = trailerGeom(hx, hy, Y0 + g.gy);
+    const TF = { filterGroupIndex: -1, userData: 'trl' };
+    const bed = world.createDynamicBody({ position: pl.Vec2(0, 0), angularDamping: 0.05 });
+    const box = (cx, cy, hw, hh, a, d) => bed.createFixture(pl.Box(hw, hh, pl.Vec2(cx, cy), a || 0), Object.assign({ density: d, friction: 0.6, restitution: 0.05 }, TF));
+    box((tg.x0 + tg.x1) / 2, tg.by, TRL.len / 2, TRL.bedT, 0, tspec.heavy ? PHYS.trailer.heavyD : PHYS.trailer.bedD);
+    for (const px of [tg.x0 + TRL.postW, tg.x1 - TRL.postW]) box(px, tg.by + TRL.bedT + TRL.post / 2, TRL.postW, TRL.post / 2, 0, 1);
+    const [[ax, ay], [bx, by]] = tg.bar;
+    box((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 0.08, 0.08, Math.atan2(by - ay, bx - ax), 1);
+    const T = { body: bed, g: tg, wheels: [], joint: null };
+    for (const [wx, wy] of tg.wheels) {
+      const wb = world.createDynamicBody({ position: pl.Vec2(wx, wy), angularDamping: 0.02 });
+      wb.createFixture(pl.Circle(TRL.r), Object.assign({ density: PHYS.wheel.d, friction: PHYS.trailer.fr, restitution: 0.08 }, TF));
+      world.createJoint(pl.RevoluteJoint({}, bed, wb, pl.Vec2(wx, wy)));
+      T.wheels.push(wb);
+    }
+    const h = hitchOf(m);
+    if (h && h.ok) {
+      const host = nodeBodies(nkey(h.p[0], h.p[1]))[0];
+      T.joint = world.createJoint(pl.RevoluteJoint({ collideConnected: false }, host, bed, pl.Vec2(hx, hy)));
+      S.hitch = { body: host, lp: host.getLocalPoint(pl.Vec2(hx, hy)) };
+    }
+    // груз на платформе
+    const n = tspec.cargo || 0;
+    for (let k = 0; k < n; k++) {
+      const cxk = (tg.x0 + tg.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
+      const b = world.createDynamicBody({ position: pl.Vec2(cxk, tg.by + TRL.bedT + (lv.load === 'ball' ? BALL_R : 0.38) + 0.02) });
+      if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
+      else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+      if (lv.load === 'glass') S.glass.add(b);
+      S.crates.push(b);
+    }
+    S.trl = T;
+  }
+  // сцепка без прицепа (обычный уровень) — просто рисуется на своём месте
+  if (!S.hitch) { const h = hitchOf(m); if (h && h.ok) { const host = nodeBodies(nkey(h.p[0], h.p[1]))[0]; S.hitch = { body: host, lp: host.getLocalPoint(W(h.p[0], h.p[1])) }; } }
   // груз — сверху на машинку
   for (const col of lv.cargo || []) {
     const top = topAt(m, col);
@@ -237,7 +278,7 @@ function simStep(S, inp) {
     const sp = Math.hypot(v.x, v.y), drag = PHYS.wingDrag * sp;
     w.body.applyForce(pl.Vec2(up.x * lift - v.x * drag, up.y * lift - v.y * drag), p, true);
   }
-  if (S.braking) for (const { body } of S.bodies) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
+  if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? [S.trl.body] : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
   }
@@ -254,13 +295,16 @@ function simStep(S, inp) {
     let win = false;
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
+    else if (lv.task === 'tow') win = !!S.trl && S.trl.joint && trailerRear(S) >= S.flagX && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else win = c.x >= S.flagX;
-    if (lv.task === 'time' && S.t > lv.time) win = false;
+    if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
-    else if (lv.task === 'time' && S.t > lv.time) fail(S, 'Не успели');
+    else if (lv.time && S.t > lv.time) fail(S, 'Не успели');
+    else if (S.trl && Math.abs(S.trl.body.getAngle()) > 1.6) fail(S, 'Прицеп перевернулся');
+    else if (lv.task === 'tow' && S.trl && !S.trl.joint && c.x > S.flagX) fail(S, 'Прицеп остался на старте — нужна сцепка');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
@@ -269,7 +313,10 @@ function simStep(S, inp) {
 function simBrake(S) {
   S.braking = true;
   for (const w of S.wheels) w.body.setAngularDamping(PHYS.brake);
+  if (S.trl) for (const b of S.trl.wheels) b.setAngularDamping(PHYS.brake);
 }
+// задний край прицепа
+function trailerRear(S) { const T = S.trl, b = T.body; return Math.min(b.getWorldPoint(planck.Vec2(T.g.x0, T.g.by)).x, b.getWorldPoint(planck.Vec2(T.g.x1, T.g.by)).x); }
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }

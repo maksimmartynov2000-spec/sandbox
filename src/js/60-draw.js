@@ -124,6 +124,22 @@ function drawBolt(c, x, y, hinge) {
   if (hinge) { disc(c, x, y, 0.15, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.06, PAINT.steelEdge); return; }
   disc(c, x, y, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
 }
+// сцепка: стальной крюк в узле
+function drawHitch(c, x, y) {
+  c.beginPath(); c.arc(x - 0.13, y, 0.11, 0.25 * Math.PI, 1.75 * Math.PI);
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.09; c.lineCap = 'round'; c.stroke();
+  c.strokeStyle = PAINT.steel; c.lineWidth = 0.045; c.stroke();
+  disc(c, x, y, 0.1, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.04, PAINT.steelEdge);
+}
+// прицеп (без колёс) по геометрии trailerGeom: дышло, платформа, стойки
+function drawTrailer(c, g) {
+  drawBeam(c, g.bar[0], g.bar[1], PAINT.steel, PAINT.steelEdge);
+  for (const px of [g.x0 + TRL.postW, g.x1 - TRL.postW]) drawBeam(c, [px, g.by], [px, g.by + TRL.bedT + TRL.post]);
+  rrect(c, g.x0, g.by - TRL.bedT, TRL.len, TRL.bedT * 2, 0.06);
+  c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
+  for (let x = g.x0 + 0.3; x < g.x1 - 0.1; x += 0.6) disc(c, x, g.by, 0.04, 'rgba(0,0,0,.25)');
+  disc(c, g.hx, g.hy, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
+}
 function drawBalloon(c, ax, ay, bx, by, i) {
   c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + bx) / 2 + 0.1, (ay + by) / 2, bx, by - 0.4);
   c.strokeStyle = THEME_COL.text; c.globalAlpha = 0.5; c.lineWidth = 0.025; c.stroke(); c.globalAlpha = 1;
@@ -265,6 +281,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'spring') drawSpring(c, q.a, q.b);
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
   drawBolts(c, el, hinges, true);
+  for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
   const ord = { plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, cab: 5 };
@@ -288,6 +305,12 @@ function drawBolts(c, el, hinges, all) {
 // --- машинка в заезде (по телам физики) ---
 function drawSim(c, S) {
   const t = S.t;
+  // прицеп — позади машинки
+  if (S.trl) {
+    const b = S.trl.body, p = b.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle()); drawTrailer(c, S.trl.g); c.restore();
+    for (const w of S.trl.wheels) { const q = w.getPosition(); drawWheel(c, q.x, q.y, TRL.r, w.getAngle(), false); }
+  }
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
   const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
   // шары
@@ -311,6 +334,7 @@ function drawSim(c, S) {
     drawSpring(c, [A.x, A.y], [B.x, B.y]);
   }
   for (const w of S.wheels) { const p = w.body.getPosition(); drawWheel(c, p.x, p.y, w.r, w.body.getAngle(), w.motor); }
+  if (S.hitch) { const p = S.hitch.body.getWorldPoint(S.hitch.lp); drawHitch(c, p.x, p.y); }
   // болты и шарниры — поверх
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();

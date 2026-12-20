@@ -1,5 +1,5 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
-// главный экран, уровни, мастерская всех 150 уровней, сборка касаниями, заезд и итог, новинки 51–75 в заезде (тоннель, лёд, мяч, стекло,
+// главный экран, уровни, мастерская всех 200 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп, финальный экзамен,
 // мишени, таймер «на время»), песочница и рисование трассы,
 // настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
@@ -147,7 +147,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
       // мастерская всех уровней обоих режимов
       for (const mode of ['drive', 'auto']) {
-        for (let i = 1; i <= 75; i++) {
+        for (let i = 1; i <= 100; i++) {
           if (!(['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name) || i % 6 === 1)) continue;
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
@@ -170,8 +170,8 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.evaluate(() => { window.__fast = 1; });
       ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот с ракетой доезжает`);
 
-      // новинки 51–75 (автопилот, эталонные машинки): тоннель, лёд, мяч, стекло, мишени, на время — в заезде
-      if (main || name === 'iphone-se') for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time']]) {
+      // новинки 51–100 (автопилот, эталонные машинки): тоннель, лёд, мяч, стекло, мишени, на время, прицеп, финальный экзамен — в заезде
+      if (main || name === 'iphone-se') for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time'], [76, 18, 'trailer'], [100, 40, 'exam']]) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -185,9 +185,21 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
           const ov = await page.evaluate(() => { const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[56].ref.m)); updCount(); const e = document.querySelector('#gCount'); const r = e.classList.contains('over'); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[50].ref.m)); updCount(); return r; });
           ok(ov, `${L}: больше деталей, чем можно, — счётчик красный`);
         }
+        if (i === 76) {
+          // сцепка: новая деталь в палитре; нажатие на другой узел переносит её (она одна), без неё прицеп стоит
+          const hc = await page.evaluate(() => {
+            const G = window.__app.game(), b = document.querySelector('#pal [data-tool="hitch"]');
+            const n0 = G.m.parts.length;
+            const t0 = G.tool; G.tool = 'hitch'; tapAt([3, 0]);
+            const moved = G.m.parts.filter((q) => q.t === 'hitch').map((q) => q.p.join(','));
+            tapAt([0, 0]); G.tool = t0;
+            return { pal: !!b && b.classList.contains('new'), moved: moved.join('|'), n: G.m.parts.length === n0 };
+          });
+          ok(hc.pal && hc.moved === '3,0' && hc.n, `${L}: сцепка в палитре (новая) и переносится, а не добавляется (${JSON.stringify(hc)})`);
+        }
         await page.waitForTimeout(60);
         await layoutOk(page, `${L} auto ${i} мастерская`, w, h);
-        if (tag === 'tunnel' || tag === 'glass') await shot(`7n-${tag}-build`);
+        if (tag === 'tunnel' || tag === 'glass' || tag === 'trailer' || tag === 'exam') await shot(`7n-${tag}-build`);
         await page.click('[data-g="go"]');
         await page.evaluate(() => { window.__fast = 4; });
         await page.waitForFunction((x) => { const S = window.__app.game().S; return S && (S.cabPos().x > x || S.state !== 'run'); }, x, { timeout: 20000 }).catch(() => {});

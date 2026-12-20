@@ -98,6 +98,7 @@ function drawIcon(cv) {
   else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
   else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
   else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);

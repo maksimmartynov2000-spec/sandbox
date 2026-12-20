@@ -48,7 +48,7 @@ console.log('Уровни');
 for (const mode of ['drive', 'auto']) {
   if (only[0] && only[0] !== mode) continue;
   const list = G.LEVELS[mode];
-  if (!only.length) ok(list.length === 25, `${mode}: 25 уровней (сейчас ${list.length})`);
+  if (!only.length) ok(list.length === 50, `${mode}: 50 уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
     if (only[1] && +only[1] !== lv.i) continue;

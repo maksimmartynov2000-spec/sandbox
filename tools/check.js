@@ -1,5 +1,5 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
-// главный экран, уровни, мастерская всех 50 уровней, сборка касаниями, заезд и итог, песочница и рисование трассы,
+// главный экран, уровни, мастерская всех 100 уровней, сборка касаниями, заезд и итог, песочница и рисование трассы,
 // настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js   (нужен Playwright)      node tools/check.js quick — только iPhone 15 и iPad Pro 11
@@ -146,12 +146,12 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
       // мастерская всех уровней обоих режимов
       for (const mode of ['drive', 'auto']) {
-        for (let i = 1; i <= 25; i++) {
+        for (let i = 1; i <= 50; i++) {
           if (!(['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name) || i % 6 === 1)) continue;
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
           await layoutOk(page, `${L} ${mode} ${i}`, w, h);
-          if (main && (i === 13 || i === 23)) await shot(`6${mode}-${i}`);
+          if (main && (i === 13 || i === 23 || i === 35 || i === 47)) await shot(`6${mode}-${i}`);
           await closeNote(page);
         }
       }

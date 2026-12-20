@@ -1,5 +1,5 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
-// главный экран, уровни, мастерская всех 200 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп, финальный экзамен,
+// главный экран, уровни, мастерская всех 200 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп — короткий, длинный, двойной, пружины на колёсах прицепа, финальный экзамен,
 // мишени, таймер «на время»), песочница и рисование трассы,
 // настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
@@ -19,7 +19,7 @@ const QUICK = process.argv.includes('quick');
 const SITE = path.join(ROOT, '.work', 'site');
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '7')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -171,7 +171,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот с ракетой доезжает`);
 
       // новинки 51–100 (автопилот, эталонные машинки): тоннель, лёд, мяч, стекло, мишени, на время, прицеп, финальный экзамен — в заезде
-      if (main || name === 'iphone-se') for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time'], [76, 18, 'trailer'], [100, 40, 'exam']]) {
+      if (main || name === 'iphone-se') for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time'], [76, 18, 'trailer'], [82, 22, 'long'], [87, 20, 'tglass'], [90, 22, 'double'], [96, 20, 'dglass'], [100, 40, 'exam']]) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -197,9 +197,27 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
           });
           ok(hc.pal && hc.moved === '3,0' && hc.n, `${L}: сцепка в палитре (новая) и переносится, а не добавляется (${JSON.stringify(hc)})`);
         }
+        if (i === 87) {
+          // пружины на колёсах прицепа: нажатие пружиной на колесо ставит её (это деталь), второе нажатие снимает
+          const sc = await page.evaluate(() => {
+            const G = window.__app.game(), lv = G.lv;
+            G.m.parts = G.m.parts.filter((q) => q.tw == null); updCount();
+            const n0 = window.__app.mCount(G.m), wh = trailerAt(G.m, lv.trailer)[0].wheels;
+            const t0 = G.tool; G.tool = 'spring';
+            tapAt(wh[0]); tapAt(wh[1]);
+            const two = G.m.parts.filter((q) => q.tw != null).map((q) => q.tw).sort().join(','), n2 = window.__app.mCount(G.m);
+            tapAt(wh[1]); const one = G.m.parts.filter((q) => q.tw != null).length;
+            tapAt(wh[1]); G.tool = t0; updCount();
+            return { two, n: n2 - n0, one, cnt: document.querySelector('#gCount').textContent };
+          });
+          ok(sc.two === '0,1' && sc.n === 2 && sc.one === 1, `${L}: пружина ставится на колесо прицепа и снимается (${JSON.stringify(sc)})`);
+          await page.evaluate(() => { window.__app.game().tool = 'spring'; window.__app.game().dirty = true; });
+          await page.waitForTimeout(60); await shot('7n-tglass-spring');
+          await page.evaluate(() => { window.__app.game().tool = 'beam'; window.__app.game().dirty = true; });
+        }
         await page.waitForTimeout(60);
         await layoutOk(page, `${L} auto ${i} мастерская`, w, h);
-        if (tag === 'tunnel' || tag === 'glass' || tag === 'trailer' || tag === 'exam') await shot(`7n-${tag}-build`);
+        if (['tunnel', 'glass', 'trailer', 'long', 'tglass', 'double', 'dglass', 'exam'].includes(tag)) await shot(`7n-${tag}-build`);
         await page.click('[data-g="go"]');
         await page.evaluate(() => { window.__fast = 4; });
         await page.waitForFunction((x) => { const S = window.__app.game().S; return S && (S.cabPos().x > x || S.state !== 'run'); }, x, { timeout: 20000 }).catch(() => {});
@@ -250,6 +268,8 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       // настройки
       await page.click('[data-act="settings"]'); await page.waitForTimeout(100);
       await layoutOk(page, L + ' настройки', w, h); await shot('10settings');
+      const vt = await page.$eval('#sheet .ver', (e) => e.textContent).catch(() => '');
+      ok(/^Версия \d+$/.test(vt), `${L}: в настройках номер версии числом («${vt}»)`);
 
       ok(errs.length === 0, `${L}: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
       await ctx.close();
@@ -424,15 +444,20 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc');
+    put('2026-01-03·cccccccc', '9');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
+    const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
+    ok(ub === 'Вышла версия\u00a09', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
     await page.click('#updbar [data-upd="go"]');
     await page.waitForFunction(() => window.__upd && window.__upd.build === '2026-01-03·cccccccc', null, { timeout: 6000 }).catch(() => {});
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
+    await page.waitForTimeout(600);
+    const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
+    ok(tt[0] === '9' && tt[1] === 'Обновлено до версии\u00a09', `обновление: после обновления — «Обновлено до версии 9» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

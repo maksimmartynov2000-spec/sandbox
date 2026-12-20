@@ -3,7 +3,6 @@
 const BUILD_Y = 1.1;    // где стоит сетка мастерской над землёй (метры)
 let G = null;
 
-function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab }; }
 function machineKey(G) { return G.sbx ? null : 'm:' + G.mode + ':' + G.lv.i; }
 
 function openLevel(mode, i) {

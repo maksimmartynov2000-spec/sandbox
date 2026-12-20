@@ -14,6 +14,9 @@ if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListen
 // При открытии, при возврате в приложение и раз в 10 минут скачиваем начало свежего index.html и сравниваем метки.
 // Новая сборка: ничем не заняты — перезагружаемся сразу; заняты (см. isBusy) — плашка «Обновить».
 const BUILD = (document.querySelector('meta[name="app-build"]') || {}).content || '';
+// номер версии для людей: «Версия 7»; каждый PR поднимает его на 1 (src/page.html, сразу за меткой сборки)
+const VER = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+let updVer = '';
 const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol);
 const UPD_KEY = KEY + 'upd';
 let updNew = null, updAt = 0, updBusy = false, updGoing = false;
@@ -45,12 +48,13 @@ async function updCheck(force) {
         const x = await rd.read();
         if (x.done) break;
         txt += dec.decode(x.value, { stream: true });
-        if (/name="app-build" content="[^"]*"/.test(txt)) break;
+        if (/name="app-version" content="[^"]*"/.test(txt)) break;   // идёт сразу за app-build
       }
       try { rd.cancel(); } catch (e) { /* уже закрыт */ }
     } else txt = (await r.text()).slice(0, 16384);
     const m = (r.ok || r.status === 206) && txt.match(/name="app-build" content="([^"]+)"/);
-    if (m && m[1] !== BUILD && m[1] !== 'dev') { found = updNew = m[1]; updTick(); }
+    const v = txt.match(/name="app-version" content="([^"]+)"/);
+    if (m && m[1] !== BUILD && m[1] !== 'dev') { found = updNew = m[1]; updVer = v ? v[1] : ''; updTick(); }
   } catch (e) { /* нет связи — проверим в следующий раз */ }
   clearTimeout(tm); updBusy = false;
   return found;
@@ -76,7 +80,7 @@ function updBar(on) {
   el = document.createElement('div');
   el.id = 'updbar';
   el.setAttribute('role', 'status');
-  el.innerHTML = '<span><b>Вышла новая версия</b><small>Машинка и звёзды сохранятся</small></span>'
+  el.innerHTML = '<span><b>' + (updVer ? 'Вышла версия\u00a0' + esc(updVer) : 'Вышла новая версия') + '</b><small>Машинка и звёзды сохранятся</small></span>'
     + '<button type="button" class="btn primary" data-upd="go">Обновить</button>'
     + '<button type="button" class="x" data-upd="x" aria-label="Позже">✕</button>';
   el.addEventListener('click', (e) => {
@@ -97,7 +101,7 @@ function boot() {
   renderHome();
   if (UPD_ON) {
     const was = updGet();
-    if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast('Приложение обновлено'), 300); }
+    if (was && was.to === BUILD) { updPut(null); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 300); }
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);
@@ -111,7 +115,7 @@ function boot() {
 }
 // для проверок (tools/check.js)
 window.__app = {
-  get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
+  get build() { return BUILD; }, get ver() { return VER; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
   ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, openSandbox, renderHome, renderLevels, simStars, store, mCount,
   // экранная точка узла сетки мастерской (i, j)
   nodeXY: (i, j) => { const r = cv.getBoundingClientRect(), [x, y] = toScreen(G.camB, i, j + BUILD_Y); return [r.left + x, r.top + y]; }

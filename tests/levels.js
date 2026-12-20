@@ -76,7 +76,7 @@ if (!only.length) {
   const lv = { task: 'tow', trailer: { cargo: 1 }, tr: [['f', 20]], W: 8, H: 4, cab: [1, 0], lim: 99 };
   const S1 = G.simRun(lv, m, 'drive', () => ({ gas: 1 }), 30);
   ok(S1.state === 'win' && S1.crates.length === 1, `со сцепкой прицеп с ящиком доезжает (${S1.state} ${S1.why})`);
-  const g = G.trailerAt(m);
+  const g = G.trailerAt(m, {})[0];
   ok(Math.abs(g.hx) < 1e-9 && g.x1 < g.hx && g.wheels.length === 2, 'прицеп стоит позади сцепки');
   const no = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
   const S2 = G.simRun(lv, no, 'drive', () => ({ gas: 1 }), 30);
@@ -87,6 +87,24 @@ if (!only.length) {
   const car = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; c 0 0');
   const S3 = G.simRun(hill, car, 'drive', () => ({ gas: 1 }), 30), S4 = G.simRun(Object.assign({}, hill, { trailer: {} }), car, 'drive', () => ({ gas: 1 }), 30);
   ok(S3.state === 'run' && S4.state === 'win', `тяжёлый прицеп маленькие колёса в горку не тянут, обычный — тянут (${S3.state}, ${S4.state})`);
+  // длина прицепа, две секции, пружины на колёсах прицепа
+  const gN = G.trailerAt(m, {})[0], gS = G.trailerAt(m, { len: 'short' })[0], gL = G.trailerAt(m, { len: 'long' })[0];
+  ok(gS.len < gN.len && gN.len < gL.len && Math.abs(gN.len - 2.4) < 1e-9, `прицепы трёх длин (${gS.len}, ${gN.len}, ${gL.len})`);
+  const two = G.trailerAt(m, { n: 2 });
+  ok(two.length === 2 && two[1].hx < two[0].x0 && two[1].x1 < two[0].x0, 'двойной прицеп: вторая секция позади первой');
+  ok(Math.abs(G.trailerSpan({ n: 2 }) - (two[0].hx - two[1].x0)) < 0.2, 'место под двойной прицеп в мастерской');
+  const tg = G.levelGrid({ trailer: { n: 2 }, W: 8, H: 4, cab: [3, 1] });
+  ok(tg.trl === 4, 'у двойного прицепа четыре колеса под пружины');
+  const ms = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; c 0 0');
+  ok(G.canPlace(ms, { t: 'spring', tw: 0 }, tg).ok && G.canPlace(ms, { t: 'spring', tw: 3 }, tg).ok, 'пружина ставится на колесо прицепа');
+  ok(!G.canPlace(ms, { t: 'spring', tw: 4 }, tg).ok && !G.canPlace(ms, { t: 'spring', tw: 0 }, grid).ok, 'пружина — только на колёса, которые есть');
+  ok(!G.canPlace(G.mkM([1, 0], 'b 0 0 1 0; c 0 0; S 0'), { t: 'spring', tw: 0 }, tg).ok, 'вторая пружина на то же колесо — нельзя');
+  ok(!G.canPlace(ms, { t: 'motor', tw: 0 }, tg).ok, 'на колесо прицепа — только пружина');
+  const glass = { task: 'tow', load: 'glass', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 12, 0.4, 4], ['f', 8]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const big = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; c 0 0');
+  const Sg1 = G.simRun(glass, big, 'drive', () => ({ gas: 1 }), 30), Sg2 = G.simRun(glass, G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; c 0 0; S 0; S 1'), 'drive', () => ({ gas: 1 }), 30);
+  ok(Sg1.state === 'fail' && /Стекло/.test(Sg1.why) && Sg2.state === 'win', `стекло на прицепе: без пружин бьётся на кочках, с пружинами — доезжает (${Sg1.why}, ${Sg2.state})`);
+  ok(G.mCount(G.mkM([1, 0], 'b 0 0 1 0; c 0 0; S 0; S 1')) === 4, 'пружины прицепа считаются деталями');
   const Ss = G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, m, 'drive');
   ok(!!Ss.trl && !!Ss.trl.joint && !G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, no, 'drive').trl, 'в песочнице прицеп появляется, если есть сцепка');
 }
@@ -103,10 +121,15 @@ for (const mode of ['drive', 'auto']) {
     ok(!names.has(lv.n), tag + ': название не повторяется'); names.add(lv.n);
     ok(lv.ref && lv.ref.m, tag + ': есть эталон');
     if (!lv.ref) continue;
-    const m = lv.ref.m, grid = { W: lv.W, H: lv.H, cab: lv.cab };
+    const m = lv.ref.m, grid = G.levelGrid(lv);
     ok(m.parts.every((q) => lv.parts.includes(q.t)), tag + ': эталон только из доступных деталей');
     const fit = G.fitMachine(m, grid, lv.parts);
     ok(fit.parts.length === m.parts.length, tag + ': эталон помещается в сетку');
+    if (lv.load === 'glass') {
+      // стекло эталон везёт с запасом: удары и тряска прицепа не ближе 80 % к порогу (иначе мелочи физики на устройстве его разобьют)
+      const Sg = G.simRun(lv, m, mode, (S) => { const x = S.cabPos().x; return { gas: 1, gad: !!(lv.ref.gad && lv.ref.gad.some(([a, b]) => x >= a && x <= b)) }; }, 70);
+      ok((Sg.glassMax || 0) <= 0.8 * G.PHYS.glassDv && (Sg.joltMax || 0) <= 0.8 * G.PHYS.trailer.jolt, `${tag}: эталон везёт стекло с запасом (удар ${(Sg.glassMax || 0).toFixed(2)} из ${G.PHYS.glassDv}, тряска прицепа ${(Sg.joltMax || 0).toFixed(2)} из ${G.PHYS.trailer.jolt})`);
+    }
     ok(G.mCount(m) <= lv.lim, tag + `: эталон не больше ${lv.lim} деталей`);
     if (lv.cargo) ok(lv.cargo.every((c) => c >= 0 && c < lv.W), tag + ': груз над сеткой');
     if (lv.nw) ok(lv.parts.includes(lv.nw), tag + ': новая деталь доступна');

@@ -1,5 +1,5 @@
 // ===================== Песочница =====================
-const SBX_GRID = { W: 12, H: 6, cab: [5, 1] };
+const SBX_GRID = { W: 12, H: 6, cab: [5, 1], trl: 2 };   // trl — у прицепа песочницы два колеса
 function sbxGet() {
   const d = store.get('sbx', null) || {};
   return { machines: d.machines || [], tracks: d.tracks || [], cur: d.cur || { m: newMachine(SBX_GRID), track: 'flat', id: null } };

@@ -39,7 +39,7 @@ function camBuild() {
     return { s, ox: r.x + (r.w - (x1 - x0) * s) / 2 - x0 * s, oy: r.y + r.h - (r.h - (y1 - y0) * s) / 2 + y0 * s };
   }
   const padX = land ? 3.2 : 1.1, padY = 1.4;
-  const tl = curLv().trailer ? TRL.bar + TRL.len + 0.4 : 0;   // место слева под прицеп
+  const tl = curLv().trailer ? trailerSpan(curLv().trailer) + 0.4 : 0;   // место слева под прицеп
   const s = Math.min(78, r.w / (W + padX * 2 + tl - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
   const gx = land ? r.x + Math.max(s * (1.0 + tl), (r.w - W * s) * 0.32) : r.x + (r.w - (W + tl) * s) / 2 + tl * s;
   const gy = r.y + (r.h + H * s) / 2 + s * 0.35;   // экранный y нижнего ряда сетки
@@ -195,17 +195,19 @@ function render(now) {
       const top = topAt(G.m, col);
       drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
     }
-    const tspec = lv.trailer || (G.sbx && G.m.parts.some((q) => q.t === 'hitch'));
-    if (tspec) {   // прицеп: за сцепкой или (без сцепки) стоит позади
-      const g = trailerAt(G.m), h = hitchOf(G.m), on = h && h.ok;
+    const tspec = trlSpec();
+    if (tspec) {   // прицеп: за сцепкой или (без сцепки) стоит позади; пружины на его колёсах
+      const h = hitchOf(G.m), on = h && h.ok, susp = trlSprings(G.m);
       c.globalAlpha = boardA * (on ? 1 : 0.55);
-      drawTrailer(c, g);
-      for (const [wx, wy] of g.wheels) drawWheel(c, wx, wy, TRL.r, 0, false);
-      const n = (lv.trailer && lv.trailer.cargo) || 0;
-      for (let k = 0; k < n; k++) {
-        const cx = (g.x0 + g.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
-        drawCrate(c, cx, g.by + TRL.bedT + (lv.load === 'ball' ? 0.36 : 0.38) + 0.02, 0, true, lv.load);
-      }
+      trailerAt(G.m, tspec).forEach((g, si) => {
+        drawTrailer(c, g);
+        g.wheels.forEach(([wx, wy], wi) => {
+          drawWheel(c, wx, wy, TRL.r, 0, false);
+          if (susp.has(si * 2 + wi)) { drawSpring(c, [wx, g.by - TRL.bedT], [wx, wy]); disc(c, wx, wy, 0.07, PAINT.steel, PAINT.steelEdge, 0.02); }   // поверх колеса
+          if (G.tool === 'spring' && !susp.has(si * 2 + wi)) disc(c, wx, wy, TRL.r + 0.1, null, '#2F9E5A', 0.05);   // сюда можно поставить пружину
+        });
+        for (const cx of trailerCargoX(g, tspec.cargo || 0)) drawCrate(c, cx, g.by + TRL.bedT + (lv.load === 'ball' ? 0.36 : 0.38) + 0.02, 0, true, lv.load);
+      });
       c.globalAlpha = boardA;
     }
     drawMachine(c, G.m);
@@ -294,12 +296,30 @@ function cellAt(p) {
 function flash(p, why) { G.flash = { p, at: performance.now() }; G.dirty = true; if (why) toast(why); sfx('no'); }
 function commit(part) {
   const r = canPlace(G.m, part, G.grid);
-  if (!r.ok) { flash(part.p || part.b || part.c, r.why); return false; }
+  if (!r.ok) { flash(part.p || part.b || part.c || [0, 0], r.why); return false; }
   remember(); G.m.parts.push(part); sfx('put'); saved();
   return true;
 }
+// прицеп в мастерской (уровень или песочница со сцепкой)
+function trlSpec() { const lv = curLv(); return lv.trailer || (G.sbx && G.m.parts.some((q) => q.t === 'hitch') ? {} : null); }
+// номер колеса прицепа под пальцем (или -1)
+function trlWheelAt(p) {
+  const sp = trlSpec(); if (!sp) return -1;
+  let best = -1, bd = TRL.r + 0.15;
+  trailerAt(G.m, sp).forEach((g, si) => g.wheels.forEach(([wx, wy], wi) => { const d = Math.hypot(p[0] - wx, p[1] - wy); if (d < bd) { bd = d; best = si * 2 + wi; } }));
+  return best;
+}
 function tapAt(p) {
   const t = G.tool;
+  // пружина на колесо прицепа: нажатие пружиной — поставить или снять, ластиком — снять
+  if (t === 'spring') {
+    const k = trlWheelAt(p);
+    if (k >= 0) {
+      const ex = G.m.parts.find((q) => q.tw === k);
+      if (ex) { remember(); removePart(G.m, ex); sfx('del'); saved(); return; }
+      commit({ t: 'spring', tw: k }); return;
+    }
+  }
   if (t === 'erase') { eraseAt(p, true); return; }
   if (t === 'cab') {
     const c = cellAt(p); if (!c) return;
@@ -334,7 +354,8 @@ function tapAt(p) {
   commit(t === 'rocket' ? { t, p: n, d: 0 } : { t, p: n });
 }
 function eraseAt(p, sound) {
-  const q = partHit(G.m, p[0], p[1], 0.42);
+  const k = trlWheelAt(p), tq = k >= 0 && G.m.parts.find((x) => x.tw === k);
+  const q = tq || partHit(G.m, p[0], p[1], 0.42);
   if (!q) return false;
   remember(); removePart(G.m, q); if (sound) sfx('del'); saved();
   return true;

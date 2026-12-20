@@ -14,8 +14,8 @@ const PAINT = {
 };
 // второй мир «Горы»: камень вместо травы, холодное небо, тёмные пещеры
 const COL2 = {
-  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#D3DBE2', far2: '#C3CDD6', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB' }),
-  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#1A2029', far2: '#222A35', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
+  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#D3DBE2', far2: '#C3CDD6', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB', drift: '#FFFFFF', driftEdge: '#C3D2DF' }),
+  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#1A2029', far2: '#222A35', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672', drift: '#8792A0', driftEdge: '#5E6875' })
 };
 let THEME_COL = COL.light, THEME_DARK = false;
 // цвета под мир уровня
@@ -296,26 +296,96 @@ function drawBasket(c, x, y) {
   c.lineWidth = 0.04; for (const yy of [0.3, 0.6]) { c.beginPath(); c.moveTo(x - 1.15 - yy * 0.1, y + yy); c.lineTo(x + 1.15 + yy * 0.1, y + yy); c.stroke(); }
   for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(x + k * 0.33, y); c.lineTo(x + k * 0.36, y + 0.95); c.stroke(); }
 }
-// ветер: струйки по ходу ветра; восходящий поток — вверх
+// ветер: струйки по ходу ветра; восходящий поток — вверх. Порывы: в затишье струек нет, у начала — ветроуказатель
 function drawWinds(c, tr, t) {
-  for (const [a, b, fx, fy] of tr.winds || []) {
-    const gy = groundAt(tr, (a + b) / 2) || 0;
-    c.save();
+  for (const [a, b, fx, fy, , P, sh] of tr.winds || []) {
+    const gy = groundAt(tr, (a + b) / 2) || 0, gk = gustK(P, sh, t);
+    if (P) drawSock(c, fx > 0 ? a + 0.4 : b - 0.4, groundAt(tr, fx > 0 ? a + 0.4 : b - 0.4) ?? gy, gk, fx > 0 ? 1 : -1, t);
+    if (gk <= 0) continue;
+    c.save(); c.globalAlpha = gk;
     c.strokeStyle = fy ? 'rgba(214,150,30,.55)' : 'rgba(60,126,166,.55)'; c.lineWidth = 0.06; c.lineCap = 'round';
     const n = Math.max(3, Math.round((b - a) / 1.6));
     for (let k = 0; k < n; k++) {
       const ph = ((k * 0.618) % 1);
       if (fy) {
         const x = a + (k + 0.5) * (b - a) / n, g = groundAt(tr, x) || gy, u = ((t || 0) * 0.5 + ph) % 1, y = g + 0.5 + u * 11;
-        c.globalAlpha = Math.sin(u * Math.PI);
+        c.globalAlpha = Math.sin(u * Math.PI) * gk;
         c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 1.1); c.moveTo(x - 0.18, y + 0.85); c.lineTo(x, y + 1.1); c.lineTo(x + 0.18, y + 0.85); c.stroke();
       } else {
         const dir = fx > 0 ? 1 : -1, u = ((t || 0) * 0.6 * dir + ph + 10) % 1, x = a + u * (b - a), g = groundAt(tr, x) || gy, y = g + 0.8 + ((k * 1.7) % 5.5);
-        c.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        c.globalAlpha = Math.sin(u * Math.PI) * 0.9 * gk;
         c.beginPath(); c.moveTo(x, y); c.lineTo(x + dir * 1.2, y); c.moveTo(x + dir * 0.95, y + 0.15); c.lineTo(x + dir * 1.2, y); c.lineTo(x + dir * 0.95, y - 0.15); c.stroke();
       }
     }
     c.restore();
+  }
+}
+// ветроуказатель: полосатый конус на шесте — в порыв вытянут по ветру, в затишье висит
+function drawSock(c, x, y, k, dir, t) {
+  c.save(); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 2.6); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.08; c.stroke();
+  const ang = -Math.PI / 2 * (1 - k) + Math.sin((t || 0) * 7) * 0.06 * k;   // 0 — по ветру, −90° — висит
+  c.translate(x, y + 2.5); c.scale(dir, 1); c.rotate(ang);
+  for (let i = 0; i < 4; i++) {
+    const x0 = 0.05 + i * 0.3, x1 = x0 + 0.3, h0 = 0.24 - i * 0.04, h1 = h0 - 0.04;
+    c.beginPath(); c.moveTo(x0, -h0); c.lineTo(x1, -h1); c.lineTo(x1, h1); c.lineTo(x0, h0); c.closePath();
+    c.fillStyle = i % 2 ? '#FFFFFF' : '#E8743B'; c.fill();
+  }
+  c.beginPath(); c.moveTo(0.05, -0.24); c.lineTo(1.25, -0.08); c.lineTo(1.25, 0.08); c.lineTo(0.05, 0.24); c.closePath();
+  c.strokeStyle = '#B4541F'; c.lineWidth = 0.035; c.stroke();
+  c.restore();
+}
+// тонкий лёд: голубая плита над пропастью; под весом идут трещины (k — нагрузка от порога)
+function drawThin(c, x0, x1, y, k) {
+  const T = PHYS.thinT;
+  rrect(c, x0 - 0.05, y - T, x1 - x0 + 0.1, T, 0.06); c.fillStyle = PAINT.ice; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.05; c.stroke();
+  c.beginPath(); for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.7) { c.moveTo(x, y - 0.06); c.lineTo(x + 0.4, y - 0.06); } c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 0.05; c.stroke();
+  if (k > 0.45) {   // трещины тем длиннее, чем ближе вес к пределу
+    const q = clamp((k - 0.45) / 0.55, 0, 1), n = Math.max(2, Math.round((x1 - x0) / 2.2));
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const cx = x0 + (i + 0.5) * (x1 - x0) / n, L = 0.3 + q * 0.9;
+      c.moveTo(cx, y); c.lineTo(cx - L * 0.4, y - T * 0.5); c.lineTo(cx - L * 0.2, y - T);
+      c.moveTo(cx - L * 0.4, y - T * 0.5); c.lineTo(cx - L, y - T * 0.6);
+      c.moveTo(cx, y); c.lineTo(cx + L * 0.5, y - T * 0.7);
+    }
+    c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.045; c.globalAlpha = 0.5 + q * 0.5; c.stroke(); c.globalAlpha = 1;
+  }
+}
+function drawShard(c, b, hw) {
+  const p = b.getPosition();
+  c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle());
+  c.beginPath(); c.moveTo(-hw, -PHYS.thinT / 2); c.lineTo(hw * 0.8, -PHYS.thinT / 2); c.lineTo(hw, PHYS.thinT / 2); c.lineTo(-hw * 0.7, PHYS.thinT / 2); c.closePath();
+  c.fillStyle = PAINT.ice; c.fill(); c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.04; c.stroke();
+  c.restore();
+}
+// ворота: деревянная решётка в каменной раме; поднимаются в потолок (rise — насколько поднялись)
+function drawGate(c, x, y, h, rise) {
+  c.save();
+  c.beginPath(); c.rect(x - 0.2, y - 0.1, 0.9, h + 0.1); c.clip();
+  c.translate(0, rise);
+  rrect(c, x + 0.02, y, 0.46, h, 0.04); c.fillStyle = 'rgba(138,93,44,.35)'; c.fill();
+  c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.1;
+  for (const xx of [x + 0.1, x + 0.25, x + 0.4]) { c.beginPath(); c.moveTo(xx, y + 0.05); c.lineTo(xx, y + h); c.stroke(); }
+  c.lineWidth = 0.08; for (let yy = y + 0.45; yy < y + h; yy += 0.7) { c.beginPath(); c.moveTo(x + 0.02, yy); c.lineTo(x + 0.48, yy); c.stroke(); }
+  for (const xx of [x + 0.1, x + 0.25, x + 0.4]) { c.beginPath(); c.moveTo(xx - 0.07, y + 0.12); c.lineTo(xx, y - 0.02); c.lineTo(xx + 0.07, y + 0.12); c.fillStyle = PAINT.steelEdge; c.fill(); }
+  c.restore();
+}
+// кнопка: жёлтая с красной шляпкой; нажата — утоплена и зелёная
+function drawButton(c, x, y, on) {
+  rrect(c, x - 1.1, y - 0.02, 2.2, 0.16, 0.05); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.04; c.stroke();
+  rrect(c, x - 0.8, y + 0.1, 1.6, on ? 0.06 : 0.2, 0.06); c.fillStyle = on ? '#2F9E5A' : '#D9443A'; c.fill(); c.strokeStyle = on ? '#1F7A42' : '#A8322B'; c.stroke();
+}
+// глубокий снег: белый пласт поверх дороги — рисуется после машинки, колёса в нём «тонут»
+function drawSnow(c, tr) {
+  for (const [a, b] of tr.snow || []) {
+    const n = Math.max(2, Math.ceil((b - a) / 0.4)), top = (x) => (groundAt(tr, x) ?? 0) + 0.44 + 0.08 * Math.sin(x * 2.1) + 0.05 * Math.sin(x * 5.3 + 1);
+    c.beginPath(); c.moveTo(a - 0.3, groundAt(tr, a) ?? 0);
+    for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n, f = Math.min(1, k, n - k, 1); c.lineTo(x, (groundAt(tr, x) ?? 0) + (top(x) - (groundAt(tr, x) ?? 0)) * (k === 0 || k === n ? 0.4 : f)); }
+    c.lineTo(b + 0.3, groundAt(tr, b) ?? 0);
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, (groundAt(tr, x) ?? 0) - 0.12); }
+    c.closePath(); c.fillStyle = THEME_COL.drift || '#fff'; c.fill(); c.strokeStyle = THEME_COL.driftEdge || '#ccd'; c.lineWidth = 0.05; c.stroke();
   }
 }
 // пещеры второго мира: тёмная пещера под каменной плитой, сверху — снег

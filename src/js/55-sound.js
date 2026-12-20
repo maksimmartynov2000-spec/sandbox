@@ -34,6 +34,9 @@ function sfx(name) {
   else if (name === 'go') tone(440, 0.12, 'triangle', 0.08, 660);
   else if (name === 'pop') { tone(1800, 0.04, 'square', 0.07, 300); tone(220, 0.08, 'triangle', 0.08, 90); }
   else if (name === 'drop') { tone(700, 0.18, 'triangle', 0.07, 240); }
+  else if (name === 'crack') { tone(1800, 0.05, 'square', 0.05, 900); tone(1200, 0.08, 'triangle', 0.05, 500, 0.04); tone(700, 0.12, 'sawtooth', 0.04, 200, 0.09); }
+  else if (name === 'click') { tone(900, 0.05, 'square', 0.06, 600); }
+  else if (name === 'gate') { tone(110, 0.5, 'sawtooth', 0.04, 150, 0.08); }
   else if (name === 'crash') { tone(140, 0.18, 'square', 0.08, 70); tone(260, 0.1, 'sawtooth', 0.05, 120, 0.03); }
 }
 // мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда

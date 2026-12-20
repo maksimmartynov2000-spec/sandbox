@@ -22,9 +22,13 @@ const MODES = {
   drive: { name: 'Водитель', sub: 'Собрать и провести самому: газ, назад, «штучки»' },
   auto: { name: 'Автопилот', sub: 'Машинка едет сама — всё решает конструкция' }
 };
-const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага' };
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
 function taskTxt(lv) {
+  if (lv.task === 'tow') {
+    const n = (lv.trailer && lv.trailer.cargo) || 0, what = { glass: 'стеклом', ball: 'мячом' }[lv.load] || (n > 1 ? 'ящиками' : 'ящиком');
+    return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? ' с ' + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
+  }
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;

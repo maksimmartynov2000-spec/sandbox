@@ -53,7 +53,7 @@ function sandboxAct(a, b) {
 }
 function openSandbox() {
   const d = sbxGet(), tk = sbxTrack(d, d.cur.track);
-  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999 }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
+  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
 }
 function sandboxSaveCur() { const d = sbxGet(); d.cur.m = G.m; sbxPut(d); }
 function sandboxSaveDialog() {

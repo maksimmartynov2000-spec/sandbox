@@ -45,8 +45,9 @@ function canPlace(m, part, grid, extra) {
     if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
     return { ok: true };
   }
+  if (part.t === 'hitch' && m.parts.some((q) => q.t === 'hitch')) return { ok: false, why: 'Сцепка уже есть — она одна на машинку' };
   if (slotAt(m, P.slot, part.p)) {
-    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят' }[P.slot];
+    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
     return { ok: false, why };
   }
   return { ok: true };
@@ -114,6 +115,7 @@ function machineBox(m) {
     else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
   }
   return { x0, y0, x1, y1 };
 }
@@ -142,4 +144,26 @@ function topAt(m, x) {
     }
   }
   return top;
+}
+
+// ===================== Прицеп =====================
+// Прицеп даёт уровень (lv.trailer), игрок ставит только сцепку. Дышло идёт от сцепки назад к платформе
+// на двух колёсах; со стойками по краям, чтобы груз не съезжал. Без сцепки (или если она висит
+// в пустом узле) прицеп стоит за машинкой.
+const TRL = { r: 0.5, bar: 1.1, len: 2.4, bedY: 1.05, bedT: 0.1, post: 0.6, postW: 0.11 };
+function trailerGeom(hx, hy, gy) {
+  const x1 = hx - TRL.bar, x0 = x1 - TRL.len, by = gy + TRL.bedY;
+  return { x0, x1, by, gy, hx, hy, wheels: [[x0 + 0.45, gy + TRL.r], [x1 - 0.45, gy + TRL.r]], bar: [[x1, by], [hx, hy]] };
+}
+// сцепка машинки: { p — узел, ok — держится ли за жёсткую деталь (балку, раму, пластину, кабину) }
+function hitchOf(m) {
+  const q = m.parts.find((x) => x.t === 'hitch');
+  if (!q) return null;
+  const k = nkey(q.p[0], q.p[1]);
+  return { p: q.p, ok: machineGeom(m).some((e) => e.nodes.includes(k)) };
+}
+// где стоит прицеп относительно машинки (в клетках сетки, земля — низ машинки)
+function trailerAt(m) {
+  const box = machineBox(m), h = hitchOf(m), gy = box.y0;
+  return h && h.ok ? trailerGeom(h.p[0], h.p[1], gy) : trailerGeom(box.x0 - 0.5, gy + TRL.bedY, gy);
 }

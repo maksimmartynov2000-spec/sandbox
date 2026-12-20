@@ -66,11 +66,36 @@ if (!only.length) {
   ok(Sm.state === 'run', 'две мишени: одной сбитой мало');
 }
 
+console.log('Прицеп');
+if (!only.length) {
+  const grid = { W: 8, H: 4, cab: [3, 1] };
+  const m = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
+  ok(G.placePart(m, { t: 'hitch', p: [0, 0] }, grid).ok, 'сцепка ставится');
+  ok(!G.placePart(m, { t: 'hitch', p: [3, 0] }, grid).ok, 'вторая сцепка — нельзя');
+  ok(G.hitchOf(m).ok, 'сцепка на конце балки держится');
+  const lv = { task: 'tow', trailer: { cargo: 1 }, tr: [['f', 20]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const S1 = G.simRun(lv, m, 'drive', () => ({ gas: 1 }), 30);
+  ok(S1.state === 'win' && S1.crates.length === 1, `со сцепкой прицеп с ящиком доезжает (${S1.state} ${S1.why})`);
+  const g = G.trailerAt(m);
+  ok(Math.abs(g.hx) < 1e-9 && g.x1 < g.hx && g.wheels.length === 2, 'прицеп стоит позади сцепки');
+  const no = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
+  const S2 = G.simRun(lv, no, 'drive', () => ({ gas: 1 }), 30);
+  ok(S2.state === 'fail' && /сцепка/.test(S2.why), `без сцепки прицеп остаётся на старте (${S2.why})`);
+  const air = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; c 0 3');
+  ok(!G.hitchOf(air).ok && !G.simCreate(lv, air, 'drive').trl.joint, 'сцепка в пустом узле прицеп не держит');
+  const hill = { task: 'tow', trailer: { heavy: 1 }, tr: [['f', 6], ['s', 10, 4], ['f', 10]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const car = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; c 0 0');
+  const S3 = G.simRun(hill, car, 'drive', () => ({ gas: 1 }), 30), S4 = G.simRun(Object.assign({}, hill, { trailer: {} }), car, 'drive', () => ({ gas: 1 }), 30);
+  ok(S3.state === 'run' && S4.state === 'win', `тяжёлый прицеп маленькие колёса в горку не тянут, обычный — тянут (${S3.state}, ${S4.state})`);
+  const Ss = G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, m, 'drive');
+  ok(!!Ss.trl && !!Ss.trl.joint && !G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, no, 'drive').trl, 'в песочнице прицеп появляется, если есть сцепка');
+}
+
 console.log('Уровни');
 for (const mode of ['drive', 'auto']) {
   if (only[0] && only[0] !== mode) continue;
   const list = G.LEVELS[mode];
-  if (!only.length) ok(list.length === 75, `${mode}: 75 уровней (сейчас ${list.length})`);
+  if (!only.length) ok(list.length === 100, `${mode}: 100 уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
     if (only[1] && +only[1] !== lv.i) continue;

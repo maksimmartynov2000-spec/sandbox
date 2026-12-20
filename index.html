@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-20·f0664929">
+<meta name="app-build" content="2026-12-20·57c83d56">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -414,7 +414,8 @@ const PARTS = {
   rocket: { name: 'Ракета', kind: 'node', slot: 'gad', dir: true, about: 'Толкает машинку 3 секунды, пока горит топливо. Нажмите на поставленную ракету ещё раз — она повернётся.' },
   plate: { name: 'Пластина', kind: 'cell', about: 'Квадрат на целую клетку: платформа для груза, бампер, днище.' },
   balloon: { name: 'Шар', kind: 'node', slot: 'gad', about: 'Тянет свой узел вверх. Несколько шаров поднимут лёгкую машинку.' },
-  wing: { name: 'Крыло', kind: 'node', slot: 'gad', about: 'На скорости даёт подъёмную силу — машинка дальше летит после трамплина.' }
+  wing: { name: 'Крыло', kind: 'node', slot: 'gad', about: 'На скорости даёт подъёмную силу — машинка дальше летит после трамплина.' },
+  hitch: { name: 'Сцепка', kind: 'node', slot: 'tow', about: 'Крюк для прицепа: ставится сзади на балку или раму, прицеп цепляется к нему и поворачивается вокруг него. Одна на машинку.' }
 };
 const PART_IDS = Object.keys(PARTS);
 const ROCKET_DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // куда толкает: вперёд, вверх, назад, вниз
@@ -434,6 +435,7 @@ const PHYS = {
   wingK: 0.45, wingDrag: 0.01,
   groundFr: 0.9,
   iceFr: 0.04,                     // трение на льду
+  trailer: { bedD: 2, heavyD: 16, fr: 1.1 },   // прицеп: плотность платформы (обычный и тяжёлый), трение колёс
   glassDv: 4                       // стекло бьётся, если удар меняет его скорость больше чем на столько (м/с)
 };
 
@@ -485,8 +487,9 @@ function canPlace(m, part, grid, extra) {
     if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
     return { ok: true };
   }
+  if (part.t === 'hitch' && m.parts.some((q) => q.t === 'hitch')) return { ok: false, why: 'Сцепка уже есть — она одна на машинку' };
   if (slotAt(m, P.slot, part.p)) {
-    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят' }[P.slot];
+    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
     return { ok: false, why };
   }
   return { ok: true };
@@ -554,6 +557,7 @@ function machineBox(m) {
     else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
   }
   return { x0, y0, x1, y1 };
 }
@@ -582,6 +586,28 @@ function topAt(m, x) {
     }
   }
   return top;
+}
+
+// ===================== Прицеп =====================
+// Прицеп даёт уровень (lv.trailer), игрок ставит только сцепку. Дышло идёт от сцепки назад к платформе
+// на двух колёсах; со стойками по краям, чтобы груз не съезжал. Без сцепки (или если она висит
+// в пустом узле) прицеп стоит за машинкой.
+const TRL = { r: 0.5, bar: 1.1, len: 2.4, bedY: 1.05, bedT: 0.1, post: 0.6, postW: 0.11 };
+function trailerGeom(hx, hy, gy) {
+  const x1 = hx - TRL.bar, x0 = x1 - TRL.len, by = gy + TRL.bedY;
+  return { x0, x1, by, gy, hx, hy, wheels: [[x0 + 0.45, gy + TRL.r], [x1 - 0.45, gy + TRL.r]], bar: [[x1, by], [hx, hy]] };
+}
+// сцепка машинки: { p — узел, ok — держится ли за жёсткую деталь (балку, раму, пластину, кабину) }
+function hitchOf(m) {
+  const q = m.parts.find((x) => x.t === 'hitch');
+  if (!q) return null;
+  const k = nkey(q.p[0], q.p[1]);
+  return { p: q.p, ok: machineGeom(m).some((e) => e.nodes.includes(k)) };
+}
+// где стоит прицеп относительно машинки (в клетках сетки, земля — низ машинки)
+function trailerAt(m) {
+  const box = machineBox(m), h = hitchOf(m), gy = box.y0;
+  return h && h.ok ? trailerGeom(h.p[0], h.p[1], gy) : trailerGeom(box.x0 - 0.5, gy + TRL.bedY, gy);
 }
 
 /* ===== js/30-track.js ===== */
@@ -657,7 +683,9 @@ function groundAt(tr, x) {
 // Режимы: 'drive' — газ и «штучки» кнопками; 'auto' — моторы всегда вперёд, штучки включаются в зоне-молнии.
 // Состояние: S.state = 'run' | 'win' | 'fail', S.why — причина, S.picked — звёздочка собрана.
 // Задания: 'flag' — доехать до флага, 'time' — доехать за lv.time секунд, 'cargo' — довезти груз (lv.load: ящик,
-// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x).
+// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x),
+// 'tow' — довезти прицеп за флаг (lv.trailer: { cargo — сколько грузов lv.load на нём, heavy — тяжёлый });
+// lv.time у 'tow' — ещё и успеть за столько секунд.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
 const STUCK_T = 6;          // автопилот: столько секунд без продвижения — «застряла»
@@ -691,7 +719,7 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -810,6 +838,45 @@ function simCreate(lv, m, mode) {
     S.balloons.push({ q, body: e ? e.body : null, lp: e ? e.body.getLocalPoint(W(q.p[0], q.p[1])) : null, sway: 0 });
   }
 
+  // прицеп: цепляется к сцепке; без сцепки стоит за машинкой
+  const tspec = lv.trailer || (lv.sbx && m.parts.some((q) => q.t === 'hitch') ? {} : null);
+  if (tspec) {
+    const g = trailerAt(m), hx = X0 + g.hx, hy = Y0 + g.hy;
+    const tg = trailerGeom(hx, hy, Y0 + g.gy);
+    const TF = { filterGroupIndex: -1, userData: 'trl' };
+    const bed = world.createDynamicBody({ position: pl.Vec2(0, 0), angularDamping: 0.05 });
+    const box = (cx, cy, hw, hh, a, d) => bed.createFixture(pl.Box(hw, hh, pl.Vec2(cx, cy), a || 0), Object.assign({ density: d, friction: 0.6, restitution: 0.05 }, TF));
+    box((tg.x0 + tg.x1) / 2, tg.by, TRL.len / 2, TRL.bedT, 0, tspec.heavy ? PHYS.trailer.heavyD : PHYS.trailer.bedD);
+    for (const px of [tg.x0 + TRL.postW, tg.x1 - TRL.postW]) box(px, tg.by + TRL.bedT + TRL.post / 2, TRL.postW, TRL.post / 2, 0, 1);
+    const [[ax, ay], [bx, by]] = tg.bar;
+    box((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 0.08, 0.08, Math.atan2(by - ay, bx - ax), 1);
+    const T = { body: bed, g: tg, wheels: [], joint: null };
+    for (const [wx, wy] of tg.wheels) {
+      const wb = world.createDynamicBody({ position: pl.Vec2(wx, wy), angularDamping: 0.02 });
+      wb.createFixture(pl.Circle(TRL.r), Object.assign({ density: PHYS.wheel.d, friction: PHYS.trailer.fr, restitution: 0.08 }, TF));
+      world.createJoint(pl.RevoluteJoint({}, bed, wb, pl.Vec2(wx, wy)));
+      T.wheels.push(wb);
+    }
+    const h = hitchOf(m);
+    if (h && h.ok) {
+      const host = nodeBodies(nkey(h.p[0], h.p[1]))[0];
+      T.joint = world.createJoint(pl.RevoluteJoint({ collideConnected: false }, host, bed, pl.Vec2(hx, hy)));
+      S.hitch = { body: host, lp: host.getLocalPoint(pl.Vec2(hx, hy)) };
+    }
+    // груз на платформе
+    const n = tspec.cargo || 0;
+    for (let k = 0; k < n; k++) {
+      const cxk = (tg.x0 + tg.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
+      const b = world.createDynamicBody({ position: pl.Vec2(cxk, tg.by + TRL.bedT + (lv.load === 'ball' ? BALL_R : 0.38) + 0.02) });
+      if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
+      else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+      if (lv.load === 'glass') S.glass.add(b);
+      S.crates.push(b);
+    }
+    S.trl = T;
+  }
+  // сцепка без прицепа (обычный уровень) — просто рисуется на своём месте
+  if (!S.hitch) { const h = hitchOf(m); if (h && h.ok) { const host = nodeBodies(nkey(h.p[0], h.p[1]))[0]; S.hitch = { body: host, lp: host.getLocalPoint(W(h.p[0], h.p[1])) }; } }
   // груз — сверху на машинку
   for (const col of lv.cargo || []) {
     const top = topAt(m, col);
@@ -891,7 +958,7 @@ function simStep(S, inp) {
     const sp = Math.hypot(v.x, v.y), drag = PHYS.wingDrag * sp;
     w.body.applyForce(pl.Vec2(up.x * lift - v.x * drag, up.y * lift - v.y * drag), p, true);
   }
-  if (S.braking) for (const { body } of S.bodies) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
+  if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? [S.trl.body] : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
   }
@@ -908,13 +975,16 @@ function simStep(S, inp) {
     let win = false;
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
+    else if (lv.task === 'tow') win = !!S.trl && S.trl.joint && trailerRear(S) >= S.flagX && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else win = c.x >= S.flagX;
-    if (lv.task === 'time' && S.t > lv.time) win = false;
+    if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
-    else if (lv.task === 'time' && S.t > lv.time) fail(S, 'Не успели');
+    else if (lv.time && S.t > lv.time) fail(S, 'Не успели');
+    else if (S.trl && Math.abs(S.trl.body.getAngle()) > 1.6) fail(S, 'Прицеп перевернулся');
+    else if (lv.task === 'tow' && S.trl && !S.trl.joint && c.x > S.flagX) fail(S, 'Прицеп остался на старте — нужна сцепка');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
@@ -923,7 +993,10 @@ function simStep(S, inp) {
 function simBrake(S) {
   S.braking = true;
   for (const w of S.wheels) w.body.setAngularDamping(PHYS.brake);
+  if (S.trl) for (const b of S.trl.wheels) b.setAngularDamping(PHYS.brake);
 }
+// задний край прицепа
+function trailerRear(S) { const T = S.trl, b = T.body; return Math.min(b.getWorldPoint(planck.Vec2(T.g.x0, T.g.by)).x, b.getWorldPoint(planck.Vec2(T.g.x1, T.g.by)).x); }
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
@@ -947,8 +1020,8 @@ function simRun(lv, m, mode, ctl, maxT) {
 // ===================== Короткая запись машинки (для уровней и эталонных решений) =====================
 // mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
 //   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
-//   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло (одна точка); p — пластина (клетка).
-const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', p: 'plate' };
+//   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло, c — сцепка (одна точка); p — пластина (клетка).
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate' };
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {
@@ -965,16 +1038,16 @@ function mkM(cab, spec) {
 
 /* ===== js/40-levels.js ===== */
 // ===================== Уровни =====================
-// Два режима по 100 уровней (пока готовы первые 75 каждого). Уровень:
+// Два режима по 100 уровней. Уровень:
 //   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень)
-//     | 'time' (доехать до флага за time секунд), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
+//     | 'time' (доехать до флага за time секунд) | 'tow' (довезти прицеп за флаг; time — ещё и успеть), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
 //   lim — «не больше N деталей» для второй звезды, star — [x, высота над землёй] звёздочки,
-//   cargo — столбцы сетки, над которыми кладут груз, target — x мишени (или список x), zone — [x0, x1] зоны-молнии (автопилот),
+//   cargo — столбцы сетки, над которыми кладут груз, trailer — прицеп { cargo — сколько грузов на нём, heavy — тяжёлый }, target — x мишени (или список x), zone — [x0, x1] зоны-молнии (автопилот),
 //   nw — новая деталь (открывается на этом уровне), hint — подсказка, ref — эталонное решение для проверки
 //   ({ m: машинка, gad: [[x0, x1]…] — когда жать «штучки» в «Водителе» }), bad — машинки, которые НЕ должны пройти
 //   (так тест проверяет, что новинка уровня — тоннель, лёд, мяч, стекло, время — действительно требует своей машинки).
-const UNLOCK = [[1, ['beam', 'wheel', 'motor']], [4, ['big']], [7, ['spring']], [10, ['hinge']], [13, ['rocket']], [16, ['plate']], [19, ['balloon']], [21, ['weight']], [23, ['wing']]];
+const UNLOCK = [[1, ['beam', 'wheel', 'motor']], [4, ['big']], [7, ['spring']], [10, ['hinge']], [13, ['rocket']], [16, ['plate']], [19, ['balloon']], [21, ['weight']], [23, ['wing']], [76, ['hitch']]];
 const LEVEL_TOTAL = 100;
 function partsFor(n) { const out = []; for (const [k, ids] of UNLOCK) if (n >= k) out.push(...ids); return out; }
 function newAt(n) { const u = UNLOCK.find(([k]) => k === n); return u ? u[1][u[1].length - 1] : null; }
@@ -1005,6 +1078,12 @@ const BIGR = mkM([1, 0], BIGS + '; r 1 1 0');
 const RLOW = mkM([1, 0], BIGS + '; r 1 0 0; r 2 0 0');
 const RLOW1 = mkM([1, 0], BIGS + '; r 1 0 0');
 const LOWUP = mkM([1, 0], CARS + '; r 0 0 1; r 3 0 1');
+// с 76-го уровня: сцепка сзади (узел 0 0 — конец задней балки)
+const CARH = mkM([1, 0], CARS + '; c 0 0');
+const BIGH = mkM([1, 0], BIGS + '; c 0 0');
+const BIGHL = mkM([1, 0], BIGS + '; c 0 0; r 1 0 0');
+const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0; m 3 0; c 0 1');
+const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
 const LEVELS = { drive: [], auto: [] };
@@ -1145,6 +1224,39 @@ L('drive', { n: 'Стекло в тоннеле', task: 'cargo', load: 'glass', 
 L('drive', { n: 'Экзамен на льду', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['c', 10, 2.3], ['f', 4], ['i', 14, 4], ['f', 4], ['r', 5, 1.2], ['g', 5, -1.2], ['f', 8]], lim: 8, star: [62, 1.7],
   hint: 'Кочки, тоннель, ледяная горка и трамплин. Ракета — только для горки.', ref: { m: BIGR, gad: [[44, 60]] } });
 
+// --- Водитель 76–100: прицеп, потом всё вперемешку, в конце — финальный экзамен ---
+L('drive', { n: 'Прицеп', task: 'tow', trailer: {}, tr: [['f', 6], ['h', 10, 1.2], ['f', 10]], lim: 8, star: [18, 1.1],
+  hint: 'Прицеп ждёт за мастерской. Поставьте сцепку сзади машинки, на узел с балкой, — прицеп зацепится и поедет следом. Без сцепки он останется на старте.', ref: { m: CARH }, bad: [B(CAR)] });
+L('drive', { n: 'Прицеп с ящиком', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['h', 10, 1.5], ['f', 4], ['h', 10, 2], ['f', 8]], lim: 8, star: [30, 1], ref: { m: CARH } });
+L('drive', { n: 'Прицеп по кочкам', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 16, 0.6, 5], ['f', 8]], star: [22, 2.1], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Тяжёлый прицеп', task: 'tow', trailer: { heavy: 1, cargo: 1 }, tr: [['f', 6], ['s', 10, 4], ['f', 10]], star: [26, 1.5], lim: 7,
+  hint: 'Тяжёлый прицеп в крутую горку маленькие колёса не вытянут — нужны большие.', ref: { m: BIGH }, bad: [B(CARH)] });
+L('drive', { n: 'Прицеп в ложбине', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['v', 12, 2.5], ['f', 4], ['h', 10, 2], ['f', 8]], star: [34, 1.8], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Прицеп через яму', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 8], ['g', 3], ['f', 6], ['g', 2.5], ['f', 8]], star: [31, 2], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('drive', { n: 'Прицеп с двумя ящиками', task: 'tow', trailer: { cargo: 2 }, tr: [['f', 6], ['h', 10, 1.5], ['f', 4], ['b', 10, 0.5, 3], ['f', 8]], star: [26, 2.6], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Мяч в прицепе', task: 'tow', load: 'ball', trailer: { cargo: 1 }, tr: [['f', 6], ['h', 10, 1.5], ['f', 4], ['v', 10, 1.5], ['f', 8]], star: [30, 1.5], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Прицеп в тоннеле', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['c', 12, 2.1], ['f', 4], ['h', 8, 1.2], ['f', 8]], star: [25, 1], lim: 7,
+  hint: 'Прицеп с ящиком едва проходит под потолком — и машинка должна быть не выше.', ref: { m: CARH }, bad: [B(SUSPH)] });
+L('drive', { n: 'Прицеп на льду', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['i', 12, 3], ['f', 10]], star: [22, 1.6], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('drive', { n: 'Гонка с прицепом', task: 'tow', trailer: { cargo: 1 }, time: 10, tr: [['f', 6], ['h', 10, 1.5], ['f', 6], ['h', 10, 1.5], ['f', 8]], star: [36, 1.7], lim: 7,
+  hint: 'Прицеп тормозит машинку. Успеть помогут большие колёса.', ref: { m: BIGH }, bad: [B(CARH)] });
+L('drive', { n: 'Стекло в прицепе', task: 'tow', load: 'glass', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 12, 0.4, 4], ['f', 6], ['w', -0.6], ['f', 8]], star: [22, 1.8], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Прицеп и трамплин', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['r', 6, 1.4], ['g', 4, -1.4], ['f', 10]], star: [21, 1.5], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Тяжёлый прицеп на льду', task: 'tow', trailer: { heavy: 1, cargo: 1 }, tr: [['f', 6], ['i', 12, 4], ['f', 10]], star: [24, 1.7], lim: 8,
+  hint: 'На льду колёса буксуют, а прицеп тяжёлый. Ракета вперёд поможет — жмите молнию на горке.', ref: { m: BIGHL, gad: [[10, 30]] }, bad: [B(BIGH)] });
+L('drive', { n: 'Два тоннеля', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['c', 8, 2.1], ['f', 3], ['b', 8, 0.5, 3], ['f', 3], ['c', 8, 2.1], ['f', 8]], star: [31, 2], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Ледяной трамплин', tr: [['f', 6], ['i', 10], ['r', 6, 1.6], ['g', 10, -1.6], ['f', 10]], star: [30, 1.5], lim: 7, ref: { m: WINGB }, bad: [B(BIG)] });
+L('drive', { n: 'Стекло на льду', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 3], ['i', 10, 1.5], ['f', 4], ['b', 10, 0.5, 3], ['f', 6]], star: [30, 2.6], lim: 10, ref: { m: SBOX }, bad: [B(BOX)] });
+L('drive', { n: 'Мишени в тоннеле', task: 'target', target: [26, 40], tr: [['f', 6], ['c', 30, 2.8], ['f', 20]], star: [33, 2], lim: 6, ref: { m: BIG } });
+L('drive', { n: 'Мяч через горы', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['h', 10, 2], ['f', 4], ['h', 12, 3], ['f', 4], ['v', 10, 1.5], ['f', 8]], star: [34, 1.9], lim: 8, ref: { m: BOX } });
+L('drive', { n: 'Гонка по ухабам', task: 'time', time: 13, tr: [['f', 6], ['b', 24, 0.8, 8], ['f', 6], ['h', 10, 2], ['f', 8]], star: [30, 3.3], lim: 7, ref: { m: SUSPB }, bad: [B(CAR)] });
+L('drive', { n: 'Прицеп с мячом по кочкам', task: 'tow', load: 'ball', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 18, 0.6, 6], ['f', 4], ['h', 10, 2], ['f', 8]], star: [28, 1.8], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Прицеп над пропастью', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['r', 6, 1.4], ['g', 6, -0.4], ['f', 10]], star: [21, 1.5], lim: 7, ref: { m: BIGH } });
+L('drive', { n: 'Прицеп на время', task: 'tow', trailer: { cargo: 2 }, time: 12, tr: [['f', 6], ['c', 10, 2.1], ['f', 4], ['i', 10, 2], ['f', 4], ['b', 10, 0.5, 3], ['f', 8]], star: [40, 1.4], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('drive', { n: 'Генеральная репетиция', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 3], ['c', 10, 2.2], ['f', 3], ['i', 10, 3], ['f', 3], ['r', 5, 1.4], ['g', 6, -1.4], ['f', 6], ['h', 8, 2], ['f', 8]], star: [50, 1.6], lim: 7, ref: { m: BIGR, gad: [[30, 46]] } });
+L('drive', { n: 'Финальный экзамен', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 4], ['c', 10, 2.1], ['f', 4], ['i', 10, 3.5], ['f', 4], ['r', 5, 1.2], ['g', 3, -1.2], ['f', 6], ['h', 10, 2.5], ['f', 8]], star: [52, 1.6], lim: 8,
+  hint: 'Всё сразу: кочки, тоннель, ледяная горка, трамплин и тяжёлый прицеп с ящиком. Удачи!', ref: { m: BIGHL, gad: [[34, 48]] }, bad: [B(BIGH)] });
+
 // ---------------- Автопилот ----------------
 // Моторы крутят вперёд без остановки, назад и тормоза нет. Ракеты загораются сами в зоне-молнии
 // (нет зоны — сразу на старте). Главное здесь — устойчивость: машинка не должна перевернуться на скорости.
@@ -1257,6 +1369,39 @@ L('auto', { n: 'Тоннель и яма', tr: [['f', 6], ['c', 12, 1.8], ['f', 
 L('auto', { n: 'Стекло в тоннеле', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 3], ['c', 12, 3.7], ['f', 3], ['b', 10, 0.5, 3], ['f', 6]], lim: 11, star: [30, 1.9], ref: { m: SBOXS }, bad: [B(SBOX)] });
 L('auto', { n: 'Экзамен на льду', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['c', 10, 2.3], ['f', 4], ['i', 14, 4], ['f', 4], ['r', 5, 1.2], ['g', 5, -1.2], ['f', 8]], zone: [44, 48], lim: 8, star: [62, 1.7],
   hint: 'Кочки, тоннель, ледяная горка и трамплин. Ракета загорится у горки.', ref: { m: BIGR } });
+
+// --- Автопилот 76–100: прицеп, потом всё вперемешку, в конце — финальный экзамен ---
+L('auto', { n: 'Прицеп', task: 'tow', trailer: {}, tr: [['f', 6], ['h', 10, 1.5], ['f', 10]], lim: 8, star: [18, 1.2],
+  hint: 'Прицеп ждёт за мастерской. Поставьте сцепку сзади машинки, на узел с балкой, — прицеп зацепится и поедет следом. Без сцепки он останется на старте.', ref: { m: CARH }, bad: [B(CAR)] });
+L('auto', { n: 'Прицеп с ящиком', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['v', 10, 1.5], ['f', 4], ['h', 10, 2], ['f', 8]], lim: 8, star: [31, 1.2], ref: { m: CARH } });
+L('auto', { n: 'Прицеп на ухабах', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 18, 0.7, 6], ['f', 8]], star: [24, 2.5], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Тяжёлый прицеп', task: 'tow', trailer: { heavy: 1, cargo: 1 }, tr: [['f', 6], ['s', 8, 3.5], ['f', 4], ['h', 8, 1.5], ['f', 8]], star: [24, 1.6], lim: 7,
+  hint: 'Тяжёлый прицеп в крутую горку маленькие колёса не вытянут — нужны большие.', ref: { m: BIGH }, bad: [B(CARH)] });
+L('auto', { n: 'Прицеп и ступеньки', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['w', 0.4], ['f', 5], ['w', 0.4], ['f', 5], ['w', -0.8], ['f', 8]], star: [26, 1.7], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Прицеп через яму', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 8], ['g', 2.5], ['f', 8], ['g', 3], ['f', 8]], star: [32, 1.6], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('auto', { n: 'Прицеп с двумя ящиками', task: 'tow', trailer: { cargo: 2 }, tr: [['f', 6], ['b', 12, 0.5, 4], ['f', 4], ['h', 10, 2], ['f', 8]], star: [33, 1.6], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Мяч в прицепе', task: 'tow', load: 'ball', trailer: { cargo: 1 }, tr: [['f', 6], ['v', 10, 1.5], ['f', 4], ['h', 10, 1.5], ['f', 8]], star: [31, 1.7], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Прицеп в тоннеле', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 8, 0.4, 2], ['f', 3], ['c', 12, 2.1], ['f', 8]], star: [15, 1], lim: 7,
+  hint: 'Прицеп с ящиком едва проходит под потолком — и машинка должна быть не выше.', ref: { m: CARH }, bad: [B(SUSPH)] });
+L('auto', { n: 'Прицеп на льду', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['i', 10, 3], ['f', 4], ['i', 8, -1], ['f', 8]], star: [21, 1.7], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('auto', { n: 'Гонка с прицепом', task: 'tow', trailer: { cargo: 1 }, time: 10, tr: [['f', 6], ['b', 12, 0.5, 4], ['f', 6], ['h', 10, 1.5], ['f', 8]], star: [22, 1.9], lim: 7,
+  hint: 'Прицеп тормозит машинку. Успеть помогут большие колёса.', ref: { m: BIGH }, bad: [B(CARH)] });
+L('auto', { n: 'Стекло в прицепе', task: 'tow', load: 'glass', trailer: { cargo: 1 }, tr: [['f', 6], ['h', 10, 1.5], ['f', 4], ['w', -0.6], ['f', 4], ['b', 10, 0.4, 3], ['f', 8]], star: [33, 2], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Прицеп и трамплин', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['r', 6, 1.6], ['g', 5, -1.6], ['f', 10]], star: [21, 1.6], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Тяжёлый прицеп на льду', task: 'tow', trailer: { heavy: 1, cargo: 1 }, tr: [['f', 6], ['i', 12, 4], ['f', 10]], zone: [10, 14], star: [24, 1.7], lim: 8,
+  hint: 'На льду колёса буксуют, а прицеп тяжёлый. Ракета вперёд загорится у ледяной горки.', ref: { m: BIGHL }, bad: [B(BIGH)] });
+L('auto', { n: 'Два тоннеля', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['c', 8, 2.1], ['f', 3], ['h', 8, 1.2], ['f', 3], ['c', 8, 2.1], ['f', 8]], star: [31, 1.6], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Ледяной трамплин', tr: [['f', 6], ['i', 12], ['r', 6, 1.8], ['g', 10, -1.8], ['f', 10]], star: [32, 1.6], lim: 7, ref: { m: WINGB }, bad: [B(BIG)] });
+L('auto', { n: 'Стекло на льду', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 3], ['i', 10, 1.5], ['f', 6]], star: [22, 3.2], lim: 10, ref: { m: SBOX }, bad: [B(BOX)] });
+L('auto', { n: 'Мишени в тоннеле', task: 'target', target: [28, 44], tr: [['f', 6], ['c', 32, 2.8], ['f', 20]], star: [33, 1.7], lim: 6, ref: { m: BIG } });
+L('auto', { n: 'Мяч через горы', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['h', 12, 3], ['f', 4], ['v', 10, 2], ['f', 4], ['h', 10, 2], ['f', 8]], star: [34, 1.4], lim: 8, ref: { m: BOX } });
+L('auto', { n: 'Гонка по ухабам', task: 'time', time: 13, tr: [['f', 6], ['b', 24, 0.8, 8], ['f', 6], ['h', 10, 2], ['f', 8]], star: [30, 3.3], lim: 7, ref: { m: SUSPB }, bad: [B(CAR)] });
+L('auto', { n: 'Прицеп с мячом по кочкам', task: 'tow', load: 'ball', trailer: { cargo: 1 }, tr: [['f', 6], ['b', 16, 0.6, 5], ['f', 4], ['v', 10, 2], ['f', 8]], star: [26, 1.6], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Прицеп над пропастью', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 6], ['r', 6, 1.2], ['g', 5, -0.2], ['f', 4], ['h', 8, 1.5], ['f', 8]], star: [21, 1.5], lim: 7, ref: { m: BIGH } });
+L('auto', { n: 'Прицеп на время', task: 'tow', trailer: { cargo: 2 }, time: 12, tr: [['f', 6], ['i', 10, 2], ['f', 4], ['c', 10, 2.1], ['f', 4], ['h', 10, 1.5], ['f', 8]], star: [42, 1.5], lim: 7, ref: { m: BIGH }, bad: [B(CARH)] });
+L('auto', { n: 'Генеральная репетиция', tr: [['f', 6], ['i', 10, 2.5], ['f', 3], ['b', 10, 0.6, 3], ['f', 3], ['r', 5, 1.4], ['g', 6, -1.4], ['f', 4], ['c', 10, 2.2], ['f', 4], ['h', 8, 2], ['f', 8]], zone: [10, 14], star: [40, 1.8], lim: 7, ref: { m: BIGR } });
+L('auto', { n: 'Финальный экзамен', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 6], ['i', 10, 3.5], ['f', 4], ['b', 10, 0.5, 3], ['f', 4], ['r', 5, 1.2], ['g', 3, -1.2], ['f', 4], ['c', 10, 2.1], ['f', 6], ['h', 10, 2.5], ['f', 8]], zone: [8, 12], star: [44, 1.7], lim: 8,
+  hint: 'Всё сразу: ледяная горка, кочки, трамплин, тоннель и тяжёлый прицеп с ящиком. Ракета загорится у горки. Удачи!', ref: { m: BIGHL }, bad: [B(BIGH)] });
 
 /* ===== js/45-tracks.js ===== */
 // ===================== Песочница: готовые трассы и свои =====================
@@ -1526,6 +1671,22 @@ function drawBolt(c, x, y, hinge) {
   if (hinge) { disc(c, x, y, 0.15, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.06, PAINT.steelEdge); return; }
   disc(c, x, y, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
 }
+// сцепка: стальной крюк в узле
+function drawHitch(c, x, y) {
+  c.beginPath(); c.arc(x - 0.13, y, 0.11, 0.25 * Math.PI, 1.75 * Math.PI);
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.09; c.lineCap = 'round'; c.stroke();
+  c.strokeStyle = PAINT.steel; c.lineWidth = 0.045; c.stroke();
+  disc(c, x, y, 0.1, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.04, PAINT.steelEdge);
+}
+// прицеп (без колёс) по геометрии trailerGeom: дышло, платформа, стойки
+function drawTrailer(c, g) {
+  drawBeam(c, g.bar[0], g.bar[1], PAINT.steel, PAINT.steelEdge);
+  for (const px of [g.x0 + TRL.postW, g.x1 - TRL.postW]) drawBeam(c, [px, g.by], [px, g.by + TRL.bedT + TRL.post]);
+  rrect(c, g.x0, g.by - TRL.bedT, TRL.len, TRL.bedT * 2, 0.06);
+  c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
+  for (let x = g.x0 + 0.3; x < g.x1 - 0.1; x += 0.6) disc(c, x, g.by, 0.04, 'rgba(0,0,0,.25)');
+  disc(c, g.hx, g.hy, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
+}
 function drawBalloon(c, ax, ay, bx, by, i) {
   c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + bx) / 2 + 0.1, (ay + by) / 2, bx, by - 0.4);
   c.strokeStyle = THEME_COL.text; c.globalAlpha = 0.5; c.lineWidth = 0.025; c.stroke(); c.globalAlpha = 1;
@@ -1667,6 +1828,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'spring') drawSpring(c, q.a, q.b);
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
   drawBolts(c, el, hinges, true);
+  for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
   const ord = { plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, cab: 5 };
@@ -1690,6 +1852,12 @@ function drawBolts(c, el, hinges, all) {
 // --- машинка в заезде (по телам физики) ---
 function drawSim(c, S) {
   const t = S.t;
+  // прицеп — позади машинки
+  if (S.trl) {
+    const b = S.trl.body, p = b.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle()); drawTrailer(c, S.trl.g); c.restore();
+    for (const w of S.trl.wheels) { const q = w.getPosition(); drawWheel(c, q.x, q.y, TRL.r, w.getAngle(), false); }
+  }
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
   const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
   // шары
@@ -1713,6 +1881,7 @@ function drawSim(c, S) {
     drawSpring(c, [A.x, A.y], [B.x, B.y]);
   }
   for (const w of S.wheels) { const p = w.body.getPosition(); drawWheel(c, p.x, p.y, w.r, w.body.getAngle(), w.motor); }
+  if (S.hitch) { const p = S.hitch.body.getWorldPoint(S.hitch.lp); drawHitch(c, p.x, p.y); }
   // болты и шарниры — поверх
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
@@ -1747,9 +1916,13 @@ const MODES = {
   drive: { name: 'Водитель', sub: 'Собрать и провести самому: газ, назад, «штучки»' },
   auto: { name: 'Автопилот', sub: 'Машинка едет сама — всё решает конструкция' }
 };
-const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага' };
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
 function taskTxt(lv) {
+  if (lv.task === 'tow') {
+    const n = (lv.trailer && lv.trailer.cargo) || 0, what = { glass: 'стеклом', ball: 'мячом' }[lv.load] || (n > 1 ? 'ящиками' : 'ящиком');
+    return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? ' с ' + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
+  }
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
@@ -1946,6 +2119,7 @@ function drawIcon(cv) {
   else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
   else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
   else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);
@@ -2122,8 +2296,9 @@ function camBuild() {
     return { s, ox: r.x + (r.w - (x1 - x0) * s) / 2 - x0 * s, oy: r.y + r.h - (r.h - (y1 - y0) * s) / 2 + y0 * s };
   }
   const padX = land ? 3.2 : 1.1, padY = 1.4;
-  const s = Math.min(78, r.w / (W + padX * 2 - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
-  const gx = land ? r.x + Math.max(s * 1.0, (r.w - W * s) * 0.32) : r.x + (r.w - W * s) / 2;
+  const tl = curLv().trailer ? TRL.bar + TRL.len + 0.4 : 0;   // место слева под прицеп
+  const s = Math.min(78, r.w / (W + padX * 2 + tl - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
+  const gx = land ? r.x + Math.max(s * (1.0 + tl), (r.w - W * s) * 0.32) : r.x + (r.w - (W + tl) * s) / 2 + tl * s;
   const gy = r.y + (r.h + H * s) / 2 + s * 0.35;   // экранный y нижнего ряда сетки
   return { s, ox: gx, oy: gy + BUILD_Y * s };
 }
@@ -2176,7 +2351,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -2277,6 +2452,19 @@ function render(now) {
       const top = topAt(G.m, col);
       drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
     }
+    const tspec = lv.trailer || (G.sbx && G.m.parts.some((q) => q.t === 'hitch'));
+    if (tspec) {   // прицеп: за сцепкой или (без сцепки) стоит позади
+      const g = trailerAt(G.m), h = hitchOf(G.m), on = h && h.ok;
+      c.globalAlpha = boardA * (on ? 1 : 0.55);
+      drawTrailer(c, g);
+      for (const [wx, wy] of g.wheels) drawWheel(c, wx, wy, TRL.r, 0, false);
+      const n = (lv.trailer && lv.trailer.cargo) || 0;
+      for (let k = 0; k < n; k++) {
+        const cx = (g.x0 + g.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
+        drawCrate(c, cx, g.by + TRL.bedT + (lv.load === 'ball' ? 0.36 : 0.38) + 0.02, 0, true, lv.load);
+      }
+      c.globalAlpha = boardA;
+    }
     drawMachine(c, G.m);
     c.globalAlpha = 1;
     // подсветка: начало балки, перетаскивание
@@ -2333,7 +2521,7 @@ function loop() {
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
-      if (S.lv.task === 'time' && !G.sbx) runTimer(S);
+      if (S.lv.time && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {
@@ -2395,6 +2583,10 @@ function tapAt(p) {
     if (t === 'rocket') { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
+  }
+  if (t === 'hitch') {   // сцепка одна: нажатие на другой узел переносит её
+    const old = G.m.parts.find((q) => q.t === 'hitch');
+    if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
   }
   commit(t === 'rocket' ? { t, p: n, d: 0 } : { t, p: n });
 }
@@ -2501,7 +2693,7 @@ function sandboxAct(a, b) {
 }
 function openSandbox() {
   const d = sbxGet(), tk = sbxTrack(d, d.cur.track);
-  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999 }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
+  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
 }
 function sandboxSaveCur() { const d = sbxGet(); d.cur.m = G.m; sbxPut(d); }
 function sandboxSaveDialog() {

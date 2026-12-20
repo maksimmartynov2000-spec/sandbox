@@ -19,8 +19,8 @@ const ICO = {
 };
 const starSvg = (on) => `<svg class="st${on ? ' on' : ''}" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const MODES = {
-  drive: { name: 'Водитель', sub: 'Собрать и провести самому: газ, назад, «штучки»' },
-  auto: { name: 'Автопилот', sub: 'Машинка едет сама — всё решает конструкция' }
+  drive: { name: 'Водитель' },
+  auto: { name: 'Автопилот' }
 };
 const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
@@ -69,14 +69,14 @@ function renderHome() {
     const n = LEVELS[mode].length + LEVELS[mode + '2'].length, st = starTotal(mode) + starTotal(mode + '2');
     return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
       <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
-      <span class="mc-t"><b>${MODES[mode].name}</b><small>${MODES[mode].sub}</small></span>
+      <span class="mc-t"><b>${MODES[mode].name}</b></span>
       <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="home">
     <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     <div class="mcards">${card('drive')}${card('auto')}
-      <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b><small>Все детали, свои трассы, без правил</small></span><span class="mc-s"></span></button>
+      <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b></span><span class="mc-s"></span></button>
     </div></div>`;
 }
 // выбор мира после режима
@@ -92,7 +92,6 @@ function renderWorlds(mode) {
   };
   $('#app').innerHTML = `<div class="levels">
     <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
-    <p class="lsub">${MODES[mode].sub}</p>
     <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
 }
 function renderLevels(key) {
@@ -108,7 +107,6 @@ function renderLevels(key) {
   }
   $('#app').innerHTML = `<div class="levels">
     <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name} · Мир ${W}</h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
-    <p class="lsub">${W === 2 ? 'Горы: ' + WORLDS[1].sub.toLowerCase() : MODES[mode].sub}</p>
     <div class="lgrid">${tiles}</div>
     ${W === 2 ? '<p class="soon">Ещё уровни «Гор» — скоро</p>' : list.length < LEVEL_TOTAL ? `<p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p>` : ''}</div>`;
 }

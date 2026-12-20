@@ -208,6 +208,10 @@ function render(now) {
     for (const gx of targetsOf(lv)) drawTarget(c, gx, (groundAt(tr, gx) || 0) + 1.2, 0);
     for (const [x, y, h] of tr.walls) drawWall(c, x + 0.22, y + h / 2, h);
     for (const [x, y, n] of tr.boxes) for (let k = 0; k < n; k++) drawBox(c, x + 0.4, y + 0.4 + k * 0.8);
+    for (const [x0, x1, y] of tr.thin) drawThin(c, x0, x1, y, 0);
+    for (const [x, y] of tr.buttons) drawButton(c, x, y, false);
+    for (const [x, y, h] of tr.gates) drawGate(c, x, y, h, 0);
+    drawSnow(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -262,7 +266,12 @@ function render(now) {
   for (const w of S.walls) if (w.body) drawWall(c, w.x + 0.22, w.y + w.h / 2, w.h);
   for (const d of S.debris) drawPlank(c, d.body, d.hh);
   for (const b of S.boxes) { const p = b.getPosition(); drawBox(c, p.x, p.y, b.getAngle()); }
+  for (const th of S.thin) if (!th.broke) drawThin(c, th.x0, th.x1, th.y, th.load / th.M);
+  for (const d of S.shards) drawShard(c, d.body, d.hw);
+  for (const bt of S.buttons) drawButton(c, bt.x, bt.y, bt.on);
+  for (const g of S.gates) drawGate(c, g.x, g.y, g.h, g.rise);
   drawSim(c, S);
+  drawSnow(c, S.tr);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
 }
@@ -292,7 +301,7 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
-        else if (ev === 'pop' || ev === 'drop' || ev === 'crash') sfx(ev);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));

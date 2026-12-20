@@ -177,12 +177,30 @@ if (!only.length) {
   const sb = (id) => Object.assign({ sbx: true, task: 'flag', lim: 999, w: 2 }, { tr: G.TRACKS.find((t) => t.id === id).tr });
   ok(run(sb('caves'), M(BIGS + '; g 1 0; g 2 0')).state === 'win', 'песочница: «Пещеры» проходит тяжёлая машинка');
   ok(run(sb('gale'), M(CARS + '; u 1 1; f 2 0 0'), { fan: [[0, 999]] }).state === 'win', 'песочница: «Ветер и скалы» проходит машинка с зонтом и вентилятором');
+  ok(run(sb('snow'), M(BIGS)).state === 'win' && run(sb('snow'), M(CARS)).state !== 'win', 'песочница: «Снег и лёд» — большие колёса проезжают, маленькие вязнут');
+  // с 26-го уровня: тонкий лёд, порывы, ворота с кнопкой, снег
+  const thin = lv2({ tr: [['f', 10], ['k', 10, 5], ['f', 14]] });
+  const St1 = run(thin, M(CARS)), St2 = run(thin, M(BIGS));
+  ok(St1.state === 'win' && !St1.thin[0].broke && St2.state !== 'win' && St2.thin[0].broke, `тонкий лёд держит лёгкую машинку (${(St1.thinMax || 0).toFixed(2)}), под тяжёлой ломается`);
+  ok(G.gustK(10, 0, 1) === 1 && G.gustK(10, 0, 7) === 0 && G.gustK(0, 0, 7) === 1 && G.gustK(10, 0, 5.1) < 1, 'порыв: полпериода дует, полпериода тихо, переход плавный');
+  const gt = G.buildTrack([['f', 6], ['W', 20, -8, 10, 0], ['f', 20]]), gx = gt.winds[0][0] + 2;
+  ok(G.windAt(gt, gx, 1, 1)[0] < 0 && G.windAt(gt, gx, 1, 7)[0] === 0 && gt.winds[0][1] - gt.winds[0][0] === 20, 'порывистый ветер дует в порыв и стихает в затишье');
+  const gate = lv2({ tr: [['f', 10], ['c', 10, 3], ['o'], ['c', 6, 3], ['d'], ['c', 10, 3], ['f', 10]] });
+  const bx = G.simCreate(gate, HK, 'drive').buttons[0].x;
+  let gwin = null;
+  for (let x = bx - 6; x <= bx + 1 && !gwin; x += 0.5) { const S = run(gate, HK, { drop: [x] }); if (S.state === 'win') gwin = S; }
+  const Sng = run(gate, HK);
+  ok(gwin && gwin.buttons[0].on && Sng.state !== 'win' && !Sng.buttons[0].on, 'ящик на кнопке открывает ворота, без него ворота закрыты');
+  const snow = lv2({ tr: [['f', 10], ['n', 16], ['f', 14]] });
+  ok(G.onSnow(G.buildTrack(snow.tr), G.buildTrack(snow.tr).snow[0][0] + 1) && run(snow, M(BIGS)).state === 'win' && run(snow, M(CARS)).state !== 'win', 'в глубоком снегу маленькие колёса вязнут, большие проезжают');
+  const gl = G.LEVELS.drive2.find((l) => l.n === 'Порывы');
+  ok(gl && G.simRun(gl, gl.ref.m, 'drive', G.refCtl(gl.ref), 70).state === 'win' && G.simRun(gl, gl.ref.m, 'drive', G.refCtl({ m: gl.ref.m }), 70).state !== 'win', '«Порывы»: эталон, который ждёт затишья, проходит, без ожидания — нет');
 }
 
 console.log('Уровни');
 for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace('2', ''), total = key.endsWith('2') ? 25 : 100;
+  const list = G.LEVELS[key], mode = key.replace('2', ''), total = key.endsWith('2') ? 50 : 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
@@ -223,7 +241,7 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
     if (lv.w === 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
       ok(L >= 80 && L <= 150, tag + `: трасса второго мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');

@@ -53,7 +53,7 @@ function simCreate(lv, m, mode) {
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -84,6 +84,26 @@ function simCreate(lv, m, mode) {
     b.createFixture(pl.Box(0.38, 0.38), { density: 0.35, friction: 0.7, userData: 'box' });
     S.boxes.push(b);
   }
+  // тонкий лёд: плита над пропастью; считаем, какой вес на неё давит (post-solve), и ломаем после шага
+  for (const [x0, x1, y, M] of tr.thin) {
+    const b = world.createBody({ position: pl.Vec2((x0 + x1) / 2, y - PHYS.thinT / 2) });
+    b.createFixture(pl.Box((x1 - x0) / 2 + 0.05, PHYS.thinT / 2), { friction: PHYS.thinFr, userData: 'thin' });
+    S.thin.push({ body: b, x0, x1, y, M, J: 0, hist: [], load: 0, broke: false });
+  }
+  if (S.thin.length) world.on('post-solve', (ct, imp) => {
+    const fa = ct.getFixtureA(), fb = ct.getFixtureB();
+    const f = fa.getUserData() === 'thin' ? fa : fb.getUserData() === 'thin' ? fb : null;
+    if (!f) return;
+    const th = S.thin.find((x) => x.body === f.getBody()); if (!th) return;
+    for (let k = 0; k < ct.getManifold().pointCount; k++) th.J += imp.normalImpulses[k];
+  });
+  // ворота (в пещере — до потолка) и кнопки: i-я кнопка открывает i-е ворота
+  for (const [x, y, h] of tr.gates) {
+    const b = world.createKinematicBody({ position: pl.Vec2(x + 0.25, y + h / 2) });
+    b.createFixture(pl.Box(0.25, h / 2), { friction: 0.6, userData: 'gate' });
+    S.gates.push({ body: b, x, y, h, open: false, rise: 0 });
+  }
+  for (const [x, y] of tr.buttons) S.buttons.push({ x, y, on: false, t: 0 });
   // корзина: стенки ловят только сброшенные ящики, машинка проезжает мимо (корзина стоит в стороне от дороги)
   if (lv.basket != null) {
     const gy = groundAt(tr, lv.basket) || 0, b = world.createBody({ position: pl.Vec2(lv.basket, gy) });
@@ -386,7 +406,7 @@ function simStep(S, inp) {
   }
   // ветер и восходящий поток: сила по площади деталей; шары и зонт ловят их сильнее
   if (S.tr.winds.length) {
-    const blow = (body, pt, area) => { const [fx, fy] = windAt(S.tr, pt.x, pt.y); if (fx || fy) body.applyForce(pl.Vec2(fx * area, fy * area), pt, true); };
+    const blow = (body, pt, area) => { const [fx, fy] = windAt(S.tr, pt.x, pt.y, S.t); if (fx || fy) body.applyForce(pl.Vec2(fx * area, fy * area), pt, true); };
     for (const b of S.bodies) blow(b.body, b.body.getWorldCenter(), b.area);
     for (const w of S.wheels) blow(w.body, w.body.getWorldCenter(), w.area);
     for (const b of S.balloons) if (b.body && !b.popped) blow(b.body, b.body.getWorldPoint(b.lp), PHYS.windBalloon);
@@ -400,6 +420,15 @@ function simStep(S, inp) {
     const sp = Math.hypot(v.x, v.y), drag = PHYS.wingDrag * sp;
     w.body.applyForce(pl.Vec2(up.x * lift - v.x * drag, up.y * lift - v.y * drag), p, true);
   }
+  // глубокий снег: колесо, которое катится по снегу, вязнет — чем меньше колесо, тем сильнее
+  if (S.tr.snow.length) for (const w of S.wheels) {
+    const p = w.body.getPosition();
+    if (!onSnow(S.tr, p.x)) continue;
+    const g = groundAt(S.tr, p.x); if (g === null || p.y - w.r - g > 0.15) continue;
+    const vx = w.body.getLinearVelocity().x, k = Math.pow(w.r, -PHYS.snowP);
+    w.body.applyForceToCenter(pl.Vec2(-k * (PHYS.snowF0 * clamp(vx / 0.25, -1, 1) + PHYS.snowK * vx), 0), true);
+  }
+  for (const th of S.thin) th.J = 0;
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
@@ -409,6 +438,25 @@ function simStep(S, inp) {
   for (const h of S.hooks) if (!h.joint) { const v = h.crate.getLinearVelocity(); h.rest = Math.hypot(v.x, v.y) < 0.15 ? (h.rest || 0) + DT : 0; }
   // сломанные стены — на доски
   for (const w of S.walls) if (w.broke && w.body) wallBreak(S, w);
+  // тонкий лёд: средний вес за 0,25 с больше порога — трескается
+  for (const th of S.thin) if (!th.broke) {
+    th.hist.push(th.J / DT / PHYS.g); if (th.hist.length > 15) th.hist.shift();
+    th.load = th.hist.reduce((a, v) => a + v, 0) / 15;
+    S.thinMax = Math.max(S.thinMax || 0, th.load / th.M);   // для подбора уровней и тестов
+    if (th.load > th.M) thinBreak(S, th);
+  }
+  // кнопки: на них лежит ящик — ворота с тем же номером поднимаются и больше не закрываются
+  S.buttons.forEach((bt, i) => {
+    if (bt.on) return;
+    const free = S.hooks.filter((h) => !h.joint).map((h) => h.crate).concat(S.boxes);
+    const hit = free.some((b) => { const p = b.getPosition(); return Math.abs(p.x - bt.x) < 1.2 && p.y > bt.y - 0.2 && p.y < bt.y + 0.9; });
+    bt.t = hit ? bt.t + DT : 0;
+    if (bt.t > 0.05) { bt.on = true; S.events.push('click'); const g = S.gates[i]; if (g) { g.open = true; S.events.push('gate'); } }
+  });
+  for (const g of S.gates) {
+    if (!g.open || g.rise >= g.h + 0.1) { g.body.setLinearVelocity(planck.Vec2(0, 0)); continue; }
+    g.rise += PHYS.gateV * DT; g.body.setLinearVelocity(planck.Vec2(0, PHYS.gateV));
+  }
   // шар лопается о камень потолка и сосульки
   if (S.canPop && (S.tr.roofs.length || S.tr.spikes.length)) for (const b of S.balloons) if (b.body && !b.popped && balloonHitsRock(S, b)) popBalloon(S, b);
 
@@ -477,6 +525,19 @@ function wallBreak(S, w) {
   }
   S.events.push('crash');
 }
+// тонкий лёд проломился: вместо плиты — льдинки, они падают в пропасть
+function thinBreak(S, th) {
+  const pl = planck, n = Math.max(3, Math.round((th.x1 - th.x0) / 1.2)), w = (th.x1 - th.x0) / n;
+  th.broke = true; S.world.destroyBody(th.body); th.body = null;
+  for (let k = 0; k < n; k++) {
+    const b = S.world.createDynamicBody({ position: pl.Vec2(th.x0 + (k + 0.5) * w, th.y - PHYS.thinT / 2), angle: 0 });
+    b.createFixture(pl.Box(w / 2 - 0.04, PHYS.thinT / 2), { density: 0.5, friction: 0.3, filterGroupIndex: -1, userData: 'debris' });
+    b.setLinearVelocity(pl.Vec2(0, -1 - (k % 2)));
+    b.setAngularVelocity(k % 2 ? -1.2 : 1);
+    S.shards.push({ body: b, hw: w / 2 - 0.04 });
+  }
+  S.events.push('crack');
+}
 // сколько сброшенных ящиков лежит в корзине
 function dropIn(S) {
   if (!S.basket) return 0;
@@ -491,7 +552,7 @@ function dropLost(S) {
   if (S.hooks.some((h) => h.joint)) return false;
   return S.hooks.every((h) => h.crate.getPosition().y < S.tr.killY || (h.rest > 0.6 && !inBasket(S, h.crate)));
 }
-// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x)
+// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x), ref.wait — где ждать порыва или затишья
 function refCtl(ref) {
   const st = { d: 0, p: 0 };
   return (S) => {
@@ -503,6 +564,15 @@ function refCtl(ref) {
       if (st[k + 'h']) { st[k + 'h'] = 0; continue; }
       if (st[k] < L.length && x >= L[st[k]]) { st[k]++; st[k + 'h'] = 1; o[list] = true; }
     }
+    // ожидание порыва: ref.wait — [x0, x1, xw, need, want]: на отрезке x0…x1 стоять (тормозить), пока ветер в точке xw
+    // не будет want (0 — тихо, 1 — дует) ещё need секунд подряд; дальше ехать не останавливаясь
+    (ref && ref.wait || []).forEach(([a, b, xw, need, want], i) => {
+      if (st['w' + i] || x < a || x > b) return;
+      let okw = true;
+      for (let dt = 0; dt <= need + 1e-6; dt += 0.25) { const f = Math.abs(windAt(S.tr, xw, null, S.t + dt)[0]) > 0.01 ? 1 : 0; if (f !== (want || 0)) { okw = false; break; } }
+      if (okw) { st['w' + i] = 1; return; }
+      o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
+    });
     return o;
   };
 }

@@ -17,10 +17,17 @@
 //   ['~', L, f, dh]   ветер на L метрах: f > 0 — попутный, f < 0 — встречный (Н на 1 м² деталей); dh — подъём, как у льда
 //   ['^', L, f, H]    восходящий поток: на L метрах ровного всё тянет вверх с силой f на 1 м², до высоты H над землёй (по умолчанию 7 м;
 //                     последние 2 м слабее); ветер ['~'] дует до 12 м над землёй
+// Второй мир, уровни 26–50:
+//   ['k', L, M]       тонкий лёд: мост над пропастью шириной L (дальше земля на той же высоте); ломается, если на нём больше M кг
+//   ['~', L, f, dh, P, s] порывы: ветер дует P/2 секунд, потом P/2 секунд тихо (s — сдвиг начала, с)
+//   ['W', L, f, P, s] ветер (с порывами, если есть P) над следующими L метрами трассы, какой бы она ни была; карандаш не двигается
+//   ['o']             кнопка на земле: её нажимает сброшенный ящик (или ящик из стопки); карандаш не двигается
+//   ['d', h]          ворота: открывает кнопка с тем же номером (первая — первые). Под пещерой — до потолка, иначе высотой h; карандаш не двигается
+//   ['n', L, dh]      глубокий снег: L метров (подъём или спуск на dh), колёса вязнут — маленькие сильнее
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -46,13 +53,18 @@ function buildTrack(ops) {
     else if (c === '~' || c === '^') {
       const x0 = x;
       if (c === '~' && n) curve(a, (t) => n * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y);
-      winds.push(c === '~' ? [r3(x0), r3(x), b, 0, r3(Math.max(y, y - (n || 0)) + 12)] : [r3(x0), r3(x), 0, b, r3(y + (n || 7))]);
+      winds.push(c === '~' ? [r3(x0), r3(x), b, 0, r3(Math.max(y, y - (n || 0)) + 12), op[4] || 0, op[5] || 0] : [r3(x0), r3(x), 0, b, r3(y + (n || 7)), 0, 0]);
     }
+    else if (c === 'W') winds.push([r3(x), r3(x + a), b, 0, r3(y + 12), n || 0, op[4] || 0]);
+    else if (c === 'o') buttons.push([r3(x), r3(y)]);
+    else if (c === 'd') { const ry = roofAt({ roofs }, x); gates.push([r3(x), r3(y), r3(ry !== null ? ry - y : (a || 4))]); }
+    else if (c === 'n') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); snow.push([r3(x0), r3(x)]); }
     else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
-    else if (c === 'g') {
+    else if (c === 'g' || c === 'k') {
+      if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
-      x += a; y += (b || 0);
+      x += a; y += c === 'k' ? 0 : (b || 0);
       cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]];
     }
   }
@@ -62,16 +74,24 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
-// ветер в точке x: [fx, fy] (Н на 1 м²)
-function windAt(tr, x, y) {
+// порыв: 1 — дует, 0 — тихо (P — период, s — сдвиг); ветер без порывов дует всегда. Нарастает и стихает за 0,4 с
+function gustK(P, s, t) {
+  if (!P || t == null) return 1;
+  const ph = (((t - (s || 0)) % P) + P) % P, half = P / 2;
+  return ph >= half ? 0 : clamp(Math.min(ph, half - ph) / 0.4, 0, 1);
+}
+// ветер в точке x: [fx, fy] (Н на 1 м²); t — время заезда (для порывов)
+function windAt(tr, x, y, t) {
   let fx = 0, fy = 0;
-  for (const [a, b, wx, wy, top] of tr.winds || []) if (x >= a && x <= b) { const k = y == null ? 1 : clamp((top - y) / 2, 0, 1); fx += wx * k; fy += wy * k; }
+  for (const [a, b, wx, wy, top, P, s] of tr.winds || []) if (x >= a && x <= b) { const k = (y == null ? 1 : clamp((top - y) / 2, 0, 1)) * gustK(P, s, t); fx += wx * k; fy += wy * k; }
   return [fx, fy];
 }
+// в снегу ли точка x
+function onSnow(tr, x) { for (const [a, b] of tr.snow || []) if (x >= a && x <= b) return true; return false; }
 // на льду ли точка x
 function onIce(tr, x) { for (const [a, b] of tr.ice || []) if (x >= a && x <= b) return true; return false; }
 // высота земли в точке x (верхняя кромка; над пропастью — null)

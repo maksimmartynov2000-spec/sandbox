@@ -19,7 +19,7 @@ const QUICK = process.argv.includes('quick');
 const SITE = path.join(ROOT, '.work', 'site');
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '9')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '10')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -152,7 +152,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
       // мастерская всех уровней обоих режимов и обоих миров
       for (const mode of ['drive', 'auto', 'drive2', 'auto2']) {
-        for (let i = 1; i <= (mode.endsWith('2') ? 25 : 100); i++) {
+        for (let i = 1; i <= (mode.endsWith('2') ? 50 : 100); i++) {
           if (!(['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name) || i % 6 === 1)) continue;
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
@@ -252,7 +252,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => window.__app.game().S.fanOn), `${L}: «Вентиляторы» — винты и вентилятор работают, пока держишь`);
       await page.mouse.up();
       await page.click('#gBack'); await page.waitForTimeout(80);   // в мастерскую
-      if (main || name === 'iphone-se') for (const [i, x, tag] of [[1, 30, 'fan'], [2, 30, 'wind'], [3, 30, 'cave'], [4, 32, 'prop'], [6, 30, 'wall'], [7, 50, 'hook'], [8, 40, 'boxes'], [10, 30, 'umb'], [11, 34, 'updraft'], [12, 56, 'pop'], [25, 60, 'exam2']]) {
+      if (main || name === 'iphone-se') for (const [i, x, tag] of [[1, 30, 'fan'], [2, 30, 'wind'], [3, 30, 'cave'], [4, 32, 'prop'], [6, 30, 'wall'], [7, 50, 'hook'], [8, 40, 'boxes'], [10, 30, 'umb'], [11, 34, 'updraft'], [12, 56, 'pop'], [25, 60, 'exam2'], [26, 38, 'thin'], [31, 30, 'gust'], [32, 52, 'gustjump'], [36, 57, 'gate'], [41, 30, 'snow'], [44, 46, 'snowcave'], [50, 116, 'exam3']]) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto2', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto2[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -483,11 +483,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '9');
+    put('2026-01-03·cccccccc', '11');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a09', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a011', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -496,7 +496,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '9' && tt[1] === 'Обновлено до версии\u00a09', `обновление: после обновления — «Обновлено до версии 9» (${tt.join(' | ')})`);
+    ok(tt[0] === '11' && tt[1] === 'Обновлено до версии\u00a011', `обновление: после обновления — «Обновлено до версии 11» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

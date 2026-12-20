@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-20·09f4af83">
-<meta name="app-version" content="7">
+<meta name="app-build" content="2026-12-20·f02eb158">
+<meta name="app-version" content="8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -251,6 +251,14 @@ svg .f { fill: currentColor; stroke: none; }
 .pad svg { width: 36px; height: 36px; stroke-width: 2.6; }
 .pad.gas { width: 96px; height: 96px; background: var(--go); color: #fff; }
 .pad.gad { background: var(--gold); color: #3A2A05; }
+.gads { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; gap: 10px; align-items: end; justify-items: center; }
+.gads.n1 { grid-template-rows: auto; }
+.gads:not(.n1) .pad { width: 62px; height: 62px; }
+.gads:not(.n1) .pad svg { width: 30px; height: 30px; }
+.pad.fan { background: #5FA8D3; color: #fff; }
+.pad.drop { background: #C99659; color: #fff; }
+.pad.pop { background: #E86A6A; color: #fff; }
+.pad.gp svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: scale(.93); filter: brightness(.9); }
 .autolbl { margin: 0 auto; padding: 8px 16px; border-radius: 20px; background: var(--glass); font-size: 15px; color: var(--muted); }
 .gnote {
@@ -284,6 +292,8 @@ svg .f { fill: currentColor; stroke: none; }
   .pi canvas { width: 34px; height: 34px; }
   .pad { width: 66px; height: 66px; }
   .pad.gas { width: 80px; height: 80px; }
+  .gads:not(.n1) .pad { width: 54px; height: 54px; }
+  .gads { gap: 8px; }
   .go { height: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -416,6 +426,10 @@ const PARTS = {
   plate: { name: 'Пластина', kind: 'cell', about: 'Квадрат на целую клетку: платформа для груза, бампер, днище.' },
   balloon: { name: 'Шар', kind: 'node', slot: 'gad', about: 'Тянет свой узел вверх. Несколько шаров поднимут лёгкую машинку.' },
   wing: { name: 'Крыло', kind: 'node', slot: 'gad', about: 'На скорости даёт подъёмную силу — машинка дальше летит после трамплина.' },
+  fan: { name: 'Вентилятор', kind: 'node', slot: 'gad', dir: true, about: 'Дует, пока включён, и толкает машинку в свою сторону. Слабее ракеты, зато без топлива. Нажмите на поставленный ещё раз — повернётся.' },
+  prop: { name: 'Винт', kind: 'node', slot: 'gad', about: 'Пропеллер: пока включён, тянет машинку вверх. Два винта поднимут лёгкую машинку. Включается вместе с вентиляторами.' },
+  hook: { name: 'Крюк', kind: 'node', slot: 'gad', about: 'Держит ящик под собой. «Сброс» отпускает ящики по одному — сначала передний.' },
+  umbrella: { name: 'Зонт', kind: 'node', slot: 'gad', about: 'Всегда раскрыт: тормозит падение, а восходящий поток ловит, как парус.' },
   hitch: { name: 'Сцепка', kind: 'node', slot: 'tow', about: 'Крюк для прицепа: ставится сзади на балку или раму, прицеп цепляется к нему и поворачивается вокруг него. Одна на машинку.' }
 };
 const PART_IDS = Object.keys(PARTS);
@@ -432,12 +446,17 @@ const PHYS = {
   springHz: 3.5, springDamp: 0.5,
   suspHz: 4.5, suspDamp: 0.6,
   rocketF: 42, rocketFuel: 3,
-  balloonF: 11,
+  balloonF: 11, balloonH: 7,   // во втором мире шар тянет в полную силу до 7 м над землёй, к 9 м — уже нет
   wingK: 0.45, wingDrag: 0.01,
   groundFr: 0.9,
   iceFr: 0.04,                     // трение на льду
   trailer: { bedD: 2, heavyD: 16, fr: 1.1, suspHz: 3, suspDamp: 0.5, jolt: 3.2 },   // прицеп: плотность платформы (обычный и тяжёлый), трение колёс, подвеска колёс, тряска платформы, от которой бьётся стекло
-  glassDv: 4                       // стекло бьётся, если удар меняет его скорость больше чем на столько (м/с)
+  fanF: 12, propF: 22, propH: 6, propDamp: 4, propLevel: 8, fanD: 0.8,   // вентилятор и винт: сила (Н); выше propH м над землёй винт слабеет; гашение качания; выравнивание; плотность
+  umbK: 4, umbD: 0.3, umbA: 2.2, umbLevel: 6,  // зонт: торможение падения (Н на (м/с)²), плотность, «парус» для ветра (м²)
+  hookD: 2.2,                      // ящик на крюке (плотность)
+  wallJ: 16,                       // деревянная стена ломается от удара сильнее этого (Н·с)
+  glassDv: 4,                      // стекло бьётся, если удар меняет его скорость больше чем на столько (м/с)
+  windBalloon: 0.6                 // ветер и восходящий поток: шар ловит их, как столько м² деталей
 };
 
 /* ===== js/20-machine.js ===== */
@@ -565,6 +584,10 @@ function machineBox(m) {
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
     else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
+    else if (q.t === 'fan') add(q.p[0], q.p[1], 0.32);
+    else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
+    else if (q.t === 'hook') { add(q.p[0], q.p[1], 0.1); add(q.p[0] - 0.32, q.p[1] - 0.93, 0); add(q.p[0] + 0.32, q.p[1] - 0.93, 0); }   // ящик висит под крюком
+    else if (q.t === 'umbrella') { add(q.p[0] - 0.9, q.p[1], 0); add(q.p[0] + 0.9, q.p[1] + 1.0, 0); }
   }
   return { x0, y0, x1, y1 };
 }
@@ -588,7 +611,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }
@@ -647,10 +670,18 @@ function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab, trl: lv.trailer
 //   ['g', L, dy]      пропасть шириной L; дальше земля выше на dy
 //   ['c', L, h]       тоннель: L метров ровного под потолком на высоте h над землёй
 //   ['i', L, dh]      лёд: L метров (подъём или спуск на dh, по умолчанию ровно), колёса проскальзывают
+// Второй мир:
+//   ['c', L, h, h2, dh]  пещера: потолок на высоте h над землёй в начале и h2 в конце, пол поднимается на dh (прямо)
+//   ['t', L, h, len]  пещера с сосулькой-сталактитом посередине: потолок h, сосулька свисает на len
+//   ['x', h, J]       деревянная стена высотой h (ломается от удара сильнее J, по умолчанию PHYS.wallJ); карандаш не двигается
+//   ['y', n]          стопка из n лёгких ящиков — их можно растолкать; карандаш не двигается
+//   ['~', L, f, dh]   ветер на L метрах: f > 0 — попутный, f < 0 — встречный (Н на 1 м² деталей); dh — подъём, как у льда
+//   ['^', L, f, H]    восходящий поток: на L метрах ровного всё тянет вверх с силой f на 1 м², до высоты H над землёй (по умолчанию 7 м;
+//                     последние 2 м слабее); ветер ['~'] дует до 12 м над землёй
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -669,7 +700,15 @@ function buildTrack(ops) {
     else if (c === 'v') curve(a, (t) => -b * (1 - Math.cos(2 * Math.PI * t)) / 2);
     else if (c === 'b') curve(a, (t) => b * (1 - Math.cos(2 * Math.PI * t * n)) / 2);
     else if (c === 'w') pt(x, y + a);
-    else if (c === 'c') { const x0 = x; pt(x + a, y); roofs.push([r3(x0), r3(x), r3(y + b)]); }
+    else if (c === 'c') { const x0 = x, y0 = y; pt(x + a, y + (op[4] || 0)); roofs.push([r3(x0), r3(x), r3(y0 + b), r3(y + (n == null ? b : n))]); }
+    else if (c === 't') { const x0 = x; pt(x + a, y); roofs.push([r3(x0), r3(x), r3(y + b), r3(y + b)]); spikes.push([r3(x0 + a / 2), r3(y + b), n, Math.min(1.6, a * 0.6)]); }
+    else if (c === 'x') walls.push([r3(x), r3(y), a, b || null]);
+    else if (c === 'y') boxes.push([r3(x), r3(y), a]);
+    else if (c === '~' || c === '^') {
+      const x0 = x;
+      if (c === '~' && n) curve(a, (t) => n * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y);
+      winds.push(c === '~' ? [r3(x0), r3(x), b, 0, r3(Math.max(y, y - (n || 0)) + 12)] : [r3(x0), r3(x), 0, b, r3(y + (n || 7))]);
+    }
     else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
     else if (c === 'g') {
       cur.push([r3(x), r3(y - PIT)]);
@@ -684,7 +723,15 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, endX, x0: -14, lo, hi, killY: lo - 8 };
+}
+// высота потолка пещеры над x (или null)
+function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
+// ветер в точке x: [fx, fy] (Н на 1 м²)
+function windAt(tr, x, y) {
+  let fx = 0, fy = 0;
+  for (const [a, b, wx, wy, top] of tr.winds || []) if (x >= a && x <= b) { const k = y == null ? 1 : clamp((top - y) / 2, 0, 1); fx += wx * k; fy += wy * k; }
+  return [fx, fy];
 }
 // на льду ли точка x
 function onIce(tr, x) { for (const [a, b] of tr.ice || []) if (x >= a && x <= b) return true; return false; }
@@ -710,7 +757,12 @@ function groundAt(tr, x) {
 // Задания: 'flag' — доехать до флага, 'time' — доехать за lv.time секунд, 'cargo' — довезти груз (lv.load: ящик,
 // 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x),
 // 'tow' — довезти прицеп за флаг (lv.trailer: { cargo — сколько грузов lv.load на нём, heavy — тяжёлый });
-// lv.time у 'tow' — ещё и успеть за столько секунд.
+// lv.time у 'tow' — ещё и успеть за столько секунд. Второй мир: 'drop' — сбросить ящик с крюка в корзину (lv.basket — x корзины,
+// lv.drops — сколько ящиков нужно, по умолчанию 1).
+// Ввод: { gas, gad — ракеты, fan — вентиляторы и винты (держать), drop — сбросить ящик, pop — лопнуть шар (по нажатию) }.
+// В автопилоте: ракеты — в зоне lv.zone (нет зоны — сразу), вентиляторы и винты — в зонах lv.zones.fan (нет зон — всегда),
+// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире и в песочнице
+// (кнопкой, в зоне и о камень потолка или сосульку); первым лопается передний шар, первым сбрасывается передний ящик.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
 const STUCK_T = 6;          // автопилот: столько секунд без продвижения — «застряла»
@@ -735,6 +787,14 @@ function machineGeom(m) {
       el.push({ k: 'rocket', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.45, 0.17, Math.atan2(dv[1], dv[0])], d: PHYS.rocketD } });
     } else if (q.t === 'wing') {
       el.push({ k: 'wing', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 1, 0.06, 0], d: PHYS.wingD } });
+    } else if (q.t === 'fan') {
+      el.push({ k: 'fan', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.3, 0.3, 0], d: PHYS.fanD } });
+    } else if (q.t === 'prop') {
+      el.push({ k: 'prop', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.12, 0.55, 0.05, 0], d: PHYS.fanD } });
+    } else if (q.t === 'hook') {
+      el.push({ k: 'hook', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] - 0.1, 0.08, 0.16, 0], d: 1 } });
+    } else if (q.t === 'umbrella') {
+      el.push({ k: 'umbrella', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.9, 0.9, 0.08, 0], d: PHYS.umbD } });
     }
   }
   return el;
@@ -744,14 +804,44 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
   const ground = world.createBody();
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
   // потолки тоннелей — толстые плиты над дорогой
-  for (const [x0, x1, y] of tr.roofs) ground.createFixture(pl.Box((x1 - x0) / 2, ROOF_T / 2, pl.Vec2((x0 + x1) / 2, y + ROOF_T / 2)), { friction: 0.4, userData: 'roof' });
+  for (const [x0, x1, y0, y1] of tr.roofs) ground.createFixture(pl.Polygon([pl.Vec2(x0, y0), pl.Vec2(x1, y1), pl.Vec2(x1, y1 + ROOF_T), pl.Vec2(x0, y0 + ROOF_T)]), { friction: 0.4, userData: 'roof' });
+  // сосульки — треугольники под потолком
+  for (const [x, y, len, w] of tr.spikes) ground.createFixture(pl.Polygon([pl.Vec2(x - w / 2, y + 0.05), pl.Vec2(x, y - len), pl.Vec2(x + w / 2, y + 0.05)]), { friction: 0.4, userData: 'roof' });
+  // деревянные стены: стоят намертво, пока их не ударят сильно
+  for (const [x, y, h, J] of tr.walls) {
+    const b = world.createBody({ position: pl.Vec2(x + 0.22, y + h / 2) });
+    b.createFixture(pl.Box(0.22, h / 2), { friction: 0.6, userData: 'wall' });
+    S.walls.push({ body: b, x, y, h, J: J || PHYS.wallJ, broke: false, hit: 0 });
+  }
+  if (S.walls.length) world.on('post-solve', (ct, imp) => {
+    const fa = ct.getFixtureA(), fb = ct.getFixtureB();
+    const wf = fa.getUserData() === 'wall' ? fa : fb.getUserData() === 'wall' ? fb : null;
+    if (!wf) return;
+    const w = S.walls.find((x) => x.body === wf.getBody()); if (!w || w.broke) return;
+    let J = 0; for (let k = 0; k < ct.getManifold().pointCount; k++) J += imp.normalImpulses[k];
+    w.hit = Math.max(w.hit, J);
+    if (J > w.J) w.broke = true;   // ломаем после шага: во время шага тела трогать нельзя
+  });
+  // стопки ящиков
+  for (const [x, y, n] of tr.boxes) for (let k = 0; k < n; k++) {
+    const b = world.createDynamicBody({ position: pl.Vec2(x + 0.4, y + 0.4 + k * 0.8) });
+    b.createFixture(pl.Box(0.38, 0.38), { density: 0.35, friction: 0.7, userData: 'box' });
+    S.boxes.push(b);
+  }
+  // корзина: стенки ловят только сброшенные ящики, машинка проезжает мимо (корзина стоит в стороне от дороги)
+  if (lv.basket != null) {
+    const gy = groundAt(tr, lv.basket) || 0, b = world.createBody({ position: pl.Vec2(lv.basket, gy) });
+    for (const sx of [-1.2, 1.2]) b.createFixture(pl.Box(0.08, 0.45, pl.Vec2(sx, 0.45), 0), { friction: 0.6, userData: 'basket', filterCategoryBits: 0x0008, filterMaskBits: 0x0010 });
+    S.basket = { x: lv.basket, y: gy };
+  }
   // груз не должен касаться земли
   world.on('begin-contact', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
@@ -807,9 +897,13 @@ function simCreate(lv, m, mode) {
       if (e.k === 'cab') S.cab = body;
       if (e.k === 'rocket') S.rockets.push({ body, q: e.q, fuel: PHYS.rocketFuel, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]) });
       if (e.k === 'wing') S.wings.push({ body, lp: pl.Vec2(e.q.p[0], e.q.p[1]) });
+      if (e.k === 'fan') S.fans.push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]), spin: 0 });
+      if (e.k === 'prop') S.props.push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1] + 0.12), spin: 0 });
+      if (e.k === 'umbrella') S.umbs.push({ body, q: e.q, lp: pl.Vec2(e.q.p[0], e.q.p[1] + 0.9) });
+      if (e.k === 'hook') S.hooks.push({ body, q: e.q });
     }
     compBody.set(r, body);
-    S.bodies.push({ body, draw });
+    S.bodies.push({ body, draw, area: list.reduce((a, e) => a + 4 * e.f.box[2] * e.f.box[3], 0) });
   }
   const nodeBodies = (k) => {
     const list = byNode.get(k) || [];
@@ -861,9 +955,21 @@ function simCreate(lv, m, mode) {
   for (const q of m.parts) {
     if (q.t !== 'balloon') continue;
     const e = endOf(q.p);
-    S.balloons.push({ q, body: e ? e.body : null, lp: e ? e.body.getLocalPoint(W(q.p[0], q.p[1])) : null, sway: 0 });
+    S.balloons.push({ q, ci: S.balloons.length, body: e ? e.body : null, lp: e ? e.body.getLocalPoint(W(q.p[0], q.p[1])) : null, sway: 0, popped: false });
   }
 
+  // крюки: под каждым — ящик на сварке; «Сброс» её отпускает. Сначала сбрасывается передний (больше x, потом выше)
+  for (const h of S.hooks) {
+    const b = world.createDynamicBody({ position: W(h.q.p[0], h.q.p[1] - 0.6) });
+    b.createFixture(pl.Box(0.32, 0.32), { density: PHYS.hookD, friction: 0.8, restitution: 0.05, userData: 'drop', filterGroupIndex: -1 });
+    h.crate = b;
+    h.joint = world.createJoint(pl.WeldJoint({}, h.body, b, W(h.q.p[0], h.q.p[1] - 0.25)));
+    S.drops.push(b);
+  }
+  S.hooks.sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]);
+  S.popOrder = S.balloons.slice().sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]);
+  // ветер и поток ловят и колёса
+  for (const w of S.wheels) w.area = Math.PI * w.r * w.r;
   // прицеп: цепляется к сцепке; без сцепки стоит за машинкой; секции — друг за другом
   const tspec = lv.trailer || (lv.sbx && m.parts.some((q) => q.t === 'hitch') ? {} : null);
   if (tspec) {
@@ -963,13 +1069,30 @@ function simStep(S, inp) {
   if (S.state !== 'run') gas = 0; // после финиша газа нет, колёса тормозят (simBrake)
   const cx = S.cabPos().x;
   // штучки
-  let gad = false;
+  let gad = false, fan = false, drop = false, pop = false;
   if (S.state === 'run') {
     if (S.mode === 'auto') {
       if (!S.zoneOn && (!S.zone || (cx >= S.zone[0] && cx <= S.zone[1]))) { S.zoneOn = true; if (S.rockets.length) S.events.push('zone'); }
       gad = S.zoneOn;
-    } else gad = !!inp.gad;
+      const Z = S.lv.zones || {}, inZ = (z) => z && cx >= z[0] && cx <= z[1];
+      fan = !Z.fan || Z.fan.some(inZ);
+      // зона сброса и зона шаров срабатывают по разу, при въезде
+      for (const k of ['drop', 'pop']) (Z[k] || []).forEach((z, i) => { if (inZ(z) && !S.zl[k + i]) { S.zl[k + i] = 1; if (k === 'drop') drop = true; else pop = true; } });
+    } else {
+      gad = !!inp.gad; fan = !!inp.fan;
+      drop = !!inp.drop && !S.inPrev.drop; pop = !!inp.pop && !S.inPrev.pop;   // по нажатию, а не пока держат
+    }
   }
+  S.inPrev = { drop: !!inp.drop, pop: !!inp.pop };
+  S.fanOn = fan;
+  if (drop) {
+    const h = S.hooks.find((x) => x.joint);
+    if (h) {   // отпущенный ящик ловит корзина (пока висит — проходит сквозь её стенки, как и машинка)
+      S.world.destroyJoint(h.joint); h.joint = null; S.events.push('drop');
+      h.crate.getFixtureList().setFilterData({ groupIndex: -1, categoryBits: 0x0011, maskBits: 0xFFFF });
+    }
+  }
+  if (pop && S.canPop) { const b = S.popOrder.find((x) => !x.popped && x.body); if (b) popBalloon(S, b); }
   for (const w of S.wheels) {
     if (!w.motor || !w.joint) continue;
     w.joint.enableMotor(gas !== 0);
@@ -982,7 +1105,45 @@ function simStep(S, inp) {
     const f = r.body.getWorldVector(r.dir);
     r.body.applyForce(pl.Vec2(f.x * PHYS.rocketF, f.y * PHYS.rocketF), r.body.getWorldPoint(r.lp), true);
   }
-  for (const b of S.balloons) if (b.body) b.body.applyForce(pl.Vec2(0, PHYS.balloonF), b.body.getWorldPoint(b.lp), true);
+  for (const b of S.balloons) if (b.body && !b.popped) {
+    const wp = b.body.getWorldPoint(b.lp);
+    let f = PHYS.balloonF;
+    if (S.lv.w === 2) { const g = groundAt(S.tr, wp.x); f *= clamp((PHYS.balloonH + 2 - (wp.y - (g === null ? S.tr.lo : g))) / 2, 0, 1); }   // во втором мире выше balloonH над землёй шары слабеют
+    b.body.applyForce(pl.Vec2(0, f), wp, true);
+  }
+  // вентиляторы толкают в свою сторону, винты тянут вверх (слабее, если машинка накренилась)
+  for (const f of S.fans) {
+    f.on = fan; if (!fan) continue;
+    const d = f.body.getWorldVector(f.dir);
+    f.body.applyForce(pl.Vec2(d.x * PHYS.fanF, d.y * PHYS.fanF), f.body.getWorldPoint(f.lp), true);
+  }
+  for (const p of S.props) {
+    p.on = fan; if (!fan) continue;
+    const up = p.body.getWorldVector(pl.Vec2(0, 1)), at = p.body.getWorldPoint(p.lp);
+    // высоко над землёй винт тянет слабее: выше PHYS.propH метров — меньше, ещё на 2 м выше — совсем не тянет
+    let gy = groundAt(S.tr, at.x); if (gy === null) gy = Math.max(groundAt(S.tr, at.x - 4) ?? S.tr.lo, groundAt(S.tr, at.x + 4) ?? S.tr.lo);
+    const k = Math.max(0, up.y) * clamp((PHYS.propH + 2 - (at.y - gy)) / 2, 0, 1);
+    const vy = p.body.getLinearVelocityFromWorldPoint(at).y;   // винт гасит качание вверх-вниз: так машинка зависает, а не прыгает
+    p.body.applyForce(pl.Vec2(0, PHYS.propF * k - PHYS.propDamp * vy), at, true);
+    // и выравнивает машинку (как гироскоп у квадрокоптера), иначе от толчка вентилятора она кувыркается
+    const ang = Math.atan2(Math.sin(p.body.getAngle()), Math.cos(p.body.getAngle()));
+    p.body.applyTorque(-PHYS.propLevel * ang - PHYS.propLevel * 0.4 * p.body.getAngularVelocity(), true);
+  }
+  // зонт: падает — тормозит, сбоку чуть гасит скорость
+  for (const u of S.umbs) {
+    const p = u.body.getWorldPoint(u.lp), v = u.body.getLinearVelocityFromWorldPoint(p);
+    const fy = v.y < 0 ? PHYS.umbK * v.y * v.y : 0;
+    u.body.applyForce(pl.Vec2(-0.08 * PHYS.umbK * v.x * Math.abs(v.x), fy), p, true);
+    if (v.y < -1) u.body.applyTorque(-PHYS.umbLevel * u.body.getAngle() - PHYS.umbLevel * 0.4 * u.body.getAngularVelocity(), true);   // и держит машинку ровно — садится на колёса
+  }
+  // ветер и восходящий поток: сила по площади деталей; шары и зонт ловят их сильнее
+  if (S.tr.winds.length) {
+    const blow = (body, pt, area) => { const [fx, fy] = windAt(S.tr, pt.x, pt.y); if (fx || fy) body.applyForce(pl.Vec2(fx * area, fy * area), pt, true); };
+    for (const b of S.bodies) blow(b.body, b.body.getWorldCenter(), b.area);
+    for (const w of S.wheels) blow(w.body, w.body.getWorldCenter(), w.area);
+    for (const b of S.balloons) if (b.body && !b.popped) blow(b.body, b.body.getWorldPoint(b.lp), PHYS.windBalloon);
+    for (const u of S.umbs) blow(u.body, u.body.getWorldPoint(u.lp), PHYS.umbA);
+  }
   for (const w of S.wings) {
     const p = w.body.getWorldPoint(w.lp), v = w.body.getLinearVelocityFromWorldPoint(p);
     const ax = w.body.getWorldVector(pl.Vec2(1, 0)), up = w.body.getWorldVector(pl.Vec2(0, 1));
@@ -997,6 +1158,11 @@ function simStep(S, inp) {
   }
   S.world.step(DT, 8, 3);
   S.t += DT;
+  for (const h of S.hooks) if (!h.joint) { const v = h.crate.getLinearVelocity(); h.rest = Math.hypot(v.x, v.y) < 0.15 ? (h.rest || 0) + DT : 0; }
+  // сломанные стены — на доски
+  for (const w of S.walls) if (w.broke && w.body) wallBreak(S, w);
+  // шар лопается о камень потолка и сосульки
+  if (S.canPop && (S.tr.roofs.length || S.tr.spikes.length)) for (const b of S.balloons) if (b.body && !b.popped && balloonHitsRock(S, b)) popBalloon(S, b);
 
   // звёздочка
   if (S.star && !S.picked && S.state !== 'fail' && simTouchesStar(S)) { S.picked = true; S.events.push('star'); }
@@ -1017,19 +1183,80 @@ function simStep(S, inp) {
     let win = false;
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
+    else if (lv.task === 'drop') win = dropIn(S) >= (lv.drops || 1);
     else if (lv.task === 'tow') win = !!S.trl && S.trl.joint && trailerRear(S) >= S.flagX && S.crates.every((b) => b.getPosition().x >= S.flagX);
-    else win = c.x >= S.flagX;
+    else win = c.x >= S.flagX && (S.lv.w !== 2 || nearGround(S, c));   // во втором мире пролететь высоко над флагом мало — надо приземлиться
     if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
+    else if (lv.w === 2 && (!lv.task || lv.task === 'flag') && c.x > S.flagX + 8) fail(S, 'Пролетели флаг — надо приземлиться');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
     else if (lv.time && S.t > lv.time) fail(S, 'Не успели');
     else if (S.trl && S.trl.secs.some((x) => Math.abs(x.body.getAngle()) > 1.6)) fail(S, 'Прицеп перевернулся');
     else if (lv.task === 'tow' && S.trl && !S.trl.joint && c.x > S.flagX) fail(S, 'Прицеп остался на старте — нужна сцепка');
+    else if (lv.task === 'drop' && dropLost(S)) fail(S, S.drops.length < (lv.drops || 1) ? 'Нужен крюк с ящиком' : 'Ящик не попал в корзину');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
+}
+function nearGround(S, c) { const g = groundAt(S.tr, c.x); return g !== null && c.y - g < 3; }
+// шар лопнул: больше не тянет
+function popBalloon(S, b) { b.popped = true; b.popT = S.t; b.popAt = b.body.getWorldPoint(b.lp).clone(); S.events.push('pop'); }
+// где сейчас шар (центр) — он висит на нитке над своим узлом
+function balloonPos(b) { const p = b.body.getWorldPoint(b.lp); return { x: p.x + b.sway, y: p.y + 1.6 - Math.abs(b.sway) * 0.3 }; }
+function balloonHitsRock(S, b) {
+  const p = balloonPos(b), top = p.y + 0.44, R = 0.36;
+  const ry = roofAt(S.tr, p.x);
+  if (ry !== null && top > ry && p.y < ry + ROOF_T) return true;
+  for (const [x, y, len, w] of S.tr.spikes) {
+    if (top < y - len || p.y - 0.44 > y) continue;
+    const half = (w / 2) * clamp((top - (y - len)) / len, 0, 1);
+    if (Math.abs(p.x - x) < half + R) return true;
+  }
+  return false;
+}
+// стена сломалась: вместо неё — доски, они разлетаются вперёд и не мешают машинке
+function wallBreak(S, w) {
+  const pl = planck, n = Math.max(2, Math.round(w.h / 0.55)), v = S.cab.getLinearVelocity();
+  S.world.destroyBody(w.body); w.body = null;
+  for (let k = 0; k < n; k++) {
+    const b = S.world.createDynamicBody({ position: pl.Vec2(w.x + 0.22, w.y + (k + 0.5) * w.h / n), angle: 0 });
+    b.createFixture(pl.Box(0.12, w.h / n / 2 - 0.02), { density: 0.4, friction: 0.6, filterGroupIndex: -1, userData: 'debris' });
+    b.setLinearVelocity(pl.Vec2(Math.max(2, v.x) * (0.7 + 0.15 * (k % 3)), 1.5 + 1.2 * k / n));
+    b.setAngularVelocity(k % 2 ? -4 : 3);
+    S.debris.push({ body: b, hh: w.h / n / 2 - 0.02 });
+  }
+  S.events.push('crash');
+}
+// сколько сброшенных ящиков лежит в корзине
+function dropIn(S) {
+  if (!S.basket) return 0;
+  let n = 0;
+  for (const h of S.hooks) if (!h.joint && h.rest > 0.25 && inBasket(S, h.crate)) n++;
+  return n;
+}
+function inBasket(S, b) { if (!S.basket) return false; const p = b.getPosition(); return Math.abs(p.x - S.basket.x) < 1.1 && p.y < S.basket.y + 1.1 && p.y > S.basket.y - 0.5; }
+// сброшенные ящики легли мимо (все отпущены и лежат) или машинка уехала за флаг
+function dropLost(S) {
+  if (S.cabPos().x >= S.flagX) return true;
+  if (S.hooks.some((h) => h.joint)) return false;
+  return S.hooks.every((h) => h.crate.getPosition().y < S.tr.killY || (h.rest > 0.6 && !inBasket(S, h.crate)));
+}
+// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x)
+function refCtl(ref) {
+  const st = { d: 0, p: 0 };
+  return (S) => {
+    const x = S.cabPos().x, inR = (r) => !!(r && r.some(([a, b]) => x >= a && x <= b));
+    const o = { gas: 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), drop: false, pop: false };
+    // нажатие: одна позиция — один шаг «нажато», следующий — «отпущено»
+    for (const [k, list] of [['d', 'drop'], ['p', 'pop']]) {
+      const L = (ref && ref[list]) || [];
+      if (st[k + 'h']) { st[k + 'h'] = 0; continue; }
+      if (st[k] < L.length && x >= L[st[k]]) { st[k]++; st[k + 'h'] = 1; o[list] = true; }
+    }
+    return o;
+  };
 }
 // финиш: колёса плавно тормозят, чтобы машинка остановилась недалеко за флагом (в воздухе тормоз не действует)
 function simBrake(S) {
@@ -1066,8 +1293,8 @@ function simRun(lv, m, mode, ctl, maxT) {
 // mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
 //   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
 //   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло, c — сцепка (одна точка); p — пластина (клетка);
-//   S k — пружина на колесо прицепа номер k.
-const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate' };
+//   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт; S k — пружина на колесо прицепа номер k.
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella' };
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {
@@ -1078,15 +1305,15 @@ function mkM(cab, spec) {
     const P = PARTS[t];
     if (P.kind === 'edge') m.parts.push({ t, a: [v[0], v[1]], b: [v[2], v[3]] });
     else if (P.kind === 'cell') m.parts.push({ t, c: [v[0], v[1]] });
-    else m.parts.push(t === 'rocket' ? { t, p: [v[0], v[1]], d: v[2] || 0 } : { t, p: [v[0], v[1]] });
+    else m.parts.push(PARTS[t].dir ? { t, p: [v[0], v[1]], d: v[2] || 0 } : { t, p: [v[0], v[1]] });
   }
   return m;
 }
 
 /* ===== js/40-levels.js ===== */
 // ===================== Уровни =====================
-// Два режима по 100 уровней. Уровень:
-//   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень)
+// Два мира: «Мастерская» — два режима по 100 уровней (LEVELS.drive, LEVELS.auto), «Горы» — по 25 (LEVELS.drive2, LEVELS.auto2). Уровень:
+//   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень) | 'drop' (сбросить ящик в корзину, мир 2)
 //     | 'time' (доехать до флага за time секунд) | 'tow' (довезти прицеп за флаг; time — ещё и успеть), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
 //   lim — «не больше N деталей» для второй звезды, star — [x, высота над землёй] звёздочки,
@@ -1094,10 +1321,23 @@ function mkM(cab, spec) {
 //   nw — новая деталь (открывается на этом уровне), hint — подсказка, ref — эталонное решение для проверки
 //   ({ m: машинка, gad: [[x0, x1]…] — когда жать «штучки» в «Водителе» }), bad — машинки, которые НЕ должны пройти
 //   (так тест проверяет, что новинка уровня — тоннель, лёд, мяч, стекло, время — действительно требует своей машинки).
+// Второй мир («Горы», LEVELS.drive2 и LEVELS.auto2): все детали первого мира, кроме сцепки, и новые — вентилятор, винт, крюк, зонт.
+// Поля второго мира: w — 2, zones — зоны автопилота { fan: [[x0, x1]…], drop: [[x0, x1]…], pop: [[x0, x1]…] }, basket — x корзины
+// (задание 'drop'), в эталоне ещё fan — где держать «Вентиляторы», drop и pop — где нажать «Сброс» и «Шары» (x).
 const UNLOCK = [[1, ['beam', 'wheel', 'motor']], [4, ['big']], [7, ['spring']], [10, ['hinge']], [13, ['rocket']], [16, ['plate']], [19, ['balloon']], [21, ['weight']], [23, ['wing']], [76, ['hitch']]];
 const LEVEL_TOTAL = 100;
 function partsFor(n) { const out = []; for (const [k, ids] of UNLOCK) if (n >= k) out.push(...ids); return out; }
 function newAt(n) { const u = UNLOCK.find(([k]) => k === n); return u ? u[1][u[1].length - 1] : null; }
+const W2_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'rocket', 'plate', 'balloon', 'weight', 'wing'];
+const W2_UNLOCK = [[1, ['fan']], [4, ['prop']], [7, ['hook']], [10, ['umbrella']]];
+function partsFor2(n) { const out = W2_BASE.slice(0, 3); for (const [k, ids] of W2_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W2_BASE.slice(3)); }
+function newAt2(n) { const u = W2_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
+// миры: ключ ряда уровней — режим (первый мир) или режим + '2' (второй)
+const WORLDS = [
+  { w: 1, name: 'Мастерская', sub: 'Горки, ямы, тоннели, лёд и прицепы' },
+  { w: 2, name: 'Горы', sub: 'Пещеры, ветер, стены, вентиляторы, винты и крюки' }
+];
+const wkey = (mode, w) => (w === 2 ? mode + '2' : mode);
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -1135,13 +1375,14 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
-const LEVELS = { drive: [], auto: [] };
-function L(mode, o) {
-  const n = LEVELS[mode].length + 1;
-  const lv = Object.assign({ mode, i: n, task: 'flag', W: 8, H: 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || partsFor(n);
-  if (lv.nw === undefined) lv.nw = newAt(n);
-  LEVELS[mode].push(lv);
+const LEVELS = { drive: [], auto: [], drive2: [], auto2: [] };
+function L(key, o) {
+  const w = key.endsWith('2') ? 2 : 1, mode = w === 2 ? key.slice(0, -1) : key;
+  const n = LEVELS[key].length + 1;
+  const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w === 2 ? 10 : 8, H: w === 2 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
+  lv.parts = o.parts || (w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = w === 2 ? newAt2(n) : newAt(n);
+  LEVELS[key].push(lv);
 }
 
 // ---------------- Водитель ----------------
@@ -1452,6 +1693,83 @@ L('auto', { n: 'Генеральная репетиция', tr: [['f', 6], ['i',
 L('auto', { n: 'Финальный экзамен', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 6], ['i', 10, 3.5], ['f', 4], ['b', 10, 0.5, 3], ['f', 4], ['r', 5, 1.2], ['g', 3, -1.2], ['f', 4], ['c', 10, 2.1], ['f', 6], ['h', 10, 2.5], ['f', 8]], zone: [8, 12], star: [44, 1.7], lim: 8,
   hint: 'Всё сразу: ледяная горка, кочки, трамплин, тоннель и тяжёлый прицеп с ящиком. Ракета загорится у горки. Удачи!', ref: { m: BIGHL }, bad: [B(BIGH)] });
 
+// ——— второй мир «Горы»: эталонные машинки ———
+const M2 = (() => {
+  const CARS = 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0', BIGS = 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0';
+  return {
+    CARF: mkM([1, 0], CARS + '; f 1 1 0'),
+    CAR: mkM([1, 0], CARS),
+    BIG: mkM([1, 0], BIGS),
+    PROP2F: mkM([1, 0], CARS + '; v 1 1; v 2 1; f 0 0 0'),
+    HEAVY: mkM([1, 0], BIGS + '; g 1 0; g 2 0'),
+    HOOK: mkM([1, 0], CARS + '; b 3 0 4 1; q 4 1'),
+    PROPH: mkM([1, 0], CARS + '; v 1 1; v 2 1; f 0 0 0; b 3 0 4 1; q 4 1'),
+    BOXUS: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0; u 1 1'),
+    BOXGS: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0'),
+    UMBF: mkM([1, 0], CARS + '; u 1 1; f 2 0 0'),
+    UMB: mkM([1, 0], CARS + '; u 1 1'),
+    BAL3: mkM([1, 0], CARS + '; o 1 1; o 2 1; o 0 0'),
+    SAIL: mkM([1, 0], CARS + '; p 0 1; p 2 1'),
+    CARLF: mkM([1, 0], CARS + '; f 0 0 0'),
+    HEAVYF: mkM([1, 0], BIGS + '; g 1 0; g 2 0; f 1 1 0'),
+    CARF2: mkM([1, 0], CARS + '; f 1 1 0; f 2 1 0'),
+    HOOK2B: mkM([1, 0], CARS + '; b 3 0 4 1; b 4 1 5 1; q 4 1; q 5 1'),
+    HEAVYH: mkM([1, 0], BIGS + '; g 1 0; g 2 0; b 3 0 4 1; q 4 1'),
+    PROPH2X: mkM([2, 0], 'b 1 0 2 0; b 3 0 4 0; w 1 0; w 4 0; m 1 0; m 4 0; v 2 1; v 3 1; f 1 0 0; b 1 0 0 1; q 0 1; b 4 0 5 1; q 5 1; b 1 0 1 1; v 1 1; b 4 0 4 1; v 4 1'),
+  };
+})();
+// ——— второй мир: Водитель (кнопки механизмов) и Автопилот (зоны) ———
+L('drive2', { n: 'Вентилятор', tr: [['f', 6], ['i', 14, 3.5], ['f', 6], ['b', 10, 0.4, 3], ['i', 12, 3.5], ['f', 8], ['i', 10, -1.5], ['f', 6], ['i', 14, 3.5], ['f', 10]], hint: 'На ледяной горке колёса буксуют. Поставьте вентилятор стрелкой вперёд и держите голубую кнопку — он дотолкает.', star: [50, 1.2], lim: 7, ref: { m: M2.CARF, fan: [[0, 999]] }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Встречный ветер', tr: [['f', 6], ['~', 30, -12], ['f', 6], ['~', 20, -12, 2], ['f', 8], ['h', 10, 1.5], ['~', 20, -12], ['f', 10]], hint: 'Ветер дует навстречу и давит на все детали — особенно на большие колёса. Помогает вентилятор.', star: [70, 1], lim: 7, ref: { m: M2.CARF, fan: [[0, 999]] }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Пещера', tr: [['f', 8], ['c', 10, 3, 2], ['c', 8, 2, 1.7], ['t', 4, 2.2, 0.5], ['c', 10, 1.75, 1.75, 1], ['c', 8, 1.75, 2.5, -1], ['f', 8], ['c', 14, 2.2, 1.7], ['t', 4, 2.4, 0.6], ['c', 8, 1.8, 3], ['f', 10]], hint: 'Потолок всё ниже. Пролезет только низкая машинка — уберите с неё всё лишнее сверху.', star: [40, 1], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.BIG), B(M2.CARF)] });
+L('drive2', { n: 'Винт', tr: [['f', 10], ['w', 3.5], ['f', 16], ['b', 10, 0.4, 3], ['f', 6], ['w', 3], ['f', 14], ['w', -3], ['f', 12], ['h', 8, 1], ['f', 10]], hint: 'На стенку не заехать. Винты поднимают, вентилятор толкает вперёд — обоих включает голубая кнопка. Отпустите её, когда будете над стенкой.', star: [28, 1], lim: 9, ref: { m: M2.PROP2F, fan: [[12, 24], [45, 58]] }, bad: [B(M2.CAR), B(M2.BIG), B(M2.CARF)] });
+L('drive2', { n: 'Над пропастью', tr: [['f', 10], ['h', 8, 1], ['f', 6], ['g', 12], ['f', 10], ['b', 10, 0.5, 3], ['f', 6], ['g', 14, 1], ['f', 14]], hint: 'Пропасть не перепрыгнуть. Взлетите заранее и держите кнопку, пока не окажетесь над той стороной.', star: [40, 2.9], lim: 9, ref: { m: M2.PROP2F, fan: [[24, 44], [66, 88]] }, bad: [B(M2.CARF)] });
+L('drive2', { n: 'Деревянная стена', tr: [['f', 16], ['x', 2], ['f', 18], ['h', 8, 1.2], ['f', 12], ['x', 2.4], ['f', 16], ['x', 2], ['f', 12]], hint: 'Доски сломаются, если ударить с разгона чем-то тяжёлым. Лёгкая машинка отскочит.', star: [50, 1.3], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), B(M2.CARF)] });
+L('drive2', { n: 'Крюк', task: 'drop', basket: 46, tr: [['f', 10], ['h', 10, 1], ['f', 40], ['h', 8, 1], ['f', 12]], hint: 'Крюк держит ящик. Нажмите коричневую кнопку «Сброс» чуть раньше корзины — ящик полетит вперёд.', star: [30, 1.2], lim: 8, ref: { m: M2.HOOK, drop: [43] }, bad: [B(M2.CAR)] });
+L('drive2', { n: 'Ящики на дороге', tr: [['f', 14], ['y', 3], ['f', 14], ['y', 4], ['f', 10], ['h', 8, 1], ['f', 10], ['y', 2], ['f', 4], ['y', 3], ['f', 14], ['y', 3], ['f', 10]], hint: 'Ящики лёгкие — их можно растолкать. Нужна машинка поосновательнее.', star: [60, 2.2], lim: 6, ref: { m: M2.BIG } });
+L('drive2', { n: 'Бомба', task: 'target', target: 52, tr: [['f', 10], ['h', 10, 1.2], ['f', 26], ['w', 4], ['f', 3], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 12]], hint: 'Мишень стоит на скале. Подлетите на винтах и сбросьте на неё ящик.', star: [30, 1.2], lim: 11, ref: { m: M2.PROPH, fan: [[38, 60]], drop: [50] } });
+L('drive2', { n: 'Зонт', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 12], ['w', -4], ['f', 14], ['b', 8, 0.3, 2], ['f', 6], ['w', -4], ['f', 16], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 8]], hint: 'С обрыва стекло разобьётся. Зонт сверху тормозит падение — машинка опустится мягко.', star: [30, 2.2], lim: 9, ref: { m: M2.BOXUS }, bad: [B(M2.BOXGS)] });
+L('drive2', { n: 'Восходящий поток', tr: [['f', 10], ['^', 8, 9, 9], ['w', 5], ['f', 14], ['h', 8, 1], ['f', 6], ['^', 8, 9, 9], ['w', 5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8]], hint: 'Тёплый воздух дует снизу вверх. Зонт поймает его и поднимет машинку на скалу, а вентилятор дотолкает вперёд.', star: [40, 1], lim: 8, ref: { m: M2.UMBF, fan: [[0, 999]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.UMB)] });
+L('drive2', { n: 'Шары и ветер', tr: [['f', 10], ['r', 6, 1.6], ['g', 12, -1.6], ['f', 8], ['~', 30, -10], ['f', 20]], hint: 'Три шара сделают машинку лёгкой — она перелетит пропасть. Но дальше встречный ветер: лёгкую он сдует. Лопните шары розовой кнопкой.', star: [30, 4], lim: 9, ref: { m: M2.BAL3, pop: [44, 45, 46] }, bad: [B(M2.CAR), B(M2.BAL3)] });
+L('drive2', { n: 'Попутный ветер', tr: [['f', 8], ['~', 40, 14], ['r', 4, 1], ['g', 9], ['~', 30, 14], ['r', 4, 1], ['g', 10], ['f', 20]], hint: 'Ветер дует в спину. Пластины ловят его, как парус, и машинка перелетит дальше.', star: [40, 1], lim: 8, ref: { m: M2.SAIL }, bad: [B(M2.CAR)] });
+L('drive2', { n: 'Тёмная пещера', tr: [['f', 8], ['c', 8, 3, 1.8], ['i', 12, 2], ['c', 10, 1.8, 1.8, 0.5], ['t', 4, 1.9, 0.3], ['c', 8, 1.8, 2.2, -1], ['f', 6], ['c', 6, 2.2, 1.8], ['i', 12, 2.5], ['c', 8, 1.8, 3], ['f', 10]], hint: 'В пещере лёд, а потолок низкий. Вентилятор поставьте пониже.', star: [40, 1], lim: 7, ref: { m: M2.CARLF, fan: [[0, 999]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.CAR)] });
+L('drive2', { n: 'Ветер и доски', tr: [['f', 16], ['x', 2], ['~', 24, -11], ['f', 14], ['x', 2], ['~', 20, -11, 1.5], ['f', 14], ['x', 2.2], ['f', 12]], hint: 'Встречный ветер тормозит, а доски нужно пробить с разгона.', star: [50, 1.5], lim: 9, ref: { m: M2.HEAVYF, fan: [[0, 999]] }, bad: [B(M2.HEAVY), { m: M2.CARF, fan: [[0, 999]] }] });
+L('drive2', { n: 'Почта на скале', task: 'drop', basket: 46.5, tr: [['f', 10], ['h', 8, 1], ['f', 26], ['w', 4], ['f', 5], ['w', -4], ['f', 30], ['f', 6]], hint: 'Корзина — на вершине скалы. Взлетите и сбросьте ящик прямо в неё.', star: [30, 1.4], lim: 11, ref: { m: M2.PROPH, fan: [[36, 60]], drop: [45] }, bad: [{ m: M2.HOOK, drop: [45] }] });
+L('drive2', { n: 'Ураган', tr: [['f', 8], ['~', 30, -16], ['i', 14, 3], ['~', 20, -16], ['f', 6], ['i', 12, 3], ['~', 24, -16, 1], ['f', 14]], hint: 'Ветер сильнее, а под колёсами лёд. Одного вентилятора мало.', star: [50, 1], lim: 8, ref: { m: M2.CARF2, fan: [[0, 999]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.CAR)] });
+L('drive2', { n: 'Два ящика', task: 'drop', drops: 2, basket: 64.5, tr: [['f', 10], ['h', 10, 1.2], ['f', 30], ['w', -1.5], ['f', 20], ['h', 8, 1], ['f', 14]], hint: 'Корзина — под уступом. Два крюка — два ящика, оба должны лечь в корзину. «Сброс» отпускает сначала передний.', star: [30, 1.3], lim: 10, ref: { m: M2.HOOK2B, drop: [57.5, 58.5] }, bad: [{ m: M2.HOOK, drop: [58] }] });
+L('drive2', { n: 'Стена в пещере', tr: [['f', 16], ['c', 10, 3, 2.4], ['c', 8, 2.4, 2.4], ['x', 2.2], ['c', 12, 2.4, 2.4], ['c', 8, 2.4, 3], ['f', 10], ['h', 10, 1.2], ['f', 8], ['c', 8, 3, 2.4], ['x', 2.2], ['c', 10, 2.4, 3], ['f', 14]], hint: 'В пещере доски. Пробить их можно только с разгона на больших колёсах — а потолок низкий.', star: [40, 1.5], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), { m: M2.CARF, fan: [[0, 999]] }] });
+L('drive2', { n: 'Спуск с зонтом', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 14], ['w', -4], ['f', 18], ['w', -4], ['f', 18], ['h', 8, 1], ['f', 10], ['w', -4], ['f', 18], ['w', -4], ['f', 20]], hint: 'Четыре обрыва подряд, а в кузове — стекло. Без зонта оно разобьётся.', star: [50, 2.2], lim: 9, ref: { m: M2.BOXUS }, bad: [B(M2.BOXGS)] });
+L('drive2', { n: 'Посылка за стеной', task: 'drop', basket: 75.5, tr: [['f', 18], ['x', 2], ['f', 14], ['h', 8, 1], ['f', 20], ['w', -1.5], ['f', 20], ['h', 8, 1], ['f', 14]], hint: 'Сначала пробейте доски, потом сбросьте ящик в корзину под уступом.', star: [30, 1.5], lim: 10, ref: { m: M2.HEAVYH, drop: [68] }, bad: [{ m: M2.HOOK, drop: [68] }] });
+L('drive2', { n: 'Бомбардировщик', task: 'target', target: [53.5, 72.5], cab: [2, 1], tr: [['f', 10], ['h', 10, 1.2], ['f', 20], ['w', 4], ['f', 3], ['w', -4], ['f', 16], ['w', 4], ['f', 3], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 6]], hint: 'Две мишени на двух скалах. Первую сбейте ящиком сверху, вторую — вторым ящиком или самой машинкой.', star: [40, 1.9], lim: 17, ref: { m: M2.PROPH2X, fan: [[30, 90]], drop: [50, 68] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }] });
+L('drive2', { n: 'Доски и ящики', tr: [['f', 16], ['y', 3], ['f', 10], ['x', 2], ['f', 14], ['y', 4], ['f', 8], ['h', 8, 1], ['f', 12], ['x', 2.2], ['f', 10], ['y', 3], ['f', 6], ['y', 2], ['f', 14], ['h', 8, 1], ['f', 14]], hint: 'Доски, ящики и снова доски. Тяжёлой машинке всё нипочём.', star: [60, 2.8], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), { m: M2.CARF, fan: [[0, 999]] }] });
+L('drive2', { n: 'Перевал', tr: [['f', 10], ['w', 3.5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8], ['w', 3], ['f', 14], ['w', 3.5], ['f', 10], ['w', -3], ['f', 10], ['h', 8, 1], ['f', 8], ['w', -3], ['f', 8], ['w', -3], ['f', 16]], hint: 'Три скалы вверх и три вниз. Винты включайте у самой скалы, наверху отпускайте.', star: [50, 1], lim: 9, ref: { m: M2.PROP2F, fan: [[18, 24], [52, 58], [66, 72]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.BIG)] });
+L('drive2', { n: 'Экзамен второго мира', tr: [['f', 16], ['x', 2, 20], ['f', 8], ['~', 20, -11], ['f', 6], ['i', 12, 2.5], ['f', 6], ['c', 8, 3.4, 2.8], ['c', 8, 2.8, 2.8], ['y', 3], ['c', 8, 2.8, 3.4], ['f', 8], ['x', 2.2, 20], ['~', 16, -11], ['f', 6], ['h', 8, 1], ['f', 12]], hint: 'Всё сразу: доски, встречный ветер, ледяная горка, пещера с ящиками. Соберите машинку, которой это под силу.', star: [70, 1.5], lim: 9, ref: { m: M2.HEAVYF, fan: [[0, 999]] }, bad: [B(M2.HEAVY), { m: M2.CARF2, fan: [[0, 999]] }, B(M2.BIG)] });
+L('auto2', { n: 'Толкач', tr: [['f', 4], ['h', 8, 0.8], ['f', 6], ['i', 14, 3.5], ['f', 6], ['b', 10, 0.4, 3], ['i', 12, 3.5], ['f', 8], ['i', 10, -1.5], ['f', 6], ['i', 14, 3.5], ['f', 10]], hint: 'Вентилятор включится сам — в голубой зоне или, если зон нет, сразу. Поставьте его стрелкой вперёд.', star: [62, 1.2], lim: 7, ref: { m: M2.CARF }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Против ветра', tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 6], ['~', 30, -12], ['f', 6], ['~', 20, -12, 2], ['f', 8], ['h', 10, 1.5], ['~', 20, -12], ['f', 10]], hint: 'Ветер в лицо. Вентилятор работает всю дорогу.', star: [82, 1], lim: 7, ref: { m: M2.CARF }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Грот', tr: [['f', 4], ['v', 8, 0.8], ['f', 8], ['c', 10, 3, 2], ['c', 8, 2, 1.7], ['t', 4, 2.2, 0.5], ['c', 10, 1.75, 1.75, 1], ['c', 8, 1.75, 2.5, -1], ['f', 8], ['c', 14, 2.2, 1.7], ['t', 4, 2.4, 0.6], ['c', 8, 1.8, 3], ['f', 10]], hint: 'Потолок всё ниже. Пролезет только низкая машинка.', star: [52, 1], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.BIG), B(M2.CARF)] });
+L('auto2', { n: 'Подскок', tr: [['f', 4], ['i', 8], ['f', 10], ['w', 3.5], ['f', 16], ['b', 10, 0.4, 3], ['f', 6], ['w', 3], ['f', 14], ['w', -3], ['f', 12], ['h', 8, 1], ['f', 10]], hint: 'Винты включатся в голубых зонах у стенок и поднимут машинку.', zones: {fan: [[24, 36], [57, 70]]}, star: [40, 1], lim: 9, ref: { m: M2.PROP2F }, bad: [B(M2.CAR), B(M2.BIG), B(M2.CARF)] });
+L('auto2', { n: 'Мост из воздуха', tr: [['f', 4], ['h', 10, 1.2], ['f', 10], ['h', 8, 1], ['f', 6], ['g', 12], ['f', 10], ['b', 10, 0.5, 3], ['f', 6], ['g', 14, 1], ['f', 14]], hint: 'В голубых зонах винты поднимут машинку над пропастью.', zones: {fan: [[38, 58], [80, 102]]}, star: [54, 2.9], lim: 9, ref: { m: M2.PROP2F }, bad: [B(M2.CARF)] });
+L('auto2', { n: 'Таран', tr: [['f', 4], ['h', 8, 0.8], ['f', 16], ['x', 2], ['f', 18], ['h', 8, 1.2], ['f', 12], ['x', 2.4], ['f', 16], ['x', 2], ['f', 12]], hint: 'Доски пробьёт только тяжёлая машинка с разгона.', star: [62, 1.3], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), B(M2.CARF)] });
+L('auto2', { n: 'Доставка', task: 'drop', basket: 58, tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 10], ['h', 10, 1], ['f', 40], ['h', 8, 1], ['f', 12]], hint: 'В коричневой зоне крюк сам отпустит ящик. Корзина — сразу за ней.', zones: {drop: [[55, 55.8]]}, star: [42, 1.2], lim: 8, ref: { m: M2.HOOK }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Склад', tr: [['f', 4], ['v', 8, 0.8], ['f', 14], ['y', 3], ['f', 14], ['y', 4], ['f', 10], ['h', 8, 1], ['f', 10], ['y', 2], ['f', 4], ['y', 3], ['f', 14], ['y', 3], ['f', 10]], hint: 'Ящики на дороге — растолкайте их.', star: [72, 2.2], lim: 6, ref: { m: M2.BIG }, bad: [] });
+L('auto2', { n: 'Точный сброс', task: 'target', target: 64, tr: [['f', 4], ['i', 8], ['f', 10], ['h', 10, 1.2], ['f', 26], ['w', 4], ['f', 3], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 12]], hint: 'Винты поднимут машинку в голубой зоне, а в коричневой ящик упадёт на мишень.', zones: {fan: [[50, 72]], drop: [[62, 62.8]]}, star: [42, 1.2], lim: 11, ref: { m: M2.PROPH }, bad: [] });
+L('auto2', { n: 'Мягкая посадка', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 4], ['h', 10, 1.2], ['f', 12], ['w', -4], ['f', 14], ['b', 8, 0.3, 2], ['f', 6], ['w', -4], ['f', 16], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 8]], hint: 'В кузове стекло, впереди обрывы. Зонт смягчит падение.', star: [44, 2.2], lim: 9, ref: { m: M2.BOXUS }, bad: [B(M2.BOXGS)] });
+L('auto2', { n: 'Тёплый воздух', tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 10], ['^', 8, 9, 9], ['w', 5], ['f', 14], ['h', 8, 1], ['f', 6], ['^', 8, 9, 9], ['w', 5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8]], hint: 'Поток снизу поднимет машинку с зонтом, вентилятор дотолкает на скалу.', star: [52, 1], lim: 8, ref: { m: M2.UMBF }, bad: [B(M2.CARF), B(M2.UMB)] });
+L('auto2', { n: 'Лопни и езжай', tr: [['f', 4], ['h', 8, 0.8], ['f', 10], ['r', 6, 1.6], ['g', 12, -1.6], ['f', 8], ['~', 30, -10], ['f', 20]], hint: 'Шары помогут перелететь пропасть, а в розовых зонах лопнут по одному — перед встречным ветром.', zones: {pop: [[56, 56.8], [57, 57.8], [58, 58.8]]}, star: [42, 2.8], lim: 9, ref: { m: M2.BAL3 }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Под парусом', tr: [['f', 4], ['v', 8, 0.8], ['f', 8], ['~', 40, 14], ['r', 4, 1], ['g', 9], ['~', 30, 14], ['r', 4, 1], ['g', 10], ['f', 20]], hint: 'Ветер в спину. Пластины ловят его, как парус.', star: [52, 1], lim: 8, ref: { m: M2.SAIL }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Ледяной грот', tr: [['f', 4], ['i', 8], ['f', 8], ['c', 8, 3, 1.8], ['i', 12, 2], ['c', 10, 1.8, 1.8, 0.5], ['t', 4, 1.9, 0.3], ['c', 8, 1.8, 2.2, -1], ['f', 6], ['c', 6, 2.2, 1.8], ['i', 12, 2.5], ['c', 8, 1.8, 3], ['f', 10]], hint: 'В пещере лёд и низкий потолок. Вентилятор — пониже.', star: [52, 1], lim: 7, ref: { m: M2.CARLF }, bad: [B(M2.CARF), B(M2.CAR)] });
+L('auto2', { n: 'Шторм и доски', tr: [['f', 4], ['h', 10, 1.2], ['f', 16], ['x', 2], ['~', 24, -11], ['f', 14], ['x', 2], ['~', 20, -11, 1.5], ['f', 14], ['x', 2.2], ['f', 12]], hint: 'Встречный ветер и доски. Нужна тяжёлая машинка с вентилятором.', star: [64, 1.5], lim: 9, ref: { m: M2.HEAVYF }, bad: [B(M2.HEAVY), B(M2.CARF)] });
+L('auto2', { n: 'Почта на вершину', task: 'drop', basket: 58.5, tr: [['f', 4], ['h', 8, 0.8], ['f', 10], ['h', 8, 1], ['f', 26], ['w', 4], ['f', 5], ['w', -4], ['f', 30], ['f', 6]], hint: 'Корзина на скале. Винты поднимут, крюк отпустит ящик в коричневой зоне.', zones: {fan: [[48, 72]], drop: [[57, 57.8]]}, star: [42, 1.4], lim: 11, ref: { m: M2.PROPH }, bad: [B(M2.HOOK)] });
+L('auto2', { n: 'Буря', tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 8], ['~', 30, -16], ['i', 14, 3], ['~', 20, -16], ['f', 6], ['i', 12, 3], ['~', 24, -16, 1], ['f', 14]], hint: 'Сильный встречный ветер и лёд. Одного вентилятора мало.', star: [62, 1], lim: 8, ref: { m: M2.CARF2 }, bad: [B(M2.CARF), B(M2.CAR)] });
+L('auto2', { n: 'Двойная доставка', task: 'drop', drops: 2, basket: 76.5, tr: [['f', 4], ['v', 8, 0.8], ['f', 10], ['h', 10, 1.2], ['f', 30], ['w', -1.5], ['f', 20], ['h', 8, 1], ['f', 14]], hint: 'Две коричневые зоны — два ящика. Оба должны лечь в корзину под уступом.', zones: {drop: [[69.5, 70.3], [70.5, 71.3]]}, star: [42, 1.3], lim: 10, ref: { m: M2.HOOK2B }, bad: [B(M2.HOOK)] });
+L('auto2', { n: 'Завал', tr: [['f', 4], ['i', 8], ['f', 16], ['c', 10, 3, 2.4], ['c', 8, 2.4, 2.4], ['x', 2.2], ['c', 12, 2.4, 2.4], ['c', 8, 2.4, 3], ['f', 10], ['h', 10, 1.2], ['f', 8], ['c', 8, 3, 2.4], ['x', 2.2], ['c', 10, 2.4, 3], ['f', 14]], hint: 'Доски в пещере. Пробить их можно только с разгона на больших колёсах.', star: [52, 1.5], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), B(M2.CARF)] });
+L('auto2', { n: 'Лестница обрывов', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 4], ['h', 8, 0.8], ['f', 14], ['w', -4], ['f', 18], ['w', -4], ['f', 18], ['h', 8, 1], ['f', 10], ['w', -4], ['f', 18], ['w', -4], ['f', 20]], hint: 'Четыре обрыва подряд и стекло в кузове. Без зонта не довезти.', star: [62, 2.2], lim: 9, ref: { m: M2.BOXUS }, bad: [B(M2.BOXGS)] });
+L('auto2', { n: 'Посылка с тараном', task: 'drop', basket: 87.5, tr: [['f', 4], ['h', 8, 0.8], ['f', 18], ['x', 2], ['f', 14], ['h', 8, 1], ['f', 20], ['w', -1.5], ['f', 20], ['h', 8, 1], ['f', 14]], hint: 'Сначала доски, потом корзина под уступом.', zones: {drop: [[80, 80.8]]}, star: [42, 1.5], lim: 10, ref: { m: M2.HEAVYH }, bad: [B(M2.HOOK)] });
+L('auto2', { n: 'Две мишени', task: 'target', target: [65.5, 84.5], cab: [2, 1], tr: [['f', 4], ['h', 8, 0.8], ['f', 10], ['h', 10, 1.2], ['f', 20], ['w', 4], ['f', 3], ['w', -4], ['f', 16], ['w', 4], ['f', 3], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 6]], hint: 'Две мишени на двух скалах. Винты работают в голубой зоне.', zones: {fan: [[42, 102]], drop: [[62, 62.8], [80, 80.8]]}, star: [52, 1.9], lim: 17, ref: { m: M2.PROPH2X }, bad: [B(M2.CARF)] });
+L('auto2', { n: 'Полоса препятствий', tr: [['f', 4], ['v', 8, 0.8], ['f', 16], ['y', 3], ['f', 10], ['x', 2], ['f', 14], ['y', 4], ['f', 8], ['h', 8, 1], ['f', 12], ['x', 2.2], ['f', 10], ['y', 3], ['f', 6], ['y', 2], ['f', 14], ['h', 8, 1], ['f', 14]], hint: 'Доски, ящики и снова доски.', star: [72, 2.2], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), B(M2.CARF)] });
+L('auto2', { n: 'Горный перевал', tr: [['f', 4], ['i', 8], ['f', 10], ['w', 3.5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8], ['w', 3], ['f', 14], ['w', 3.5], ['f', 10], ['w', -3], ['f', 10], ['h', 8, 1], ['f', 8], ['w', -3], ['f', 8], ['w', -3], ['f', 16]], hint: 'Три скалы вверх. Винты включаются в голубых зонах у самых скал.', zones: {fan: [[30, 36], [64, 70], [78, 84]]}, star: [62, 1], lim: 9, ref: { m: M2.PROP2F }, bad: [B(M2.CARF), B(M2.BIG)] });
+L('auto2', { n: 'Экзамен автопилота', tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 16], ['x', 2, 20], ['f', 8], ['~', 20, -11], ['f', 6], ['i', 12, 2.5], ['f', 6], ['c', 8, 3.4, 2.8], ['c', 8, 2.8, 2.8], ['y', 3], ['c', 8, 2.8, 3.4], ['f', 8], ['x', 2.2, 20], ['~', 16, -11], ['f', 6], ['h', 8, 1], ['f', 8]], hint: 'Всё сразу: доски, ветер, лёд и пещера с ящиками.', star: [82, 1.5], lim: 9, ref: { m: M2.HEAVYF }, bad: [B(M2.HEAVY), B(M2.CARF2), B(M2.BIG)] });
+
 /* ===== js/45-tracks.js ===== */
 // ===================== Песочница: готовые трассы и свои =====================
 const TRACKS = [
@@ -1460,7 +1778,10 @@ const TRACKS = [
   { id: 'bumps', n: 'Кочки', tr: [['f', 6], ['b', 20, 0.5, 7], ['f', 6], ['b', 20, 0.9, 5], ['f', 6]] },
   { id: 'jump', n: 'Трамплины', tr: [['f', 6], ['r', 6, 1.6], ['g', 6, -1.6], ['f', 10], ['r', 6, 2.5], ['g', 10, -2.5], ['f', 12]] },
   { id: 'steps', n: 'Ступени', tr: [['f', 6], ['w', 0.6], ['f', 4], ['w', 0.9], ['f', 4], ['w', 1.2], ['f', 4], ['w', 1.5], ['f', 6], ['s', 10, -4.2], ['f', 6]] },
-  { id: 'canyon', n: 'Каньон', tr: [['f', 10], ['g', 14, 0], ['f', 8], ['v', 16, 5], ['f', 6], ['s', 14, 6], ['f', 8]] }
+  { id: 'canyon', n: 'Каньон', tr: [['f', 10], ['g', 14, 0], ['f', 8], ['v', 16, 5], ['f', 6], ['s', 14, 6], ['f', 8]] },
+  // второй мир: камень, пещеры, ветер, доски (w: 2 — как в уровнях «Гор»)
+  { id: 'caves', n: 'Пещеры', w: 2, tr: [['f', 10], ['c', 12, 3.4, 2.7], ['t', 4, 2.8, 0.4], ['c', 10, 2.7, 3, 1], ['f', 8], ['x', 2], ['f', 10], ['c', 14, 3.4, 2.8, -1], ['f', 8], ['y', 3], ['f', 12]] },
+  { id: 'gale', n: 'Ветер и скалы', w: 2, tr: [['f', 10], ['~', 30, 10], ['f', 8], ['^', 8, 9, 9], ['w', 4], ['f', 14], ['h', 8, 1], ['f', 6], ['w', -4], ['f', 16]] }
 ];
 const TRACK_LEN = 100;   // своя трасса: высота земли через каждый метр, null — пропасть
 function flatHeights() { return Array.from({ length: TRACK_LEN + 1 }, () => 0); }
@@ -1507,9 +1828,9 @@ function splashCtl(sc) { return (S) => { const x = S.cabPos().x; return { gas: 1
 /* ===== js/50-store.js ===== */
 // ===================== Хранение (только на этом устройстве) =====================
 // Ключи btk:… (на github.io у всех приложений владельца один адрес — ключи не должны пересекаться).
-//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…} }
-//   btk:m:<режим>:<N>   — машинка, собранная на уровне
-//   btk:seen            — уровни, где подсказку уже закрыли
+//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир)
+//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2)
+//   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (второй)
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:theme, btk:sound
 const KEY = 'btk:';
@@ -1519,7 +1840,8 @@ const store = {
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 
-function progGet() { const p = store.get('prog', null); return p && p.drive && p.auto ? p : { drive: {}, auto: {} }; }
+const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2'];
+function progGet() { const p = store.get('prog', null) || {}; for (const k of PROG_KEYS) if (!p[k] || typeof p[k] !== 'object') p[k] = {}; return p; }
 function starsOf(mode, i) { return progGet()[mode][i] || [0, 0, 0]; }
 // записать звёзды заезда (объединяя с прежними); вернуть, какие звёзды новые
 function saveStars(mode, i, st) {
@@ -1568,6 +1890,9 @@ function sfx(name) {
   else if (name === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.26, 'triangle', 0.12, 0, i * 0.11));
   else if (name === 'fail') [392, 330, 262].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, 0, i * 0.13));
   else if (name === 'go') tone(440, 0.12, 'triangle', 0.08, 660);
+  else if (name === 'pop') { tone(1800, 0.04, 'square', 0.07, 300); tone(220, 0.08, 'triangle', 0.08, 90); }
+  else if (name === 'drop') { tone(700, 0.18, 'triangle', 0.07, 240); }
+  else if (name === 'crash') { tone(140, 0.18, 'square', 0.08, 70); tone(260, 0.1, 'sawtooth', 0.05, 120, 0.03); }
 }
 // мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда
 function sndLoop(motorRate, rocketOn) {
@@ -1605,9 +1930,17 @@ const PAINT = {
   steel: '#C5CAD1', steelEdge: '#7D848E', tire: '#2F3237', tireEdge: '#1E2024', hub: '#F2B630', hubEdge: '#B9861A',
   weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
   crate: '#C99659', crateEdge: '#8F6534', glass: 'rgba(150,205,235,.55)', glassEdge: '#4E93BE', ball: '#F08A3E', ballEdge: '#A9551C',
+  fan: '#5FA8D3', fanEdge: '#3C7EA6', prop: '#C5CAD1', propEdge: '#7D848E', umb: '#E86A6A', umbEdge: '#B44848', wood: '#C08A4E', woodEdge: '#8A5D2C',
   ice: '#BFE3F5', iceEdge: '#7FBFE0', roof: '#8C7B66', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
 };
-let THEME_COL = COL.light;
+// второй мир «Горы»: камень вместо травы, холодное небо, тёмные пещеры
+const COL2 = {
+  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#D3DBE2', far2: '#C3CDD6', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB' }),
+  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#1A2029', far2: '#222A35', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
+};
+let THEME_COL = COL.light, THEME_DARK = false;
+// цвета под мир уровня
+function themeFor(w) { THEME_COL = (w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
 
 function rrect(c, x, y, w, h, r) {
   c.beginPath();
@@ -1678,6 +2011,52 @@ function drawRocket(c, x, y, d, on, t) {
   disc(c, 0, 0, 0.045, THEME_COL.hole);
   c.restore();
 }
+// вентилятор: кожух и лопасти, d — куда дует (как у ракеты); on — крутится
+function drawFan(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0];
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) {   // поток воздуха
+    c.strokeStyle = 'rgba(95,168,211,.55)'; c.lineWidth = 0.05; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { const u = ((t || 0) * 3 + k / 3) % 1; c.globalAlpha = 1 - u; c.beginPath(); c.moveTo(-0.4 - u * 0.9, (k - 1) * 0.14); c.lineTo(-0.65 - u * 0.9, (k - 1) * 0.14); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  rrect(c, -0.3, -0.3, 0.6, 0.6, 0.12); c.fillStyle = PAINT.fan; c.fill(); c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.035; c.stroke();
+  const a0 = on ? (t || 0) * 25 : 0.3;
+  for (let k = 0; k < 3; k++) { c.save(); c.rotate(a0 + k * Math.PI * 2 / 3); c.beginPath(); c.ellipse(0, 0.13, 0.07, 0.14, 0, 0, Math.PI * 2); c.fillStyle = '#F7F3EA'; c.fill(); c.restore(); }
+  // стрелка «куда дует»
+  c.beginPath(); c.moveTo(0.22, 0); c.lineTo(0.36, 0); c.moveTo(0.3, -0.06); c.lineTo(0.36, 0); c.lineTo(0.3, 0.06);
+  c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.04; c.stroke();
+  disc(c, 0, 0, 0.045, THEME_COL.hole);
+  c.restore();
+}
+// винт: стойка и пропеллер сверху
+function drawProp(c, x, y, on, t) {
+  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.04, y, 0.08, 0.14);
+  const w = on ? 0.55 * Math.abs(Math.cos((t || 0) * 30)) + 0.06 : 0.55;
+  c.beginPath(); c.ellipse(x, y + 0.14, w, 0.05, 0, 0, Math.PI * 2); c.fillStyle = PAINT.prop; c.fill(); c.strokeStyle = PAINT.propEdge; c.lineWidth = 0.025; c.stroke();
+  if (on) { c.beginPath(); c.ellipse(x, y + 0.14, 0.6, 0.07, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(95,168,211,.5)'; c.lineWidth = 0.03; c.stroke(); }
+  disc(c, x, y + 0.14, 0.06, PAINT.steel, PAINT.steelEdge, 0.02);
+  disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// крюк
+function drawHook(c, x, y) {
+  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.035, y - 0.22, 0.07, 0.22);
+  c.beginPath(); c.arc(x + 0.06, y - 0.26, 0.08, Math.PI, 0.1 * Math.PI, true);
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+  disc(c, x, y, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
+}
+// зонт: ручка из узла вверх и купол
+function drawUmbrella(c, x, y) {
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 0.9); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.05; c.stroke();
+  c.beginPath(); c.moveTo(x - 0.95, y + 0.85);
+  c.quadraticCurveTo(x - 0.9, y + 1.5, x, y + 1.55); c.quadraticCurveTo(x + 0.9, y + 1.5, x + 0.95, y + 0.85);
+  for (let k = 3; k >= 0; k--) { const a = x - 0.95 + k * 0.475; c.quadraticCurveTo(a + 0.2375, y + 1.0, a, y + 0.85); }
+  c.closePath(); c.fillStyle = PAINT.umb; c.fill(); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.035; c.stroke();
+  for (const dx of [-0.475, 0, 0.475]) { c.beginPath(); c.moveTo(x, y + 1.55); c.lineTo(x + dx, y + 0.86); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.02; c.stroke(); }
+  disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// ящик на крюке (поменьше обычного груза)
+function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
 function drawWing(c, x, y) {
   c.beginPath(); c.moveTo(x - 1, y); c.quadraticCurveTo(x - 0.6, y + 0.16, x + 0.1, y + 0.11); c.quadraticCurveTo(x + 0.8, y + 0.05, x + 1, y - 0.02);
   c.quadraticCurveTo(x, y - 0.08, x - 1, y); c.closePath();
@@ -1797,9 +2176,11 @@ function drawFlag(c, x, y) {
   }
   c.strokeStyle = '#2B2D31'; c.lineWidth = 0.03; c.strokeRect(x + 0.04, y + 3.2 - h, w, h);
 }
-function drawZone(c, z, lo, hi, t) {
-  c.fillStyle = 'rgba(242,182,48,.13)'; c.fillRect(z[0], lo - 2, z[1] - z[0], hi - lo + 30);
-  c.strokeStyle = 'rgba(242,182,48,.55)'; c.lineWidth = 0.05; c.setLineDash([0.25, 0.2]);
+const ZONE_COL = { fan: '95,168,211', drop: '192,138,78', pop: '232,106,106' };
+function drawZone(c, z, lo, hi, rgb) {
+  rgb = rgb || '242,182,48';
+  c.fillStyle = `rgba(${rgb},.13)`; c.fillRect(z[0], lo - 2, z[1] - z[0], hi - lo + 30);
+  c.strokeStyle = `rgba(${rgb},.55)`; c.lineWidth = 0.05; c.setLineDash([0.25, 0.2]);
   c.beginPath(); c.moveTo(z[0], lo - 2); c.lineTo(z[0], hi + 28); c.stroke(); c.setLineDash([]);
 }
 function boltIcon(c, x, y, s) { // молния
@@ -1808,8 +2189,83 @@ function boltIcon(c, x, y, s) { // молния
   c.fillStyle = PAINT.star; c.fill(); c.strokeStyle = PAINT.starEdge; c.lineWidth = 0.04; c.stroke();
 }
 
+// --- второй мир: стены, ящики, корзина, ветер ---
+function drawWall(c, x, y, h, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  const n = Math.max(2, Math.round(h / 0.55)), bh = h / n;
+  for (let k = 0; k < n; k++) {
+    rrect(c, -0.22, -h / 2 + k * bh + 0.01, 0.44, bh - 0.02, 0.05); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.035; c.stroke();
+    disc(c, -0.12, -h / 2 + (k + 0.5) * bh, 0.03, PAINT.woodEdge); disc(c, 0.12, -h / 2 + (k + 0.5) * bh, 0.03, PAINT.woodEdge);
+  }
+  c.restore();
+}
+function drawPlank(c, b, hh) {
+  const p = b.getPosition();
+  c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle());
+  rrect(c, -0.12, -hh, 0.24, hh * 2, 0.04); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.03; c.stroke();
+  c.restore();
+}
+function drawBox(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.04; c.stroke();
+  c.beginPath(); c.moveTo(-0.38, -0.12); c.lineTo(0.38, -0.12); c.moveTo(-0.38, 0.14); c.lineTo(0.38, 0.14); c.stroke();
+  c.restore();
+}
+function drawBasket(c, x, y) {
+  c.beginPath(); c.moveTo(x - 1.25, y + 0.95); c.lineTo(x - 1.05, y); c.lineTo(x + 1.05, y); c.lineTo(x + 1.25, y + 0.95); c.closePath();
+  c.fillStyle = 'rgba(192,138,78,.35)'; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.08; c.stroke();
+  c.lineWidth = 0.04; for (const yy of [0.3, 0.6]) { c.beginPath(); c.moveTo(x - 1.15 - yy * 0.1, y + yy); c.lineTo(x + 1.15 + yy * 0.1, y + yy); c.stroke(); }
+  for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(x + k * 0.33, y); c.lineTo(x + k * 0.36, y + 0.95); c.stroke(); }
+}
+// ветер: струйки по ходу ветра; восходящий поток — вверх
+function drawWinds(c, tr, t) {
+  for (const [a, b, fx, fy] of tr.winds || []) {
+    const gy = groundAt(tr, (a + b) / 2) || 0;
+    c.save();
+    c.strokeStyle = fy ? 'rgba(214,150,30,.55)' : 'rgba(60,126,166,.55)'; c.lineWidth = 0.06; c.lineCap = 'round';
+    const n = Math.max(3, Math.round((b - a) / 1.6));
+    for (let k = 0; k < n; k++) {
+      const ph = ((k * 0.618) % 1);
+      if (fy) {
+        const x = a + (k + 0.5) * (b - a) / n, g = groundAt(tr, x) || gy, u = ((t || 0) * 0.5 + ph) % 1, y = g + 0.5 + u * 11;
+        c.globalAlpha = Math.sin(u * Math.PI);
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 1.1); c.moveTo(x - 0.18, y + 0.85); c.lineTo(x, y + 1.1); c.lineTo(x + 0.18, y + 0.85); c.stroke();
+      } else {
+        const dir = fx > 0 ? 1 : -1, u = ((t || 0) * 0.6 * dir + ph + 10) % 1, x = a + u * (b - a), g = groundAt(tr, x) || gy, y = g + 0.8 + ((k * 1.7) % 5.5);
+        c.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + dir * 1.2, y); c.moveTo(x + dir * 0.95, y + 0.15); c.lineTo(x + dir * 1.2, y); c.lineTo(x + dir * 0.95, y - 0.15); c.stroke();
+      }
+    }
+    c.restore();
+  }
+}
+// пещеры второго мира: тёмная пещера под каменной плитой, сверху — снег
+function drawCaves(c, tr) {
+  const top = (x, y) => y + ROOF_T + 0.25 * Math.sin(x * 1.3) + 0.18 * Math.sin(x * 2.9 + 1);
+  for (const [a, b, y0, y1] of tr.roofs || []) {
+    const ceil = (x) => y0 + (y1 - y0) * (x - a) / (b - a || 1), n = Math.max(2, Math.ceil((b - a) / 0.5));
+    // проём
+    c.beginPath(); c.moveTo(a, (groundAt(tr, a) ?? y0) - 0.2);
+    for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, (groundAt(tr, x) ?? ceil(x) - 3) - 0.2); }
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
+    c.closePath(); c.fillStyle = THEME_COL.cave; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1;
+    // плита
+    c.beginPath(); c.moveTo(a, y0);
+    for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, top(x, ceil(x))); }
+    c.closePath(); c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.1; c.stroke();
+    c.beginPath(); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; const y = top(x, ceil(x)); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.strokeStyle = THEME_COL.snow || '#fff'; c.lineWidth = 0.22; c.stroke();
+  }
+  for (const [x, y, len, w] of tr.spikes || []) {
+    c.beginPath(); c.moveTo(x - w / 2, y + 0.05); c.lineTo(x - w * 0.12, y - len * 0.55); c.lineTo(x, y - len); c.lineTo(x + w * 0.15, y - len * 0.5); c.lineTo(x + w / 2, y + 0.05); c.closePath();
+    c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.08; c.stroke();
+  }
+}
+
 // --- земля ---
-function drawTrack(c, tr, x0, x1) {
+function drawTrack(c, tr, o) {
+  o = o || {};
   const deep = tr.lo - PIT - 5;
   for (const s of tr.segs) {
     c.beginPath(); c.moveTo(s[0][0], deep);
@@ -1818,7 +2274,8 @@ function drawTrack(c, tr, x0, x1) {
     c.fillStyle = THEME_COL.ground; c.fill();
   }
   // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
-  for (const [a, b, y] of tr.roofs || []) {
+  if (o.w === 2) drawCaves(c, tr);
+  else for (const [a, b, y] of tr.roofs || []) {
     const gy = groundAt(tr, (a + b) / 2) || 0, top = y + ROOF_T, ga = groundAt(tr, a - 2.4), gb = groundAt(tr, b + 2.4);
     c.beginPath();
     c.moveTo(a - 2.4, ga === null ? gy : ga);
@@ -1873,6 +2330,7 @@ function drawMachine(c, m, opts) {
   // шары — за машинкой
   let bi = 0;
   for (const q of m.parts) if (q.t === 'balloon') drawBalloon(c, q.p[0], q.p[1], q.p[0] + 0.05, q.p[1] + 1.6, bi++);
+  for (const q of m.parts) if (q.t === 'hook') drawDrop(c, q.p[0], q.p[1] - 0.6, 0);
   drawElems(c, el, opts);
   for (const q of m.parts) if (q.t === 'spring' && q.tw == null) drawSpring(c, q.a, q.b);   // пружины колёс прицепа рисуются у прицепа
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
@@ -1880,7 +2338,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, fan: 4, prop: 4, hook: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -1889,6 +2347,10 @@ function drawElems(c, el, opts) {
     else if (e.k === 'weight') drawWeight(c, e.q.p[0], e.q.p[1]);
     else if (e.k === 'rocket') drawRocket(c, e.q.p[0], e.q.p[1], e.q.d, opts.fire && opts.fire.has(e.q), opts.t || 0);
     else if (e.k === 'wing') drawWing(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'fan') drawFan(c, e.q.p[0], e.q.p[1], e.q.d, opts.fan, opts.t || 0);
+    else if (e.k === 'prop') drawProp(c, e.q.p[0], e.q.p[1], opts.fan, opts.t || 0);
+    else if (e.k === 'hook') drawHook(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'umbrella') drawUmbrella(c, e.q.p[0], e.q.p[1]);
   }
 }
 function drawBolts(c, el, hinges, all) {
@@ -1915,16 +2377,23 @@ function drawSim(c, S) {
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
   const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
   // шары
-  S.balloons.forEach((b, i) => {
+  S.balloons.forEach((b) => {
     if (!b.body) return;
+    if (b.popped) {   // лопнул: короткая вспышка-клочки
+      const u = (t - b.popT) / 0.35; if (u > 1) return;
+      const q = b.popAt;
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; disc(c, q.x + Math.cos(a) * (0.2 + u * 0.6), q.y + 1.6 + Math.sin(a) * (0.2 + u * 0.6), 0.08 * (1 - u), PAINT.balloons[b.ci % PAINT.balloons.length]); }
+      return;
+    }
     const p = b.body.getWorldPoint(b.lp), v = b.body.getLinearVelocity();
     b.sway += (clamp(-v.x * 0.08, -0.6, 0.6) - b.sway) * 0.08;
-    drawBalloon(c, p.x, p.y, p.x + b.sway, p.y + 1.6 - Math.abs(b.sway) * 0.3, i);
+    drawBalloon(c, p.x, p.y, p.x + b.sway, p.y + 1.6 - Math.abs(b.sway) * 0.3, b.ci);
   });
+  for (const h of S.hooks) { const p = h.crate.getPosition(); drawDrop(c, p.x, p.y, h.crate.getAngle()); }
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face });
+    drawElems(c, draw, { fire, t, face, fan: S.fanOn });
     c.restore();
   }
   for (const s of S.springs) {
@@ -2014,7 +2483,7 @@ function logoSvg() {
 function renderHome() {
   show('home');
   const card = (mode) => {
-    const n = LEVELS[mode].length, st = starTotal(mode);
+    const n = LEVELS[mode].length + LEVELS[mode + '2'].length, st = starTotal(mode) + starTotal(mode + '2');
     return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
       <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
       <span class="mc-t"><b>${MODES[mode].name}</b><small>${MODES[mode].sub}</small></span>
@@ -2027,21 +2496,38 @@ function renderHome() {
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b><small>Все детали, свои трассы, без правил</small></span><span class="mc-s"></span></button>
     </div></div>`;
 }
-function renderLevels(mode) {
-  UI.mode = mode;
+// выбор мира после режима
+function renderWorlds(mode) {
+  UI.base = mode;
+  show('worlds');
+  const card = (W) => {
+    const k = wkey(mode, W.w), n = LEVELS[k].length;
+    return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
+      <span class="mc-ico">${W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
+      <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
+      <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
+  };
+  $('#app').innerHTML = `<div class="levels">
+    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
+    <p class="lsub">${MODES[mode].sub}</p>
+    <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
+}
+function renderLevels(key) {
+  const W = key.endsWith('2') ? 2 : 1, mode = W === 2 ? key.slice(0, -1) : key;
+  UI.mode = key; UI.base = mode;
   show('levels');
-  const list = LEVELS[mode];
+  const list = LEVELS[key];
   let tiles = '';
   for (const lv of list) {
-    const open = levelOpen(mode, lv.i), st = starsOf(mode, lv.i);
+    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i);
     tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}" data-act="level" data-i="${lv.i}" ${open ? '' : 'aria-disabled="true"'}>
       <b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span class="hs">${starSvg(true)} ${starTotal(mode)}</span></header>
-    <p class="lsub">${MODES[mode].sub}</p>
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name} · Мир ${W}</h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <p class="lsub">${W === 2 ? 'Горы: ' + WORLDS[1].sub.toLowerCase() : MODES[mode].sub}</p>
     <div class="lgrid">${tiles}</div>
-    <p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p></div>`;
+    ${W === 2 ? '<p class="soon">Ещё уровни «Гор» — скоро</p>' : list.length < LEVEL_TOTAL ? `<p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p>` : ''}</div>`;
 }
 function renderSettings() {
   const th = store.get('theme', 'auto');
@@ -2054,7 +2540,7 @@ function renderSettings() {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', { drive: {}, auto: {} }); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', { drive: {}, auto: {}, drive2: {}, auto2: {} }); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });
@@ -2064,7 +2550,8 @@ $('#app').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   sndUnlock();
   const a = b.dataset.act;
-  if (a === 'mode') renderLevels(b.dataset.m);
+  if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m);
+  else if (a === 'world') renderLevels(b.dataset.k);
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
@@ -2078,24 +2565,26 @@ $('#app').addEventListener('click', (e) => {
 const BUILD_Y = 1.1;    // где стоит сетка мастерской над землёй (метры)
 let G = null;
 
-function machineKey(G) { return G.sbx ? null : 'm:' + G.mode + ':' + G.lv.i; }
+// G.mode — режим ('drive' | 'auto'), G.wk — ряд уровней (режим или режим + '2' во втором мире)
+function machineKey(G) { return G.sbx ? null : 'm:' + G.wk + ':' + G.lv.i; }
+const seenKey = (lv) => (lv.w === 2 ? lv.key + ':' + lv.i : lv.mode + lv.i);
 
-function openLevel(mode, i) {
-  const lv = LEVELS[mode][i - 1];
+function openLevel(key, i) {
+  const lv = LEVELS[key][i - 1];
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
-  const saved = store.get('m:' + mode + ':' + i, null) || (i > 1 ? store.get('m:' + mode + ':' + (i - 1), null) : null);
+  const saved = store.get('m:' + key + ':' + i, null) || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
   const m = saved ? fitMachine(saved, grid, lv.parts) : newMachine(grid);
-  gameStart({ mode, lv, grid, m, parts: lv.parts });
+  gameStart({ mode: lv.mode, wk: key, lv, grid, m, parts: lv.parts });
 }
 
 function gameStart(o) {
-  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
+  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
   show('game');
   buildPalette();
   setPhase('build');
   const seen = store.get('seen', {});
-  const sk = G.sbx ? null : G.mode + G.lv.i;
+  const sk = G.sbx ? null : seenKey(G.lv);
   hideNote();
   resize();
   // облёт трассы от финиша к старту; подсказка уровня — после него
@@ -2103,7 +2592,7 @@ function gameStart(o) {
   if (sk && !seen[sk] && (G.lv.hint || G.lv.nw)) { if (flying) G.noteAfter = true; else showNote(); }
   loop();
 }
-function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } }
+function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } themeFor(1); }
 
 // ---------- шапка, палитра, подвал ----------
 function partsLine() {
@@ -2139,9 +2628,11 @@ function setPhase(ph) {
   if (build) { foot.innerHTML = `${G.sbx ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
   else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
   else {
-    const gad = G.m.parts.some((q) => q.t === 'rocket');
+    // кнопки штучек — только для тех, что есть на машинке
+    const has = (...t) => G.m.parts.some((q) => t.includes(q.t));
+    const pads = PADS.filter((p) => has(...p.t) && (p.k !== 'pop' || G.sbx || G.lv.w === 2));
     foot.innerHTML = `<div class="ctl l"><button type="button" class="pad" data-pad="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-      <div class="ctl r">${gad ? '<button type="button" class="pad gad" data-pad="gad" aria-label="Штучки"><svg viewBox="0 0 24 24"><path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/></svg></button>' : ''}
+      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg></button>`).join('')}</div>` : ''}
       <button type="button" class="pad gas" data-pad="gas" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
     bindPads();
   }
@@ -2172,6 +2663,10 @@ function drawIcon(cv) {
   else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
   else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
   else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'fan') { c.save(); c.scale(1.5, 1.5); drawFan(c, 0, 0, 0, false, 0); c.restore(); }
+  else if (t === 'prop') { c.save(); c.scale(1.4, 1.4); drawBeam(c, [0, -0.45], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
+  else if (t === 'hook') { c.save(); c.translate(0, 0.5); drawBeam(c, [-0.7, 0.05], [0.7, 0.05]); drawDrop(c, 0, -0.6, 0); drawHook(c, 0, 0.05); c.restore(); }
+  else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
@@ -2215,8 +2710,8 @@ $('#game').addEventListener('click', (e) => {
   if (a === 'go') runStart();
   else if (a === 'again') runStart();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.mode][i - 1]) openLevel(G.mode, i); else { renderLevels(G.mode); toast('Новые уровни — скоро'); } }
-  else if (a === 'note') { const seen = store.get('seen', {}); seen[G.mode + G.lv.i] = 1; store.set('seen', seen); hideNote(); }
+  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { renderLevels(G.wk); toast('Новые уровни — скоро'); } }
+  else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
   else if (a === 'clear') {
@@ -2230,27 +2725,44 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { setPhase('build'); return; }
-  if (G.sbx) renderSandbox(); else renderLevels(G.mode);
+  if (G.sbx) renderSandbox(); else renderLevels(G.wk);
 });
 function showInfo() {
   const lv = G.lv;
   const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
-    <p class="muted">${G.mode === 'auto' ? 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.') : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.'}</p>
+    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков и шаров — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар.' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
 }
 
+function autoTxt(lv) {
+  const Z = lv.zones || {};
+  let t = 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.');
+  if (lv.w === 2) {
+    t += Z.fan ? ' Вентиляторы и винты работают в голубых зонах.' : ' Вентиляторы и винты работают всё время.';
+    if (Z.drop) t += ' В коричневой зоне крюк сбрасывает ящик (в каждой зоне — по одному).';
+    if (Z.pop) t += ' В розовой зоне лопается шар (в каждой — по одному).';
+  }
+  return t;
+}
 // ---------- заезд ----------
 function runStart() {
   sfx('go');
   G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.acc = 0; G.inp = { gas: 0, gad: false }; G.resShown = false;
+  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
 }
+// кнопки «Водителя»: ракеты и вентиляторы — пока держат, сброс и шары — по нажатию
+const PADS = [
+  { k: 'gad', t: ['rocket'], n: 'Ракеты', svg: '<path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/>' },
+  { k: 'fan', t: ['fan', 'prop'], n: 'Вентиляторы', svg: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 2.5-7S16 7 12 10zM13.7 13c3.5 1.6 5.3 4.2 4 6.3S13.6 18.3 13.7 13zM10.3 13c-2.6 2.9-5.6 3.7-6.9 1.6S5.9 11 10.3 13z"/>' },
+  { k: 'drop', t: ['hook'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
+  { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' }
+];
 function bindPads() {
   $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
     const k = b.dataset.pad;
@@ -2258,7 +2770,7 @@ function bindPads() {
       b.classList.toggle('on', on);
       if (k === 'gas') G.inp.gas = on ? 1 : (G.inp.gas === 1 ? 0 : G.inp.gas);
       else if (k === 'back') G.inp.gas = on ? -1 : (G.inp.gas === -1 ? 0 : G.inp.gas);
-      else G.inp.gad = on;
+      else G.inp[k] = on;
     };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); sndUnlock(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } set(true); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => set(false));
@@ -2281,6 +2793,7 @@ function keyInput() {
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
+  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']);
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
@@ -2292,11 +2805,11 @@ function showResult() {
     el.hidden = false; return;
   }
   const st = simStars(S);
-  const fresh = won ? saveStars(G.mode, G.lv.i, st) : [0, 0, 0];
-  const best = starsOf(G.mode, G.lv.i);
+  const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
+  const best = starsOf(G.wk, G.lv.i);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
-  const hasNext = !!LEVELS[G.mode][G.lv.i];
+  const hasNext = !!LEVELS[G.wk][G.lv.i];
   el.innerHTML = `<div class="rc">
     <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
     <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
@@ -2452,35 +2965,59 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
-  // дальние холмы (медленнее камеры)
-  c.fillStyle = THEME_COL.far;
-  c.beginPath();
   const base = cam.oy - 0.5 * cam.s;
-  c.moveTo(0, VH);
-  for (let x = 0; x <= VW + 20; x += 20) {
-    const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
-    c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
+  if (w2) {
+    // горы: два ряда острых вершин, у дальних — снег
+    for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
+      const s = cam.s * 0.6, pts = [];
+      for (let x = -20; x <= VW + 40; x += 14) {
+        const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), peak = 1 - Math.abs(f * 2 - 1), sd = Math.sin(Math.floor(u) * 12.9898) * 0.5 + 0.5;
+        pts.push([x, base - (peak * amp * (0.55 + 0.45 * sd) + 1.5) * s]);
+      }
+      c.beginPath(); c.moveTo(0, VH); for (const p of pts) c.lineTo(p[0], p[1]); c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
+      if (k < 0.2) { c.save(); c.clip(); c.fillStyle = THEME_COL.snow; c.globalAlpha = 0.7; c.fillRect(0, 0, VW, base - (amp * 0.62 + 1.5) * s); c.restore(); }
+    }
+  } else {
+    // дальние холмы (медленнее камеры)
+    c.fillStyle = THEME_COL.far;
+    c.beginPath();
+    c.moveTo(0, VH);
+    for (let x = 0; x <= VW + 20; x += 20) {
+      const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
+      c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
+    }
+    c.lineTo(VW, VH); c.closePath(); c.fill();
   }
-  c.lineTo(VW, VH); c.closePath(); c.fill();
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
+  const tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
-  if (lv.zone && !G.sbx && G.mode === 'auto') {
-    drawZone(c, lv.zone, tr.lo, tr.hi);
-    const zx = (lv.zone[0] + lv.zone[1]) / 2, zy = (groundAt(tr, zx) || 0) + 4.2;
-    boltIcon(c, zx, zy, 1.1);
+  if (!G.sbx && G.mode === 'auto') {
+    // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
+    const zone = (z, col, ico) => {
+      drawZone(c, z, tr.lo, tr.hi, col);
+      const zx = (z[0] + z[1]) / 2, zy = (groundAt(tr, zx) ?? 0) + 4.2;
+      ico(zx, zy);
+    };
+    if (lv.zone) zone(lv.zone, null, (x, y) => boltIcon(c, x, y, 1.1));
+    const Z = lv.zones || {};
+    for (const z of Z.fan || []) zone(z, ZONE_COL.fan, (x, y) => drawFan(c, x, y, 0, false, 0));
+    for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
+    for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
-  drawTrack(c, tr);
+  drawWinds(c, tr, t);
+  drawTrack(c, tr, { w: lv.w });
+  if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
 }
 
 function render(now) {
   if (!G) return;
+  themeFor(curLv().w);
   const t = (now - G.t0) / 1000;
   const c = cx2;
   if (G.phase === 'build') {
@@ -2492,6 +3029,8 @@ function render(now) {
     // звёздочка, мишень, груз-призрак
     if (lv.star) { const gy = groundAt(tr, lv.star[0]); drawStar(c, lv.star[0], (gy === null ? 0 : gy) + lv.star[1], 0); }
     for (const gx of targetsOf(lv)) drawTarget(c, gx, (groundAt(tr, gx) || 0) + 1.2, 0);
+    for (const [x, y, h] of tr.walls) drawWall(c, x + 0.22, y + h / 2, h);
+    for (const [x, y, n] of tr.boxes) for (let k = 0; k < n; k++) drawBox(c, x + 0.4, y + 0.4 + k * 0.8);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -2543,6 +3082,9 @@ function render(now) {
   drawScene(cam, t);
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
   for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
+  for (const w of S.walls) if (w.body) drawWall(c, w.x + 0.22, w.y + w.h / 2, w.h);
+  for (const d of S.debris) drawPlank(c, d.body, d.hh);
+  for (const b of S.boxes) { const p = b.getPosition(); drawBox(c, p.x, p.y, b.getAngle()); }
   drawSim(c, S);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
@@ -2573,9 +3115,10 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
-      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
+      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
       if (S.lv.time && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
@@ -2653,7 +3196,7 @@ function tapAt(p) {
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (t === 'rocket') { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
+    if (PARTS[t].dir) { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
   }
@@ -2661,7 +3204,7 @@ function tapAt(p) {
     const old = G.m.parts.find((q) => q.t === 'hitch');
     if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
   }
-  commit(t === 'rocket' ? { t, p: n, d: 0 } : { t, p: n });
+  commit(PARTS[t].dir ? { t, p: n, d: 0 } : { t, p: n });
 }
 function eraseAt(p, sound) {
   const k = trlWheelAt(p), tq = k >= 0 && G.m.parts.find((x) => x.tw === k);
@@ -2721,7 +3264,7 @@ function sbxGet() {
 function sbxPut(d) { store.set('sbx', d); }
 function sbxTrack(d, id) {
   const pre = TRACKS.find((t) => t.id === id);
-  if (pre) return { n: pre.n, tr: pre.tr };
+  if (pre) return { n: pre.n, tr: pre.tr, w: pre.w || 1 };
   const own = d.tracks.find((t) => t.id === id);
   if (own) return { n: own.name, tr: heightsToTrack(own.h) };
   return { n: TRACKS[0].n, tr: TRACKS[0].tr };
@@ -2767,7 +3310,7 @@ function sandboxAct(a, b) {
 }
 function openSandbox() {
   const d = sbxGet(), tk = sbxTrack(d, d.cur.track);
-  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
+  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true, w: tk.w || 1 }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
 }
 function sandboxSaveCur() { const d = sbxGet(); d.cur.m = G.m; sbxPut(d); }
 function sandboxSaveDialog() {
@@ -3011,7 +3554,7 @@ function applyTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
   const dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  THEME_COL = dark ? COL.dark : COL.light;
+  THEME_DARK = dark; THEME_COL = dark ? COL.dark : COL.light;
   if (G) G.dirty = true;
   if (UI.view === 'editor') edDraw();
 }

@@ -3,24 +3,26 @@
 const BUILD_Y = 1.1;    // где стоит сетка мастерской над землёй (метры)
 let G = null;
 
-function machineKey(G) { return G.sbx ? null : 'm:' + G.mode + ':' + G.lv.i; }
+// G.mode — режим ('drive' | 'auto'), G.wk — ряд уровней (режим или режим + '2' во втором мире)
+function machineKey(G) { return G.sbx ? null : 'm:' + G.wk + ':' + G.lv.i; }
+const seenKey = (lv) => (lv.w === 2 ? lv.key + ':' + lv.i : lv.mode + lv.i);
 
-function openLevel(mode, i) {
-  const lv = LEVELS[mode][i - 1];
+function openLevel(key, i) {
+  const lv = LEVELS[key][i - 1];
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
-  const saved = store.get('m:' + mode + ':' + i, null) || (i > 1 ? store.get('m:' + mode + ':' + (i - 1), null) : null);
+  const saved = store.get('m:' + key + ':' + i, null) || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
   const m = saved ? fitMachine(saved, grid, lv.parts) : newMachine(grid);
-  gameStart({ mode, lv, grid, m, parts: lv.parts });
+  gameStart({ mode: lv.mode, wk: key, lv, grid, m, parts: lv.parts });
 }
 
 function gameStart(o) {
-  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
+  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
   show('game');
   buildPalette();
   setPhase('build');
   const seen = store.get('seen', {});
-  const sk = G.sbx ? null : G.mode + G.lv.i;
+  const sk = G.sbx ? null : seenKey(G.lv);
   hideNote();
   resize();
   // облёт трассы от финиша к старту; подсказка уровня — после него
@@ -28,7 +30,7 @@ function gameStart(o) {
   if (sk && !seen[sk] && (G.lv.hint || G.lv.nw)) { if (flying) G.noteAfter = true; else showNote(); }
   loop();
 }
-function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } }
+function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } themeFor(1); }
 
 // ---------- шапка, палитра, подвал ----------
 function partsLine() {
@@ -64,9 +66,11 @@ function setPhase(ph) {
   if (build) { foot.innerHTML = `${G.sbx ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
   else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
   else {
-    const gad = G.m.parts.some((q) => q.t === 'rocket');
+    // кнопки штучек — только для тех, что есть на машинке
+    const has = (...t) => G.m.parts.some((q) => t.includes(q.t));
+    const pads = PADS.filter((p) => has(...p.t) && (p.k !== 'pop' || G.sbx || G.lv.w === 2));
     foot.innerHTML = `<div class="ctl l"><button type="button" class="pad" data-pad="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-      <div class="ctl r">${gad ? '<button type="button" class="pad gad" data-pad="gad" aria-label="Штучки"><svg viewBox="0 0 24 24"><path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/></svg></button>' : ''}
+      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg></button>`).join('')}</div>` : ''}
       <button type="button" class="pad gas" data-pad="gas" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
     bindPads();
   }
@@ -97,6 +101,10 @@ function drawIcon(cv) {
   else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
   else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
   else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'fan') { c.save(); c.scale(1.5, 1.5); drawFan(c, 0, 0, 0, false, 0); c.restore(); }
+  else if (t === 'prop') { c.save(); c.scale(1.4, 1.4); drawBeam(c, [0, -0.45], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
+  else if (t === 'hook') { c.save(); c.translate(0, 0.5); drawBeam(c, [-0.7, 0.05], [0.7, 0.05]); drawDrop(c, 0, -0.6, 0); drawHook(c, 0, 0.05); c.restore(); }
+  else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
@@ -140,8 +148,8 @@ $('#game').addEventListener('click', (e) => {
   if (a === 'go') runStart();
   else if (a === 'again') runStart();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.mode][i - 1]) openLevel(G.mode, i); else { renderLevels(G.mode); toast('Новые уровни — скоро'); } }
-  else if (a === 'note') { const seen = store.get('seen', {}); seen[G.mode + G.lv.i] = 1; store.set('seen', seen); hideNote(); }
+  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { renderLevels(G.wk); toast('Новые уровни — скоро'); } }
+  else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
   else if (a === 'clear') {
@@ -155,27 +163,44 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { setPhase('build'); return; }
-  if (G.sbx) renderSandbox(); else renderLevels(G.mode);
+  if (G.sbx) renderSandbox(); else renderLevels(G.wk);
 });
 function showInfo() {
   const lv = G.lv;
   const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
-    <p class="muted">${G.mode === 'auto' ? 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.') : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.'}</p>
+    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков и шаров — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар.' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
 }
 
+function autoTxt(lv) {
+  const Z = lv.zones || {};
+  let t = 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.');
+  if (lv.w === 2) {
+    t += Z.fan ? ' Вентиляторы и винты работают в голубых зонах.' : ' Вентиляторы и винты работают всё время.';
+    if (Z.drop) t += ' В коричневой зоне крюк сбрасывает ящик (в каждой зоне — по одному).';
+    if (Z.pop) t += ' В розовой зоне лопается шар (в каждой — по одному).';
+  }
+  return t;
+}
 // ---------- заезд ----------
 function runStart() {
   sfx('go');
   G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.acc = 0; G.inp = { gas: 0, gad: false }; G.resShown = false;
+  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
 }
+// кнопки «Водителя»: ракеты и вентиляторы — пока держат, сброс и шары — по нажатию
+const PADS = [
+  { k: 'gad', t: ['rocket'], n: 'Ракеты', svg: '<path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/>' },
+  { k: 'fan', t: ['fan', 'prop'], n: 'Вентиляторы', svg: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 2.5-7S16 7 12 10zM13.7 13c3.5 1.6 5.3 4.2 4 6.3S13.6 18.3 13.7 13zM10.3 13c-2.6 2.9-5.6 3.7-6.9 1.6S5.9 11 10.3 13z"/>' },
+  { k: 'drop', t: ['hook'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
+  { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' }
+];
 function bindPads() {
   $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
     const k = b.dataset.pad;
@@ -183,7 +208,7 @@ function bindPads() {
       b.classList.toggle('on', on);
       if (k === 'gas') G.inp.gas = on ? 1 : (G.inp.gas === 1 ? 0 : G.inp.gas);
       else if (k === 'back') G.inp.gas = on ? -1 : (G.inp.gas === -1 ? 0 : G.inp.gas);
-      else G.inp.gad = on;
+      else G.inp[k] = on;
     };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); sndUnlock(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } set(true); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => set(false));
@@ -206,6 +231,7 @@ function keyInput() {
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
+  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']);
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
@@ -217,11 +243,11 @@ function showResult() {
     el.hidden = false; return;
   }
   const st = simStars(S);
-  const fresh = won ? saveStars(G.mode, G.lv.i, st) : [0, 0, 0];
-  const best = starsOf(G.mode, G.lv.i);
+  const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
+  const best = starsOf(G.wk, G.lv.i);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
-  const hasNext = !!LEVELS[G.mode][G.lv.i];
+  const hasNext = !!LEVELS[G.wk][G.lv.i];
   el.innerHTML = `<div class="rc">
     <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
     <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>

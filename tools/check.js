@@ -19,7 +19,7 @@ const QUICK = process.argv.includes('quick');
 const SITE = path.join(ROOT, '.work', 'site');
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '7')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '8')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -101,6 +101,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       // уровни «Водителя»
       await page.click('[data-act="mode"][data-m="drive"]');
       await page.waitForTimeout(60);
+      // экран миров: два мира со звёздами
+      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 2, `${L}: после режима — экран миров (два мира)`);
+      await layoutOk(page, L + ' миры', w, h); await shot('1worlds');
+      await page.click('[data-act="world"][data-k="drive"]');
+      await page.waitForTimeout(60);
       await layoutOk(page, L + ' уровни', w, h); await shot('1levels');
       ok(await page.evaluate(() => document.querySelectorAll('.lt:not(.off)').length) === 1, `${L}: сначала открыт только первый уровень`);
 
@@ -145,14 +150,14 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => window.__app.game().lv.i) === 2, `${L}: «Дальше» — уровень 2`);
       ok(await nparts(page) > 0, `${L}: на новом уровне — машинка с прошлого`);
 
-      // мастерская всех уровней обоих режимов
-      for (const mode of ['drive', 'auto']) {
-        for (let i = 1; i <= 100; i++) {
+      // мастерская всех уровней обоих режимов и обоих миров
+      for (const mode of ['drive', 'auto', 'drive2', 'auto2']) {
+        for (let i = 1; i <= (mode.endsWith('2') ? 25 : 100); i++) {
           if (!(['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name) || i % 6 === 1)) continue;
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
           await layoutOk(page, `${L} ${mode} ${i}`, w, h);
-          if (main && (i === 13 || i === 23 || i === 35 || i === 47)) await shot(`6${mode}-${i}`);
+          if (main && (mode.endsWith('2') ? [1, 7, 12, 22].includes(i) : [13, 23, 35, 47].includes(i))) await shot(`6${mode}-${i}`);
           await closeNote(page);
         }
       }
@@ -234,10 +239,44 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот ${i} (${tag}) — эталон проходит в браузере`);
       }
 
+      // второй мир: кнопки механизмов у «Водителя» и заезды автопилота с вентилятором, винтами, крюком, зонтом, шарами, ветром, досками и пещерой
+      if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
+      await page.evaluate(() => { window.__app.openLevel('drive2', 9); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive2[8].ref.m)); updCount(); G.dirty = true; });
+      await closeNote(page);
+      await page.click('[data-g="go"]'); await page.waitForTimeout(150);
+      const pads = await page.evaluate(() => [...document.querySelectorAll('.gads .pad')].map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.pad, w: r.width, h: r.height, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }));
+      ok(pads.map((p) => p.k).sort().join(',') === 'drop,fan' && pads.every((p) => p.w >= 44 && p.h >= 44 && p.in), `${L}: у «Водителя» — кнопки только своих механизмов (${JSON.stringify(pads)})`);
+      await layoutOk(page, L + ' кнопки механизмов', w, h); await shot('7w2-pads');
+      const fan = await (await page.$('[data-pad="fan"]')).boundingBox();
+      await page.mouse.move(fan.x + fan.width / 2, fan.y + fan.height / 2); await page.mouse.down(); await page.waitForTimeout(250);
+      ok(await page.evaluate(() => window.__app.game().S.fanOn), `${L}: «Вентиляторы» — винты и вентилятор работают, пока держишь`);
+      await page.mouse.up();
+      await page.click('#gBack'); await page.waitForTimeout(80);   // в мастерскую
+      if (main || name === 'iphone-se') for (const [i, x, tag] of [[1, 30, 'fan'], [2, 30, 'wind'], [3, 30, 'cave'], [4, 32, 'prop'], [6, 30, 'wall'], [7, 50, 'hook'], [8, 40, 'boxes'], [10, 30, 'umb'], [11, 34, 'updraft'], [12, 56, 'pop'], [25, 60, 'exam2']]) {
+        if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
+        await page.evaluate((i) => { window.__app.openLevel('auto2', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto2[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
+        await closeNote(page);
+        await page.waitForTimeout(40);
+        if (['hook', 'umb', 'pop'].includes(tag)) { await layoutOk(page, `${L} auto2 ${i} мастерская`, w, h); await shot(`7w-${tag}-build`); }
+        await page.click('[data-g="go"]');
+        await page.evaluate(() => { window.__fast = 4; });
+        await page.waitForFunction((x) => { const S = window.__app.game().S; return S && (S.cabPos().x > x || S.state !== 'run'); }, x, { timeout: 25000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        await page.waitForTimeout(80);
+        await layoutOk(page, `${L} auto2 ${i} заезд`, w, h); await shot(`7w-${tag}`);
+        await page.evaluate(() => { window.__fast = 8; });
+        await page.waitForSelector('#gRes:not([hidden])', { timeout: 30000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: мир 2, автопилот ${i} (${tag}) — эталон проходит в браузере`);
+      }
+
       // песочница
       if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
       await page.click('#gBack'); await page.waitForTimeout(80);
       ok(await page.isVisible('.lt[data-i="13"]'), `${L}: из мастерской — к списку уровней`);
+      ok(/Мир 2/.test(await page.$eval('.levels .hbar h2', (e) => e.textContent).catch(() => '')), `${L}: в шапке списка — режим и мир`);
+      await page.click('[data-act="worlds"]'); await page.waitForTimeout(80);
+      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 2, `${L}: из списка уровней — назад к мирам`);
       await page.click('[data-act="home"]'); await page.waitForTimeout(80);
       await page.click('[data-act="sandbox"]'); await page.waitForTimeout(80);
       await layoutOk(page, L + ' песочница', w, h); await shot('8sandbox');

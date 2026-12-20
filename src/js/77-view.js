@@ -142,35 +142,59 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
-  // дальние холмы (медленнее камеры)
-  c.fillStyle = THEME_COL.far;
-  c.beginPath();
   const base = cam.oy - 0.5 * cam.s;
-  c.moveTo(0, VH);
-  for (let x = 0; x <= VW + 20; x += 20) {
-    const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
-    c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
+  if (w2) {
+    // горы: два ряда острых вершин, у дальних — снег
+    for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
+      const s = cam.s * 0.6, pts = [];
+      for (let x = -20; x <= VW + 40; x += 14) {
+        const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), peak = 1 - Math.abs(f * 2 - 1), sd = Math.sin(Math.floor(u) * 12.9898) * 0.5 + 0.5;
+        pts.push([x, base - (peak * amp * (0.55 + 0.45 * sd) + 1.5) * s]);
+      }
+      c.beginPath(); c.moveTo(0, VH); for (const p of pts) c.lineTo(p[0], p[1]); c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
+      if (k < 0.2) { c.save(); c.clip(); c.fillStyle = THEME_COL.snow; c.globalAlpha = 0.7; c.fillRect(0, 0, VW, base - (amp * 0.62 + 1.5) * s); c.restore(); }
+    }
+  } else {
+    // дальние холмы (медленнее камеры)
+    c.fillStyle = THEME_COL.far;
+    c.beginPath();
+    c.moveTo(0, VH);
+    for (let x = 0; x <= VW + 20; x += 20) {
+      const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
+      c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
+    }
+    c.lineTo(VW, VH); c.closePath(); c.fill();
   }
-  c.lineTo(VW, VH); c.closePath(); c.fill();
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
+  const tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
-  if (lv.zone && !G.sbx && G.mode === 'auto') {
-    drawZone(c, lv.zone, tr.lo, tr.hi);
-    const zx = (lv.zone[0] + lv.zone[1]) / 2, zy = (groundAt(tr, zx) || 0) + 4.2;
-    boltIcon(c, zx, zy, 1.1);
+  if (!G.sbx && G.mode === 'auto') {
+    // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
+    const zone = (z, col, ico) => {
+      drawZone(c, z, tr.lo, tr.hi, col);
+      const zx = (z[0] + z[1]) / 2, zy = (groundAt(tr, zx) ?? 0) + 4.2;
+      ico(zx, zy);
+    };
+    if (lv.zone) zone(lv.zone, null, (x, y) => boltIcon(c, x, y, 1.1));
+    const Z = lv.zones || {};
+    for (const z of Z.fan || []) zone(z, ZONE_COL.fan, (x, y) => drawFan(c, x, y, 0, false, 0));
+    for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
+    for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
-  drawTrack(c, tr);
+  drawWinds(c, tr, t);
+  drawTrack(c, tr, { w: lv.w });
+  if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
 }
 
 function render(now) {
   if (!G) return;
+  themeFor(curLv().w);
   const t = (now - G.t0) / 1000;
   const c = cx2;
   if (G.phase === 'build') {
@@ -182,6 +206,8 @@ function render(now) {
     // звёздочка, мишень, груз-призрак
     if (lv.star) { const gy = groundAt(tr, lv.star[0]); drawStar(c, lv.star[0], (gy === null ? 0 : gy) + lv.star[1], 0); }
     for (const gx of targetsOf(lv)) drawTarget(c, gx, (groundAt(tr, gx) || 0) + 1.2, 0);
+    for (const [x, y, h] of tr.walls) drawWall(c, x + 0.22, y + h / 2, h);
+    for (const [x, y, n] of tr.boxes) for (let k = 0; k < n; k++) drawBox(c, x + 0.4, y + 0.4 + k * 0.8);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -233,6 +259,9 @@ function render(now) {
   drawScene(cam, t);
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
   for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
+  for (const w of S.walls) if (w.body) drawWall(c, w.x + 0.22, w.y + w.h / 2, w.h);
+  for (const d of S.debris) drawPlank(c, d.body, d.hh);
+  for (const b of S.boxes) { const p = b.getPosition(); drawBox(c, p.x, p.y, b.getAngle()); }
   drawSim(c, S);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
@@ -263,9 +292,10 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
-      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
+      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
       if (S.lv.time && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
@@ -343,7 +373,7 @@ function tapAt(p) {
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (t === 'rocket') { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
+    if (PARTS[t].dir) { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
   }
@@ -351,7 +381,7 @@ function tapAt(p) {
     const old = G.m.parts.find((q) => q.t === 'hitch');
     if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
   }
-  commit(t === 'rocket' ? { t, p: n, d: 0 } : { t, p: n });
+  commit(PARTS[t].dir ? { t, p: n, d: 0 } : { t, p: n });
 }
 function eraseAt(p, sound) {
   const k = trlWheelAt(p), tq = k >= 0 && G.m.parts.find((x) => x.tw === k);

@@ -122,6 +122,10 @@ function machineBox(m) {
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
     else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
+    else if (q.t === 'fan') add(q.p[0], q.p[1], 0.32);
+    else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
+    else if (q.t === 'hook') { add(q.p[0], q.p[1], 0.1); add(q.p[0] - 0.32, q.p[1] - 0.93, 0); add(q.p[0] + 0.32, q.p[1] - 0.93, 0); }   // ящик висит под крюком
+    else if (q.t === 'umbrella') { add(q.p[0] - 0.9, q.p[1], 0); add(q.p[0] + 0.9, q.p[1] + 1.0, 0); }
   }
   return { x0, y0, x1, y1 };
 }
@@ -145,7 +149,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }

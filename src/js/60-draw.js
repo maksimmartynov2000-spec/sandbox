@@ -9,9 +9,17 @@ const PAINT = {
   steel: '#C5CAD1', steelEdge: '#7D848E', tire: '#2F3237', tireEdge: '#1E2024', hub: '#F2B630', hubEdge: '#B9861A',
   weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
   crate: '#C99659', crateEdge: '#8F6534', glass: 'rgba(150,205,235,.55)', glassEdge: '#4E93BE', ball: '#F08A3E', ballEdge: '#A9551C',
+  fan: '#5FA8D3', fanEdge: '#3C7EA6', prop: '#C5CAD1', propEdge: '#7D848E', umb: '#E86A6A', umbEdge: '#B44848', wood: '#C08A4E', woodEdge: '#8A5D2C',
   ice: '#BFE3F5', iceEdge: '#7FBFE0', roof: '#8C7B66', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
 };
-let THEME_COL = COL.light;
+// второй мир «Горы»: камень вместо травы, холодное небо, тёмные пещеры
+const COL2 = {
+  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#D3DBE2', far2: '#C3CDD6', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB' }),
+  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#1A2029', far2: '#222A35', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
+};
+let THEME_COL = COL.light, THEME_DARK = false;
+// цвета под мир уровня
+function themeFor(w) { THEME_COL = (w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
 
 function rrect(c, x, y, w, h, r) {
   c.beginPath();
@@ -82,6 +90,52 @@ function drawRocket(c, x, y, d, on, t) {
   disc(c, 0, 0, 0.045, THEME_COL.hole);
   c.restore();
 }
+// вентилятор: кожух и лопасти, d — куда дует (как у ракеты); on — крутится
+function drawFan(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0];
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) {   // поток воздуха
+    c.strokeStyle = 'rgba(95,168,211,.55)'; c.lineWidth = 0.05; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { const u = ((t || 0) * 3 + k / 3) % 1; c.globalAlpha = 1 - u; c.beginPath(); c.moveTo(-0.4 - u * 0.9, (k - 1) * 0.14); c.lineTo(-0.65 - u * 0.9, (k - 1) * 0.14); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  rrect(c, -0.3, -0.3, 0.6, 0.6, 0.12); c.fillStyle = PAINT.fan; c.fill(); c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.035; c.stroke();
+  const a0 = on ? (t || 0) * 25 : 0.3;
+  for (let k = 0; k < 3; k++) { c.save(); c.rotate(a0 + k * Math.PI * 2 / 3); c.beginPath(); c.ellipse(0, 0.13, 0.07, 0.14, 0, 0, Math.PI * 2); c.fillStyle = '#F7F3EA'; c.fill(); c.restore(); }
+  // стрелка «куда дует»
+  c.beginPath(); c.moveTo(0.22, 0); c.lineTo(0.36, 0); c.moveTo(0.3, -0.06); c.lineTo(0.36, 0); c.lineTo(0.3, 0.06);
+  c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.04; c.stroke();
+  disc(c, 0, 0, 0.045, THEME_COL.hole);
+  c.restore();
+}
+// винт: стойка и пропеллер сверху
+function drawProp(c, x, y, on, t) {
+  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.04, y, 0.08, 0.14);
+  const w = on ? 0.55 * Math.abs(Math.cos((t || 0) * 30)) + 0.06 : 0.55;
+  c.beginPath(); c.ellipse(x, y + 0.14, w, 0.05, 0, 0, Math.PI * 2); c.fillStyle = PAINT.prop; c.fill(); c.strokeStyle = PAINT.propEdge; c.lineWidth = 0.025; c.stroke();
+  if (on) { c.beginPath(); c.ellipse(x, y + 0.14, 0.6, 0.07, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(95,168,211,.5)'; c.lineWidth = 0.03; c.stroke(); }
+  disc(c, x, y + 0.14, 0.06, PAINT.steel, PAINT.steelEdge, 0.02);
+  disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// крюк
+function drawHook(c, x, y) {
+  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.035, y - 0.22, 0.07, 0.22);
+  c.beginPath(); c.arc(x + 0.06, y - 0.26, 0.08, Math.PI, 0.1 * Math.PI, true);
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+  disc(c, x, y, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
+}
+// зонт: ручка из узла вверх и купол
+function drawUmbrella(c, x, y) {
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 0.9); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.05; c.stroke();
+  c.beginPath(); c.moveTo(x - 0.95, y + 0.85);
+  c.quadraticCurveTo(x - 0.9, y + 1.5, x, y + 1.55); c.quadraticCurveTo(x + 0.9, y + 1.5, x + 0.95, y + 0.85);
+  for (let k = 3; k >= 0; k--) { const a = x - 0.95 + k * 0.475; c.quadraticCurveTo(a + 0.2375, y + 1.0, a, y + 0.85); }
+  c.closePath(); c.fillStyle = PAINT.umb; c.fill(); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.035; c.stroke();
+  for (const dx of [-0.475, 0, 0.475]) { c.beginPath(); c.moveTo(x, y + 1.55); c.lineTo(x + dx, y + 0.86); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.02; c.stroke(); }
+  disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// ящик на крюке (поменьше обычного груза)
+function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
 function drawWing(c, x, y) {
   c.beginPath(); c.moveTo(x - 1, y); c.quadraticCurveTo(x - 0.6, y + 0.16, x + 0.1, y + 0.11); c.quadraticCurveTo(x + 0.8, y + 0.05, x + 1, y - 0.02);
   c.quadraticCurveTo(x, y - 0.08, x - 1, y); c.closePath();
@@ -201,9 +255,11 @@ function drawFlag(c, x, y) {
   }
   c.strokeStyle = '#2B2D31'; c.lineWidth = 0.03; c.strokeRect(x + 0.04, y + 3.2 - h, w, h);
 }
-function drawZone(c, z, lo, hi, t) {
-  c.fillStyle = 'rgba(242,182,48,.13)'; c.fillRect(z[0], lo - 2, z[1] - z[0], hi - lo + 30);
-  c.strokeStyle = 'rgba(242,182,48,.55)'; c.lineWidth = 0.05; c.setLineDash([0.25, 0.2]);
+const ZONE_COL = { fan: '95,168,211', drop: '192,138,78', pop: '232,106,106' };
+function drawZone(c, z, lo, hi, rgb) {
+  rgb = rgb || '242,182,48';
+  c.fillStyle = `rgba(${rgb},.13)`; c.fillRect(z[0], lo - 2, z[1] - z[0], hi - lo + 30);
+  c.strokeStyle = `rgba(${rgb},.55)`; c.lineWidth = 0.05; c.setLineDash([0.25, 0.2]);
   c.beginPath(); c.moveTo(z[0], lo - 2); c.lineTo(z[0], hi + 28); c.stroke(); c.setLineDash([]);
 }
 function boltIcon(c, x, y, s) { // молния
@@ -212,8 +268,83 @@ function boltIcon(c, x, y, s) { // молния
   c.fillStyle = PAINT.star; c.fill(); c.strokeStyle = PAINT.starEdge; c.lineWidth = 0.04; c.stroke();
 }
 
+// --- второй мир: стены, ящики, корзина, ветер ---
+function drawWall(c, x, y, h, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  const n = Math.max(2, Math.round(h / 0.55)), bh = h / n;
+  for (let k = 0; k < n; k++) {
+    rrect(c, -0.22, -h / 2 + k * bh + 0.01, 0.44, bh - 0.02, 0.05); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.035; c.stroke();
+    disc(c, -0.12, -h / 2 + (k + 0.5) * bh, 0.03, PAINT.woodEdge); disc(c, 0.12, -h / 2 + (k + 0.5) * bh, 0.03, PAINT.woodEdge);
+  }
+  c.restore();
+}
+function drawPlank(c, b, hh) {
+  const p = b.getPosition();
+  c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle());
+  rrect(c, -0.12, -hh, 0.24, hh * 2, 0.04); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.03; c.stroke();
+  c.restore();
+}
+function drawBox(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.04; c.stroke();
+  c.beginPath(); c.moveTo(-0.38, -0.12); c.lineTo(0.38, -0.12); c.moveTo(-0.38, 0.14); c.lineTo(0.38, 0.14); c.stroke();
+  c.restore();
+}
+function drawBasket(c, x, y) {
+  c.beginPath(); c.moveTo(x - 1.25, y + 0.95); c.lineTo(x - 1.05, y); c.lineTo(x + 1.05, y); c.lineTo(x + 1.25, y + 0.95); c.closePath();
+  c.fillStyle = 'rgba(192,138,78,.35)'; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.08; c.stroke();
+  c.lineWidth = 0.04; for (const yy of [0.3, 0.6]) { c.beginPath(); c.moveTo(x - 1.15 - yy * 0.1, y + yy); c.lineTo(x + 1.15 + yy * 0.1, y + yy); c.stroke(); }
+  for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(x + k * 0.33, y); c.lineTo(x + k * 0.36, y + 0.95); c.stroke(); }
+}
+// ветер: струйки по ходу ветра; восходящий поток — вверх
+function drawWinds(c, tr, t) {
+  for (const [a, b, fx, fy] of tr.winds || []) {
+    const gy = groundAt(tr, (a + b) / 2) || 0;
+    c.save();
+    c.strokeStyle = fy ? 'rgba(214,150,30,.55)' : 'rgba(60,126,166,.55)'; c.lineWidth = 0.06; c.lineCap = 'round';
+    const n = Math.max(3, Math.round((b - a) / 1.6));
+    for (let k = 0; k < n; k++) {
+      const ph = ((k * 0.618) % 1);
+      if (fy) {
+        const x = a + (k + 0.5) * (b - a) / n, g = groundAt(tr, x) || gy, u = ((t || 0) * 0.5 + ph) % 1, y = g + 0.5 + u * 11;
+        c.globalAlpha = Math.sin(u * Math.PI);
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 1.1); c.moveTo(x - 0.18, y + 0.85); c.lineTo(x, y + 1.1); c.lineTo(x + 0.18, y + 0.85); c.stroke();
+      } else {
+        const dir = fx > 0 ? 1 : -1, u = ((t || 0) * 0.6 * dir + ph + 10) % 1, x = a + u * (b - a), g = groundAt(tr, x) || gy, y = g + 0.8 + ((k * 1.7) % 5.5);
+        c.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + dir * 1.2, y); c.moveTo(x + dir * 0.95, y + 0.15); c.lineTo(x + dir * 1.2, y); c.lineTo(x + dir * 0.95, y - 0.15); c.stroke();
+      }
+    }
+    c.restore();
+  }
+}
+// пещеры второго мира: тёмная пещера под каменной плитой, сверху — снег
+function drawCaves(c, tr) {
+  const top = (x, y) => y + ROOF_T + 0.25 * Math.sin(x * 1.3) + 0.18 * Math.sin(x * 2.9 + 1);
+  for (const [a, b, y0, y1] of tr.roofs || []) {
+    const ceil = (x) => y0 + (y1 - y0) * (x - a) / (b - a || 1), n = Math.max(2, Math.ceil((b - a) / 0.5));
+    // проём
+    c.beginPath(); c.moveTo(a, (groundAt(tr, a) ?? y0) - 0.2);
+    for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, (groundAt(tr, x) ?? ceil(x) - 3) - 0.2); }
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
+    c.closePath(); c.fillStyle = THEME_COL.cave; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1;
+    // плита
+    c.beginPath(); c.moveTo(a, y0);
+    for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, top(x, ceil(x))); }
+    c.closePath(); c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.1; c.stroke();
+    c.beginPath(); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; const y = top(x, ceil(x)); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.strokeStyle = THEME_COL.snow || '#fff'; c.lineWidth = 0.22; c.stroke();
+  }
+  for (const [x, y, len, w] of tr.spikes || []) {
+    c.beginPath(); c.moveTo(x - w / 2, y + 0.05); c.lineTo(x - w * 0.12, y - len * 0.55); c.lineTo(x, y - len); c.lineTo(x + w * 0.15, y - len * 0.5); c.lineTo(x + w / 2, y + 0.05); c.closePath();
+    c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.08; c.stroke();
+  }
+}
+
 // --- земля ---
-function drawTrack(c, tr, x0, x1) {
+function drawTrack(c, tr, o) {
+  o = o || {};
   const deep = tr.lo - PIT - 5;
   for (const s of tr.segs) {
     c.beginPath(); c.moveTo(s[0][0], deep);
@@ -222,7 +353,8 @@ function drawTrack(c, tr, x0, x1) {
     c.fillStyle = THEME_COL.ground; c.fill();
   }
   // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
-  for (const [a, b, y] of tr.roofs || []) {
+  if (o.w === 2) drawCaves(c, tr);
+  else for (const [a, b, y] of tr.roofs || []) {
     const gy = groundAt(tr, (a + b) / 2) || 0, top = y + ROOF_T, ga = groundAt(tr, a - 2.4), gb = groundAt(tr, b + 2.4);
     c.beginPath();
     c.moveTo(a - 2.4, ga === null ? gy : ga);
@@ -277,6 +409,7 @@ function drawMachine(c, m, opts) {
   // шары — за машинкой
   let bi = 0;
   for (const q of m.parts) if (q.t === 'balloon') drawBalloon(c, q.p[0], q.p[1], q.p[0] + 0.05, q.p[1] + 1.6, bi++);
+  for (const q of m.parts) if (q.t === 'hook') drawDrop(c, q.p[0], q.p[1] - 0.6, 0);
   drawElems(c, el, opts);
   for (const q of m.parts) if (q.t === 'spring' && q.tw == null) drawSpring(c, q.a, q.b);   // пружины колёс прицепа рисуются у прицепа
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
@@ -284,7 +417,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, fan: 4, prop: 4, hook: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -293,6 +426,10 @@ function drawElems(c, el, opts) {
     else if (e.k === 'weight') drawWeight(c, e.q.p[0], e.q.p[1]);
     else if (e.k === 'rocket') drawRocket(c, e.q.p[0], e.q.p[1], e.q.d, opts.fire && opts.fire.has(e.q), opts.t || 0);
     else if (e.k === 'wing') drawWing(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'fan') drawFan(c, e.q.p[0], e.q.p[1], e.q.d, opts.fan, opts.t || 0);
+    else if (e.k === 'prop') drawProp(c, e.q.p[0], e.q.p[1], opts.fan, opts.t || 0);
+    else if (e.k === 'hook') drawHook(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'umbrella') drawUmbrella(c, e.q.p[0], e.q.p[1]);
   }
 }
 function drawBolts(c, el, hinges, all) {
@@ -319,16 +456,23 @@ function drawSim(c, S) {
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
   const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
   // шары
-  S.balloons.forEach((b, i) => {
+  S.balloons.forEach((b) => {
     if (!b.body) return;
+    if (b.popped) {   // лопнул: короткая вспышка-клочки
+      const u = (t - b.popT) / 0.35; if (u > 1) return;
+      const q = b.popAt;
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; disc(c, q.x + Math.cos(a) * (0.2 + u * 0.6), q.y + 1.6 + Math.sin(a) * (0.2 + u * 0.6), 0.08 * (1 - u), PAINT.balloons[b.ci % PAINT.balloons.length]); }
+      return;
+    }
     const p = b.body.getWorldPoint(b.lp), v = b.body.getLinearVelocity();
     b.sway += (clamp(-v.x * 0.08, -0.6, 0.6) - b.sway) * 0.08;
-    drawBalloon(c, p.x, p.y, p.x + b.sway, p.y + 1.6 - Math.abs(b.sway) * 0.3, i);
+    drawBalloon(c, p.x, p.y, p.x + b.sway, p.y + 1.6 - Math.abs(b.sway) * 0.3, b.ci);
   });
+  for (const h of S.hooks) { const p = h.crate.getPosition(); drawDrop(c, p.x, p.y, h.crate.getAngle()); }
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face });
+    drawElems(c, draw, { fire, t, face, fan: S.fanOn });
     c.restore();
   }
   for (const s of S.springs) {

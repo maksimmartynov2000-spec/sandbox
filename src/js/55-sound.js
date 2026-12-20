@@ -32,6 +32,9 @@ function sfx(name) {
   else if (name === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.26, 'triangle', 0.12, 0, i * 0.11));
   else if (name === 'fail') [392, 330, 262].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, 0, i * 0.13));
   else if (name === 'go') tone(440, 0.12, 'triangle', 0.08, 660);
+  else if (name === 'pop') { tone(1800, 0.04, 'square', 0.07, 300); tone(220, 0.08, 'triangle', 0.08, 90); }
+  else if (name === 'drop') { tone(700, 0.18, 'triangle', 0.07, 240); }
+  else if (name === 'crash') { tone(140, 0.18, 'square', 0.08, 70); tone(260, 0.1, 'sawtooth', 0.05, 120, 0.03); }
 }
 // мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда
 function sndLoop(motorRate, rocketOn) {

@@ -21,7 +21,8 @@ function viewRect() {
     if (land) { r.x = p.right; r.w = VW - p.right; } else { r.h = p.top - r.y; }
     const f = $('#gFoot .go');
     if (f && !land) r.h = Math.min(r.h, f.getBoundingClientRect().top - r.y + 10);
-    if (f && land) r.w = Math.min(r.w, f.getBoundingClientRect().left - r.x - 4);   // сетка не уходит под «Пуск»
+    const pc = $('#gCount');
+    if (f && land) r.w = Math.min(r.w, Math.min(f.getBoundingClientRect().left, pc ? pc.getBoundingClientRect().left : Infinity) - r.x - 4);   // сетка не уходит под «Пуск» и счётчик
   } else {
     const f = $('#gFoot').getBoundingClientRect();
     if (VW <= VH) r.h = Math.min(r.h, f.top - r.y + 40);
@@ -92,7 +93,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -124,7 +125,8 @@ function drawParty(cam, now) {
     c.globalAlpha = 1;
   }
   // надпись: выпрыгивает и держится, пока не появится итог
-  const txt = PARTY_TXT[(G.sbx ? G.sbxLv : G.lv).task] || 'Финиш!';
+  const plv = G.sbx ? G.sbxLv : G.lv;
+  const txt = plv.task === 'target' && targetsOf(plv).length > 1 ? 'Мишени сбиты!' : PARTY_TXT[plv.task] || 'Финиш!';
   const u = clamp(t / 0.35, 0, 1);
   const sc = 0.55 + 0.45 * (1 - Math.pow(1 - u, 3)) + 0.12 * Math.sin(u * Math.PI);
   const fs = clamp(Math.min(VW * 0.1, r.h * 0.13), 30, 64);
@@ -178,7 +180,7 @@ function render(now) {
     const lv = curLv();
     // звёздочка, мишень, груз-призрак
     if (lv.star) { const gy = groundAt(tr, lv.star[0]); drawStar(c, lv.star[0], (gy === null ? 0 : gy) + lv.star[1], 0); }
-    if (lv.target != null) drawTarget(c, lv.target, (groundAt(tr, lv.target) || 0) + 1.2, 0);
+    for (const gx of targetsOf(lv)) drawTarget(c, gx, (groundAt(tr, gx) || 0) + 1.2, 0);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -190,7 +192,7 @@ function render(now) {
     for (let i = 0; i <= W; i++) for (let j = 0; j <= H; j++) disc(c, i, j, 0.06, THEME_COL.node);
     for (const col of lv.cargo || []) {
       const top = topAt(G.m, col);
-      drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true);
+      drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
     }
     drawMachine(c, G.m);
     c.globalAlpha = 1;
@@ -214,12 +216,20 @@ function render(now) {
   const cam = camRun();
   drawScene(cam, t);
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
-  if (S.target) { const b = S.target.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
+  for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
   drawSim(c, S);
-  for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle()); }
+  for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
 }
 
+// уровень на время: в шапке — сколько секунд осталось
+function runTimer(S) {
+  const left = Math.max(0, S.lv.time - (S.state === 'run' ? S.t : S.endT));
+  const txt = `Осталось ${left.toFixed(1)} с из ${S.lv.time}`;
+  const el = $('#gTask');
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('hurry', S.state === 'run' && left < 3);
+}
 function loop() {
   if (!G) return;
   G.raf = requestAnimationFrame((now) => {
@@ -240,6 +250,7 @@ function loop() {
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
+      if (S.lv.task === 'time' && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {

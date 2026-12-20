@@ -34,7 +34,15 @@ function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop();
 // ---------- шапка, палитра, подвал ----------
 function partsLine() {
   if (G.sbx) return 'Деталей: ' + mCount(G.m);
-  return `${TASK_TXT[G.lv.task]} · деталей ${mCount(G.m)}${G.lv.lim ? ' из ' + G.lv.lim : ''}`;
+  return taskTxt(G.lv);
+}
+// счётчик деталей для второй звезды: «6 из 7», звезда гаснет, если деталей больше
+function updCount() {
+  const el = $('#gCount'); if (!el || G.sbx) return;
+  const n = mCount(G.m), ok = n <= G.lv.lim;
+  el.classList.toggle('over', !ok);
+  el.innerHTML = `${starSvg(ok)}<span><b>${n}</b> из ${G.lv.lim}<small>${ok ? 'деталей — звезда ваша' : 'много деталей — без звезды'}</small></span>`;
+  el.setAttribute('aria-label', `Деталей ${n} из ${G.lv.lim}`);
 }
 function setPhase(ph) {
   if (ph !== 'build' && G.fly) { G.noteAfter = false; flyEnd(); }
@@ -54,7 +62,7 @@ function setPhase(ph) {
   $('#gBack').innerHTML = build ? ICO.back : ICO.wrench;
   $('#pal').hidden = !build;
   const foot = $('#gFoot');
-  if (build) foot.innerHTML = `<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`;
+  if (build) { foot.innerHTML = `${G.sbx ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
   else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
   else {
     const gad = G.m.parts.some((q) => q.t === 'rocket');
@@ -122,6 +130,7 @@ function saved() {
   const k = machineKey(G);
   if (k) store.set(k, G.m); else sandboxSaveCur();
   $('#gTask').textContent = partsLine();
+  updCount();
   G.dirty = true;
 }
 $('#game').addEventListener('click', (e) => {
@@ -150,7 +159,7 @@ $('#gBack').addEventListener('click', () => {
 });
 function showInfo() {
   const lv = G.lv;
-  const rows = [`<li>${starSvg(true)} ${TASK_TXT[lv.task]}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
+  const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
     <p class="muted">${G.mode === 'auto' ? 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.') : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.'}</p>
     <ul class="goals">${rows.join('')}</ul>
@@ -215,7 +224,7 @@ function showResult() {
   const hasNext = !!LEVELS[G.mode][G.lv.i];
   el.innerHTML = `<div class="rc">
     <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
-    <ul class="goals">${row(st.goal, TASK_TXT[G.lv.task])}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
+    <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
     ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>

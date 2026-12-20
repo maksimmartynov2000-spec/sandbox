@@ -30,5 +30,7 @@ const PHYS = {
   rocketF: 42, rocketFuel: 3,
   balloonF: 11,
   wingK: 0.45, wingDrag: 0.01,
-  groundFr: 0.9
+  groundFr: 0.9,
+  iceFr: 0.04,                     // трение на льду
+  glassDv: 4                       // стекло бьётся, если удар меняет его скорость больше чем на столько (м/с)
 };

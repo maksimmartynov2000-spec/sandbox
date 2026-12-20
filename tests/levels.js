@@ -44,11 +44,33 @@ if (!only.length) {
   ok(G.groundAt(tr, 18.5) === null && Math.abs(G.groundAt(tr, 21) - 1) < 1e-9, 'яма: земли нет, за ней выше на 1');
 }
 
+console.log('Тоннель, лёд, груз');
+if (!only.length) {
+  const tr = G.buildTrack([['f', 4], ['c', 6, 2], ['i', 5, 1], ['f', 4]]);
+  ok(tr.roofs.length === 1 && tr.roofs[0][0] === 16 && tr.roofs[0][1] === 22 && tr.roofs[0][2] === 2, 'тоннель: потолок на 16…22 м, на высоте 2');
+  ok(G.onIce(tr, 24) && !G.onIce(tr, 21) && Math.abs(G.groundAt(tr, 27) - 1) < 1e-9, 'лёд: 22…27 м, подъём на 1');
+  ok(G.topAt(G.mkM([1, 0], 'p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; b 0 0 1 0'), 2) === 1, 'груз встаёт в коробку между стойками, а не на них');
+  // на льду колёса буксуют: на земляную горку машинка заезжает, на такую же ледяную — нет
+  const car = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
+  const lvN = { task: 'flag', tr: [['f', 2], ['s', 10, 3], ['f', 4]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const lvI = Object.assign({}, lvN, { tr: [['f', 2], ['i', 10, 3], ['f', 4]] });
+  const Sn = G.simRun(lvN, car, 'drive', () => ({ gas: 1 }), 20), Si = G.simRun(lvI, car, 'drive', () => ({ gas: 1 }), 20);
+  ok(Sn.state === 'win' && Si.state === 'run', `лёд: на земляную горку заехала (${Sn.state}), на ледяную — нет (${Si.state}, x=${Si.cabPos().x.toFixed(1)})`);
+  const lvT = { task: 'time', time: 1, tr: [['f', 30]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const St = G.simRun(lvT, car, 'drive', () => ({ gas: 1 }), 5);
+  ok(St.state === 'fail' && St.why === 'Не успели', 'на время: не успели — проигрыш');
+  const lvM = { task: 'target', target: [20, 26], tr: [['f', 30]], W: 8, H: 4, cab: [1, 0], lim: 99 };
+  const Sm = G.simCreate(lvM, car, 'drive');
+  Sm.targets[0].body.setTransform(Sm.targets[0].body.getPosition(), 1.2);
+  G.simStep(Sm, { gas: 0 });
+  ok(Sm.state === 'run', 'две мишени: одной сбитой мало');
+}
+
 console.log('Уровни');
 for (const mode of ['drive', 'auto']) {
   if (only[0] && only[0] !== mode) continue;
   const list = G.LEVELS[mode];
-  if (!only.length) ok(list.length === 50, `${mode}: 50 уровней (сейчас ${list.length})`);
+  if (!only.length) ok(list.length === 75, `${mode}: 75 уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
     if (only[1] && +only[1] !== lv.i) continue;
@@ -74,6 +96,18 @@ for (const mode of ['drive', 'auto']) {
     // тот же запуск даёт тот же результат
     const S2 = G.simRun(lv, m, mode, (S) => { const x = S.cabPos().x; return { gas: 1, gad: !!(gad && gad.some(([a, b]) => x >= a && x <= b)) }; }, 70);
     ok(S2.t === t1 && S2.cabPos().x === x1, tag + ': повторяется один в один');
+    // машинки, которые не должны пройти: новинка уровня (тоннель, лёд, мяч, стекло, время) требует своей машинки
+    for (const b of lv.bad || []) {
+      ok(G.fitMachine(b.m, grid, lv.parts).parts.length === b.m.parts.length, tag + ': «плохая» машинка помещается в сетку');
+      const Sb = G.simRun(lv, b.m, mode, (S) => { const x = S.cabPos().x; return { gas: 1, gad: !!(b.gad && b.gad.some(([a, c]) => x >= a && x <= c)) }; }, 70);
+      ok(Sb.state !== 'won' && Sb.state !== 'win', tag + `: «плохая» машинка не проходит (${Sb.state} ${Sb.why || ''})`);
+    }
+    // мишени стоят сами: машинка на месте, 8 секунд
+    if (lv.task === 'target') {
+      const S3 = G.simCreate(lv, m, 'drive');
+      while (S3.t < 8 && S3.state === 'run') G.simStep(S3, { gas: 0 });
+      ok(S3.state === 'run', tag + ': мишени не падают сами');
+    }
   }
 }
 

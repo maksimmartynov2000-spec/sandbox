@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-20·e7a23104">
+<meta name="app-build" content="2026-12-20·f0664929">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -206,6 +206,7 @@ svg .f { fill: currentColor; stroke: none; }
 .gtitle { flex: 1; min-width: 0; line-height: 1.2; }
 .gtitle b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gtitle small { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtitle small.hurry { color: var(--accent); font-weight: 600; }
 .gtools { display: flex; gap: 2px; }
 
 .pal {
@@ -232,6 +233,12 @@ svg .f { fill: currentColor; stroke: none; }
   background: var(--go); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 6px 18px rgba(47, 158, 90, .35);
 }
 .go svg { width: 24px; height: 24px; }
+.pcount { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 10px; border-radius: 22px; background: var(--glass); box-shadow: 0 4px 16px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--text); line-height: 1.1; }
+.pcount .st { width: 26px; height: 26px; flex-shrink: 0; }
+.pcount b { font-size: 20px; }
+.pcount span { font-size: 15px; white-space: nowrap; }
+.pcount small { display: block; font-size: 12px; color: var(--muted); }
+.pcount.over b, .pcount.over small { color: var(--accent); }
 .go:active { transform: scale(.96); }
 .ctl { display: flex; gap: 14px; align-items: flex-end; }
 .ctl.r { margin-left: auto; }
@@ -265,6 +272,7 @@ svg .f { fill: currentColor; stroke: none; }
 @media (orientation: landscape) {
   .pal { flex-direction: column; left: 0; top: calc(57px + var(--sat)); bottom: 0; width: calc(84px + var(--sal)); padding: 6px 6px calc(6px + var(--sab)) calc(6px + var(--sal)); border-right: 1px solid var(--line); }
   .pi { width: 72px; }
+  #game[data-phase="build"] .gfoot { flex-direction: column; align-items: flex-end; gap: 10px; }
 }
 @media (orientation: portrait) {
   .pal { left: 0; right: 0; bottom: 0; padding: 6px calc(8px + var(--sar)) calc(6px + var(--sab)) calc(8px + var(--sal)); border-top: 1px solid var(--line); }
@@ -424,7 +432,9 @@ const PHYS = {
   rocketF: 42, rocketFuel: 3,
   balloonF: 11,
   wingK: 0.45, wingDrag: 0.01,
-  groundFr: 0.9
+  groundFr: 0.9,
+  iceFr: 0.04,                     // трение на льду
+  glassDv: 4                       // стекло бьётся, если удар меняет его скорость больше чем на столько (м/с)
 };
 
 /* ===== js/20-machine.js ===== */
@@ -558,7 +568,8 @@ function topAt(m, x) {
     else if (q.a) {
       const lo = Math.min(q.a[0], q.b[0]), hi = Math.max(q.a[0], q.b[0]);
       if (!over(lo - 0.11, hi + 0.11)) continue;
-      if (hi === lo) { top = Math.max(top, Math.max(q.a[1], q.b[1]) + 0.11); continue; }
+      // стойка на краю столбца — стенка «коробки»: груз (0,76 м) встаёт между стойками, а не на них
+      if (hi === lo) { if (lo > x + 0.1 && lo < x + 0.9) top = Math.max(top, Math.max(q.a[1], q.b[1]) + 0.11); continue; }
       // высота отрезка на краях и середине столбца
       for (const xs of [x + 0.05, x + 0.5, x + 0.95]) {
         if (xs < lo || xs > hi) continue;
@@ -583,10 +594,12 @@ function topAt(m, x) {
 //   ['b', L, h, n]    n кочек высотой h
 //   ['w', dh]         ступенька (вертикально) на dh
 //   ['g', L, dy]      пропасть шириной L; дальше земля выше на dy
+//   ['c', L, h]       тоннель: L метров ровного под потолком на высоте h над землёй
+//   ['i', L, dh]      лёд: L метров (подъём или спуск на dh, по умолчанию ровно), колёса проскальзывают
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [];
+  const segs = [], tops = [], roofs = [], ice = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -605,6 +618,8 @@ function buildTrack(ops) {
     else if (c === 'v') curve(a, (t) => -b * (1 - Math.cos(2 * Math.PI * t)) / 2);
     else if (c === 'b') curve(a, (t) => b * (1 - Math.cos(2 * Math.PI * t * n)) / 2);
     else if (c === 'w') pt(x, y + a);
+    else if (c === 'c') { const x0 = x; pt(x + a, y); roofs.push([r3(x0), r3(x), r3(y + b)]); }
+    else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
     else if (c === 'g') {
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
@@ -618,8 +633,10 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
+// на льду ли точка x
+function onIce(tr, x) { for (const [a, b] of tr.ice || []) if (x >= a && x <= b) return true; return false; }
 // высота земли в точке x (верхняя кромка; над пропастью — null)
 function groundAt(tr, x) {
   let best = null;
@@ -639,9 +656,13 @@ function groundAt(tr, x) {
 // simCreate(уровень, машинка, режим) → S; simStep(S, { gas: -1|0|1, gad: bool }) — шаг 1/60 с.
 // Режимы: 'drive' — газ и «штучки» кнопками; 'auto' — моторы всегда вперёд, штучки включаются в зоне-молнии.
 // Состояние: S.state = 'run' | 'win' | 'fail', S.why — причина, S.picked — звёздочка собрана.
+// Задания: 'flag' — доехать до флага, 'time' — доехать за lv.time секунд, 'cargo' — довезти груз (lv.load: ящик,
+// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x).
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
 const STUCK_T = 6;          // автопилот: столько секунд без продвижения — «застряла»
+const ROOF_T = 3;           // толщина потолка тоннеля
+const BALL_R = 0.36;        // мяч-груз
 
 function machineGeom(m) {
   // жёсткие элементы: { k, nodes: [ключи узлов], f: описание формы в клетках }
@@ -670,16 +691,34 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], target: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
   const ground = world.createBody();
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
+  // потолки тоннелей — толстые плиты над дорогой
+  for (const [x0, x1, y] of tr.roofs) ground.createFixture(pl.Box((x1 - x0) / 2, ROOF_T / 2, pl.Vec2((x0 + x1) / 2, y + ROOF_T / 2)), { friction: 0.4, userData: 'roof' });
   // груз не должен касаться земли
   world.on('begin-contact', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
     if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) S.cargoHit = true;
+  });
+  // лёд: на нём почти нет трения
+  if (tr.ice.length) world.on('pre-solve', (ct) => {
+    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
+    if (a !== 'ground' && b !== 'ground') return;
+    const wm = ct.getWorldManifold(null);
+    if (wm && wm.points && wm.points.length && onIce(tr, wm.points[0].x)) ct.setFriction(PHYS.iceFr);
+  });
+  // стекло бьётся от сильного удара: скачок скорости больше PHYS.glassDv
+  if (lv.load === 'glass') world.on('post-solve', (ct, imp) => {
+    for (const f of [ct.getFixtureA(), ct.getFixtureB()]) {
+      const bd = f.getBody();
+      if (!S.glass.has(bd) || S.broke) continue;
+      const J = Math.max(0, ...imp.normalImpulses.slice(0, ct.getManifold().pointCount));
+      if (J / bd.getMass() > PHYS.glassDv) { S.broke = true; S.brokeAt = bd.getPosition().clone(); }
+    }
   });
 
   // машинка: поднимаем так, чтобы самая нижняя точка была чуть над землёй
@@ -777,15 +816,17 @@ function simCreate(lv, m, mode) {
     const gy = groundAt(tr, X0 + col + 0.5) || 0;
     const y = top === -Infinity ? gy - Y0 + 0.4 : top + 0.4;
     const b = world.createDynamicBody({ position: W(col + 0.5, y + 0.02) });
-    b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+    if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
+    else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+    if (lv.load === 'glass') S.glass.add(b);
     S.crates.push(b);
   }
-  // мишень
-  if (lv.target != null) {
-    const gx = lv.target, gy = groundAt(tr, gx) || 0;
+  // мишени
+  for (const gx of targetsOf(lv)) {
+    const gy = groundAt(tr, gx) || 0;
     const b = world.createDynamicBody({ position: pl.Vec2(gx, gy + 1.2) });
     b.createFixture(pl.Box(0.18, 1.2), { density: 0.5, friction: 0.7, userData: 'target' });
-    S.target = { body: b, x: gx, y: gy + 1.2 };
+    S.targets.push({ body: b, x: gx, y: gy + 1.2 });
   }
   if (lv.star) {
     const gy = groundAt(tr, lv.star[0]);
@@ -866,11 +907,14 @@ function simStep(S, inp) {
     const lv = S.lv;
     let win = false;
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
-    else if (lv.task === 'target') { const t = S.target.body; const p = t.getPosition(); win = Math.abs(t.getAngle()) > 0.7 || Math.hypot(p.x - S.target.x, p.y - S.target.y) > 1.2; }
+    else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
     else win = c.x >= S.flagX;
+    if (lv.task === 'time' && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
-    else if (S.cargoHit) fail(S, 'Груз упал на землю');
+    else if (S.broke) fail(S, 'Стекло разбилось');
+    else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
+    else if (lv.task === 'time' && S.t > lv.time) fail(S, 'Не успели');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
@@ -880,6 +924,9 @@ function simBrake(S) {
   S.braking = true;
   for (const w of S.wheels) w.body.setAngularDamping(PHYS.brake);
 }
+// мишень сбита: упала или сдвинута с места
+function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
+function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
 function fail(S, why) { S.state = 'fail'; S.why = why; S.endT = S.t; S.events.push('fail'); }
 
 // Итог заезда: какие звёзды заработаны
@@ -918,13 +965,15 @@ function mkM(cab, spec) {
 
 /* ===== js/40-levels.js ===== */
 // ===================== Уровни =====================
-// Два режима по 100 уровней (пока готовы первые 50 каждого). Уровень:
-//   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень),
+// Два режима по 100 уровней (пока готовы первые 75 каждого). Уровень:
+//   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень)
+//     | 'time' (доехать до флага за time секунд), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
 //   lim — «не больше N деталей» для второй звезды, star — [x, высота над землёй] звёздочки,
-//   cargo — столбцы сетки, над которыми кладут груз, target — x мишени, zone — [x0, x1] зоны-молнии (автопилот),
+//   cargo — столбцы сетки, над которыми кладут груз, target — x мишени (или список x), zone — [x0, x1] зоны-молнии (автопилот),
 //   nw — новая деталь (открывается на этом уровне), hint — подсказка, ref — эталонное решение для проверки
-//   ({ m: машинка, gad: [[x0, x1]…] — когда жать «штучки» в «Водителе» }).
+//   ({ m: машинка, gad: [[x0, x1]…] — когда жать «штучки» в «Водителе» }), bad — машинки, которые НЕ должны пройти
+//   (так тест проверяет, что новинка уровня — тоннель, лёд, мяч, стекло, время — действительно требует своей машинки).
 const UNLOCK = [[1, ['beam', 'wheel', 'motor']], [4, ['big']], [7, ['spring']], [10, ['hinge']], [13, ['rocket']], [16, ['plate']], [19, ['balloon']], [21, ['weight']], [23, ['wing']]];
 const LEVEL_TOTAL = 100;
 function partsFor(n) { const out = []; for (const [k, ids] of UNLOCK) if (n >= k) out.push(...ids); return out; }
@@ -946,6 +995,17 @@ const BOX = mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; W 0 0; W 3 0; m
 const BOX2 = mkM([0, 0], 'p 1 0; p 2 0; b 1 1 1 2; b 3 1 3 2; W 0 0; W 3 0; m 0 0; m 3 0');
 const HEAVY = mkM([1, 0], BIGS + '; g 1 0; g 2 0');
 const UP2 = mkM([1, 0], BIGS + '; r 1 1 1; r 2 1 1');
+// с 51-го уровня: низкие машинки для тоннелей, ковш для мяча, мягкая подвеска для стекла, ракеты для разгона
+const CARS = 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0';
+const CARL = mkM([2, 0], 'b 0 0 2 0; b 3 0 4 0; w 0 0; w 4 0; m 0 0; m 4 0');
+const LBOX = mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0');
+const SBOX = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0; m 3 0; p 2 1; b 2 2 2 3; b 3 2 3 3');
+const SBOXS = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; w 0 0; w 3 0; m 0 0; m 3 0; p 2 1; b 2 2 2 3; b 3 2 3 3');
+const BIGR = mkM([1, 0], BIGS + '; r 1 1 0');
+const RLOW = mkM([1, 0], BIGS + '; r 1 0 0; r 2 0 0');
+const RLOW1 = mkM([1, 0], BIGS + '; r 1 0 0');
+const LOWUP = mkM([1, 0], CARS + '; r 0 0 1; r 3 0 1');
+const B = (m) => ({ m });
 
 const LEVELS = { drive: [], auto: [] };
 function L(mode, o) {
@@ -1047,6 +1107,44 @@ L('drive', { n: 'Прыжок в мишень', task: 'target', target: 30, tr: 
 L('drive', { n: 'Большой экзамен', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['r', 5, 1.5], ['g', 7, -1.5], ['f', 5], ['h', 10, 3], ['f', 4], ['g', 7], ['f', 6], ['w', 1], ['f', 8]], lim: 9, star: [60, 1.6],
   hint: 'Всё сразу: кочки, трамплин, холм, яма и порог. Ракеты — только для последней ямы.', ref: { m: UP2, gad: [[61, 69]] } });
 
+// --- Водитель 51–75: тоннели, лёд, мяч, стекло, несколько мишеней, на время ---
+L('drive', { n: 'Тоннель', tr: [['f', 8], ['c', 14, 1.8], ['f', 8]], lim: 7, star: [25, 1],
+  hint: 'Потолок низкий: высокая машинка застрянет. Большие колёса сюда не пролезут — соберите низкую.', ref: { m: CAR }, bad: [B(BIG)] });
+L('drive', { n: 'Ступенька и тоннель', tr: [['f', 6], ['w', 1.2], ['f', 4], ['c', 12, 2.3], ['f', 4], ['w', 1.2], ['f', 6]], lim: 7, star: [28, 1.5],
+  ref: { m: BIG }, bad: [B(CAR), B(SBOX)] });
+L('drive', { n: 'Каток', tr: [['f', 6], ['i', 20], ['s', 6, 1.5], ['f', 8]], lim: 7, star: [30, 1.5],
+  hint: 'Голубое — лёд: колёса на нём проскальзывают и не разгоняют. Разгонитесь до льда и не отпускайте газ.', ref: { m: BIG } });
+L('drive', { n: 'Ледяная горка', tr: [['f', 10], ['i', 14, 4], ['f', 8]], lim: 8, star: [30, 1.6],
+  hint: 'На ледяную горку колёса не затащат. Ракета вперёд — затащит: жмите молнию на подъёме.', ref: { m: BIGR, gad: [[24, 40]] }, bad: [B(BIG)] });
+L('drive', { n: 'Мяч', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['h', 10, 1.5], ['f', 6]], lim: 9, star: [22, 1.5],
+  hint: 'Мяч катится: на ровной пластине он не удержится. Нужен ковш — пластина и стойки по бокам.', ref: { m: BOX }, bad: [B(PLATE)] });
+L('drive', { n: 'Мяч с горы', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 4], ['s', 10, 2.5], ['f', 4], ['s', 16, -4], ['f', 8]], lim: 9, star: [36, 1.6], ref: { m: BOX }, bad: [B(PLATE)] });
+L('drive', { n: 'Стекло', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 16, 0.6, 5], ['f', 8]], lim: 11, star: [22, 3.1],
+  hint: 'Стекло бьётся от сильного толчка. Жёсткая машинка трясёт его на кочках — поставьте колёса на пружины.', ref: { m: SBOX }, bad: [B(BOX)] });
+L('drive', { n: 'Стекло и ступеньки', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['w', -1], ['f', 5], ['w', -1], ['f', 5], ['w', -1], ['f', 8]], lim: 11, star: [22, 2.7], ref: { m: SBOX }, bad: [B(BOX)] });
+L('drive', { n: 'Две мишени', task: 'target', target: [26, 42], tr: [['f', 8], ['h', 8, 1.5], ['f', 26]], lim: 7, star: [22, 1.6],
+  hint: 'Мишеней несколько — уровень пройден, когда сбиты все.', ref: { m: BIG } });
+L('drive', { n: 'Три мишени', task: 'target', target: [22, 36, 52], tr: [['f', 14], ['h', 8, 1.5], ['f', 8], ['h', 8, 1.5], ['f', 22]], lim: 7, star: [31, 1.7], ref: { m: BIG } });
+L('drive', { n: 'На время', task: 'time', time: 8, tr: [['f', 6], ['h', 10, 1.5], ['f', 6], ['h', 10, 1.5], ['f', 6]], lim: 7, star: [22, 1.5],
+  hint: 'Время пошло с «Пуска» — успейте до флага. Большое колесо крутится медленнее, но за оборот проезжает вдвое больше.', ref: { m: BIG }, bad: [B(CAR)] });
+L('drive', { n: 'Ракетный рывок', task: 'time', time: 7, tr: [['f', 10], ['s', 8, 1], ['f', 10], ['s', 8, -1], ['f', 10]], lim: 9, star: [34, 1.6],
+  hint: 'Колёсам не успеть. Ракеты вперёд, поставленные пониже, разгонят и не перевернут.', ref: { m: RLOW, gad: [[0, 99]] }, bad: [B(BIG)] });
+L('drive', { n: 'Тоннель и яма', tr: [['f', 6], ['c', 12, 1.8], ['f', 3], ['g', 1.9], ['f', 8]], lim: 7, star: [22, 1], ref: { m: CARL }, bad: [B(BIG)] });
+L('drive', { n: 'Лёд и тоннель', tr: [['f', 8], ['i', 10], ['c', 10, 1.8], ['i', 8], ['f', 6]], lim: 7, star: [30, 1], ref: { m: CAR }, bad: [B(BIG)] });
+L('drive', { n: 'Мяч в тоннеле', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['h', 8, 1], ['f', 3], ['c', 12, 2.9], ['f', 3], ['h', 8, 1], ['f', 6]], lim: 9, star: [25, 1.3], ref: { m: LBOX }, bad: [B(BOX)] });
+L('drive', { n: 'Стекло с горки', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 4], ['s', 10, 2], ['f', 4], ['s', 8, -2], ['f', 3], ['w', -1], ['f', 8]], lim: 11, star: [30, 2.4], ref: { m: SBOX }, bad: [B(BOX)] });
+L('drive', { n: 'Мишени за ямой', task: 'target', target: [36, 44], tr: [['f', 6], ['r', 6, 1.6], ['g', 7, -1.6], ['f', 22]], lim: 7, star: [25, 3.2], ref: { m: BIG } });
+L('drive', { n: 'Быстрее ветра', task: 'time', time: 10, tr: [['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 6], ['h', 10, 2], ['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 6]], lim: 7, star: [22, 1.5], ref: { m: BIG }, bad: [B(CAR)] });
+L('drive', { n: 'Ледяной спуск', tr: [['f', 6], ['s', 6, 2], ['i', 14, -4], ['f', 4], ['w', 1.2], ['f', 8]], lim: 7, star: [34, 1.7], ref: { m: BIG } });
+L('drive', { n: 'Мяч и трамплин', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 10]], lim: 9, star: [26, 3.1], ref: { m: BOX }, bad: [B(PLATE)] });
+L('drive', { n: 'Мишени на холмах', task: 'target', target: [32, 49, 68], tr: [['f', 6], ['h', 10, 2.5], ['f', 8], ['h', 10, 2.5], ['f', 6], ['h', 10, 2.5], ['f', 16]], lim: 7, star: [23, 1.8], ref: { m: BIG } });
+L('drive', { n: 'Время и лёд', task: 'time', time: 8, tr: [['f', 8], ['i', 12], ['s', 8, 1.5], ['f', 6], ['i', 10, -1.5], ['f', 8]], lim: 9, star: [40, 1.5], ref: { m: RLOW, gad: [[14, 30]] }, bad: [B(BIG)] });
+L('drive', { n: 'Тоннель с ракетой', tr: [['f', 6], ['c', 12, 1.8], ['f', 6], ['g', 6], ['f', 10]], lim: 9, star: [34, 3.2],
+  hint: 'В тоннель высокое не пролезет — ракеты вверх ставьте пониже, на оси колёс.', ref: { m: LOWUP, gad: [[30, 37]] }, bad: [B(UP2)] });
+L('drive', { n: 'Стекло в тоннеле', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 3], ['c', 12, 3.7], ['f', 3], ['b', 10, 0.5, 3], ['f', 6]], lim: 11, star: [30, 1.9], ref: { m: SBOXS }, bad: [B(SBOX)] });
+L('drive', { n: 'Экзамен на льду', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['c', 10, 2.3], ['f', 4], ['i', 14, 4], ['f', 4], ['r', 5, 1.2], ['g', 5, -1.2], ['f', 8]], lim: 8, star: [62, 1.7],
+  hint: 'Кочки, тоннель, ледяная горка и трамплин. Ракета — только для горки.', ref: { m: BIGR, gad: [[44, 60]] } });
+
 // ---------------- Автопилот ----------------
 // Моторы крутят вперёд без остановки, назад и тормоза нет. Ракеты загораются сами в зоне-молнии
 // (нет зоны — сразу на старте). Главное здесь — устойчивость: машинка не должна перевернуться на скорости.
@@ -1122,6 +1220,43 @@ L('auto', { n: 'Над пропастью', tr: [['f', 4], ['r', 6, 2.4], ['g', 
   ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; o 1 1; o 2 1; o 0 0') } });
 L('auto', { n: 'Большой экзамен', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['r', 5, 1.5], ['g', 7, -1.5], ['f', 5], ['h', 10, 3], ['f', 4], ['g', 7], ['f', 6], ['w', 1], ['f', 22]], lim: 9, star: [60, 4.1], zone: [60, 63],
   hint: 'Всё сразу. Ракеты загорятся у последней ямы.', ref: { m: UP2 } });
+
+// --- Автопилот 51–75 ---
+L('auto', { n: 'Низкий тоннель', tr: [['f', 6], ['h', 8, 1], ['f', 4], ['c', 16, 1.8], ['f', 8]], lim: 7, star: [30, 1],
+  hint: 'Потолок низкий: высокая машинка застрянет. Большие колёса сюда не пролезут — соберите низкую.', ref: { m: CAR }, bad: [B(BIG)] });
+L('auto', { n: 'Порог и тоннель', tr: [['f', 6], ['w', 1.2], ['f', 4], ['c', 14, 2.3], ['f', 4], ['w', -1.2], ['f', 4], ['w', 1.2], ['f', 6]], lim: 7, star: [28, 1.5], ref: { m: BIG }, bad: [B(CAR), B(SBOX)] });
+L('auto', { n: 'Скользкий каток', tr: [['f', 8], ['i', 16], ['h', 8, 1.5], ['i', 10], ['f', 8]], lim: 7, star: [34, 1.5],
+  hint: 'Голубое — лёд: колёса на нём проскальзывают. Машинка проедет каток на разгоне, набранном до него.', ref: { m: BIG } });
+L('auto', { n: 'Ледяной подъём', tr: [['f', 8], ['i', 14, 4], ['f', 8]], zone: [20, 24], lim: 8, star: [30, 1.5],
+  hint: 'На ледяную горку колёса не затащат. Ракета вперёд загорится в зоне с молнией.', ref: { m: BIGR }, bad: [B(BIG)] });
+L('auto', { n: 'Мяч', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['h', 10, 1.2], ['f', 6], ['h', 10, 1.6], ['f', 6]], lim: 9, star: [22, 1.5],
+  hint: 'Мяч катится: на ровной пластине он не удержится. Нужен ковш — пластина и стойки по бокам.', ref: { m: BOX }, bad: [B(PLATE)] });
+L('auto', { n: 'Мяч на кочках', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['b', 16, 0.6, 5], ['f', 8]], lim: 9, star: [22, 2.1], ref: { m: BOX }, bad: [B(PLATE)] });
+L('auto', { n: 'Стекло', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 16, 0.7, 6], ['f', 8]], lim: 11, star: [24, 2.9],
+  hint: 'Стекло бьётся от сильного толчка. Жёсткая машинка трясёт его на кочках — поставьте колёса на пружины.', ref: { m: SBOX }, bad: [B(BOX)] });
+L('auto', { n: 'Стекло со ступенек', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['w', -1.2], ['f', 5], ['w', -1.2], ['f', 5], ['w', -1.2], ['f', 8]], lim: 11, star: [22, 2.8], ref: { m: SBOX }, bad: [B(BOX)] });
+L('auto', { n: 'Две мишени', task: 'target', target: [35, 56], tr: [['f', 10], ['v', 8, 1.2], ['f', 10], ['h', 8, 1.5], ['f', 20]], lim: 7, star: [24, 1.7],
+  hint: 'Мишеней несколько — уровень пройден, когда сбиты все.', ref: { m: BIG } });
+L('auto', { n: 'Три мишени', task: 'target', target: [24, 42, 62], tr: [['f', 16], ['r', 4, 0.8], ['f', 4], ['w', -0.8], ['f', 12], ['s', 8, 1], ['f', 16]], lim: 7, star: [31, 2.1], ref: { m: BIG } });
+L('auto', { n: 'Гонка', task: 'time', time: 9, tr: [['f', 8], ['h', 12, 1.5], ['f', 8], ['v', 12, 1.5], ['f', 8]], lim: 7, star: [24, 1.5],
+  hint: 'Время пошло с «Пуска» — успейте до флага. Большое колесо крутится медленнее, но за оборот проезжает вдвое больше.', ref: { m: BIG }, bad: [B(CAR)] });
+L('auto', { n: 'Ракетная гонка', task: 'time', time: 8, tr: [['f', 12], ['s', 10, 1.5], ['f', 8], ['s', 10, -1.5], ['f', 12]], lim: 9, star: [40, 1.6],
+  hint: 'Нет зоны с молнией — ракеты загорятся сразу. Ставьте их пониже, чтобы машинка не перевернулась.', ref: { m: RLOW }, bad: [B(BIG)] });
+L('auto', { n: 'Тоннель и пропасть', tr: [['f', 6], ['c', 12, 1.8], ['f', 6], ['g', 6], ['f', 10]], zone: [30, 33], lim: 9, star: [34, 3.2],
+  hint: 'В тоннель высокое не пролезет — ракеты вверх ставьте пониже, на оси колёс.', ref: { m: LOWUP }, bad: [B(UP2)] });
+L('auto', { n: 'Лёд и тоннель', tr: [['f', 8], ['i', 8], ['c', 12, 1.8], ['i', 10], ['f', 6]], lim: 7, star: [30, 1], ref: { m: CAR }, bad: [B(BIG)] });
+L('auto', { n: 'Мяч в тоннеле', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 3], ['c', 14, 2.9], ['f', 3], ['h', 8, 1], ['f', 6]], lim: 9, star: [25, 1.5], ref: { m: LBOX }, bad: [B(BOX)] });
+L('auto', { n: 'Стекло на горке', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 4], ['s', 10, 2.5], ['f', 4], ['s', 10, -2.5], ['f', 3], ['b', 10, 0.6, 3], ['f', 8]], lim: 11, star: [30, 2.4], ref: { m: SBOX }, bad: [B(BOX)] });
+L('auto', { n: 'Мишени после трамплина', task: 'target', target: [36, 46], tr: [['f', 6], ['r', 6, 1.6], ['g', 7, -1.6], ['f', 24]], lim: 7, star: [25, 3.2], ref: { m: BIG } });
+L('auto', { n: 'Гонка с трамплинами', task: 'time', time: 10, tr: [['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 6], ['h', 10, 2], ['f', 6]], lim: 7, star: [22, 1.5], ref: { m: BIG }, bad: [B(CAR)] });
+L('auto', { n: 'Ледяной спуск', tr: [['f', 6], ['s', 6, 2], ['i', 16, -4], ['f', 4], ['w', 1.2], ['f', 8]], lim: 7, star: [34, 1.6], ref: { m: BIG } });
+L('auto', { n: 'Мяч через яму', task: 'cargo', load: 'ball', cargo: [2], tr: [['f', 6], ['r', 6, 1.4], ['g', 5, -1.4], ['f', 10]], lim: 9, star: [26, 3.1], ref: { m: BOX }, bad: [B(PLATE)] });
+L('auto', { n: 'Мишени на холмах', task: 'target', target: [32, 49, 68], tr: [['f', 6], ['h', 10, 2], ['f', 8], ['h', 10, 2.5], ['f', 6], ['h', 10, 3], ['f', 16]], lim: 7, star: [23, 1.8], ref: { m: BIG } });
+L('auto', { n: 'Гонка по льду', task: 'time', time: 8, tr: [['f', 8], ['i', 12], ['s', 8, 1.5], ['f', 6], ['i', 10, -1.5], ['f', 8]], zone: [18, 22], lim: 8, star: [40, 1.5], ref: { m: RLOW1 }, bad: [B(BIG)] });
+L('auto', { n: 'Тоннель и яма', tr: [['f', 6], ['c', 12, 1.8], ['f', 3], ['g', 1.9], ['f', 8]], lim: 7, star: [22, 1], ref: { m: CARL }, bad: [B(BIG)] });
+L('auto', { n: 'Стекло в тоннеле', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 6], ['b', 10, 0.5, 3], ['f', 3], ['c', 12, 3.7], ['f', 3], ['b', 10, 0.5, 3], ['f', 6]], lim: 11, star: [30, 1.9], ref: { m: SBOXS }, bad: [B(SBOX)] });
+L('auto', { n: 'Экзамен на льду', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['c', 10, 2.3], ['f', 4], ['i', 14, 4], ['f', 4], ['r', 5, 1.2], ['g', 5, -1.2], ['f', 8]], zone: [44, 48], lim: 8, star: [62, 1.7],
+  hint: 'Кочки, тоннель, ледяная горка и трамплин. Ракета загорится у горки.', ref: { m: BIGR } });
 
 /* ===== js/45-tracks.js ===== */
 // ===================== Песочница: готовые трассы и свои =====================
@@ -1268,14 +1403,15 @@ function sndStop() {
 // ===================== Рисунок: металлический конструктор =====================
 // Все функции рисуют в координатах сетки/мира (метры, ось y вверх); масштаб задаёт вызывающий.
 const COL = {
-  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
-  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
+  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', cave: '#B9AC94', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
+  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', cave: '#1A1E24', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
 };
 const PAINT = {
   beam: '#D9443A', beamEdge: '#A8322B', plate: '#3D70B8', plateEdge: '#2B5590', cab: '#F2B630', cabEdge: '#C68E17',
   steel: '#C5CAD1', steelEdge: '#7D848E', tire: '#2F3237', tireEdge: '#1E2024', hub: '#F2B630', hubEdge: '#B9861A',
   weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
-  crate: '#C99659', crateEdge: '#8F6534', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
+  crate: '#C99659', crateEdge: '#8F6534', glass: 'rgba(150,205,235,.55)', glassEdge: '#4E93BE', ball: '#F08A3E', ballEdge: '#A9551C',
+  ice: '#BFE3F5', iceEdge: '#7FBFE0', roof: '#8C7B66', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
 };
 let THEME_COL = COL.light;
 
@@ -1399,9 +1535,29 @@ function drawBalloon(c, ax, ay, bx, by, i) {
   c.beginPath(); c.moveTo(bx - 0.06, by - 0.47); c.lineTo(bx + 0.06, by - 0.47); c.lineTo(bx, by - 0.42); c.closePath(); c.fill();
   c.beginPath(); c.ellipse(bx - 0.12, by + 0.15, 0.07, 0.12, -0.5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
 }
-function drawCrate(c, x, y, ang, ghost) {
+// груз: ящик, стекло (kind 'glass'; broke — с трещинами) или мяч ('ball')
+function drawCrate(c, x, y, ang, ghost, kind, broke) {
   c.save(); c.translate(x, y); c.rotate(ang || 0);
   if (ghost) { c.globalAlpha = 0.45; c.setLineDash([0.08, 0.06]); }
+  if (kind === 'ball') {
+    const R = BALL_R;
+    disc(c, 0, 0, R, PAINT.ball, PAINT.ballEdge, 0.04);
+    c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R);
+    c.moveTo(-R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, -R * 0.7, R * 0.7); c.moveTo(R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, R * 0.7, R * 0.7);
+    c.strokeStyle = PAINT.ballEdge; c.lineWidth = 0.03; c.stroke();
+    c.restore(); return;
+  }
+  if (kind === 'glass') {
+    rrect(c, -0.38, -0.38, 0.76, 0.76, 0.12); c.fillStyle = PAINT.glass; c.fill(); c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.045; c.stroke();
+    c.beginPath(); c.moveTo(-0.22, 0.24); c.lineTo(-0.22, -0.1); c.moveTo(-0.1, 0.26); c.lineTo(-0.1, 0.14);
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+    if (broke) {
+      c.beginPath(); c.moveTo(0.05, 0.38); c.lineTo(-0.05, 0.1); c.lineTo(0.12, -0.05); c.lineTo(0.02, -0.38);
+      c.moveTo(-0.05, 0.1); c.lineTo(-0.38, 0.02); c.moveTo(0.12, -0.05); c.lineTo(0.38, -0.12);
+      c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.035; c.stroke();
+    }
+    c.restore(); return;
+  }
   rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.crate; c.fill(); c.strokeStyle = PAINT.crateEdge; c.lineWidth = 0.04; c.stroke();
   c.beginPath(); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.moveTo(-0.3, 0.3); c.lineTo(0.3, -0.3); c.stroke();
   c.restore();
@@ -1451,6 +1607,28 @@ function drawTrack(c, tr, x0, x1) {
     c.lineTo(s[s.length - 1][0], deep); c.closePath();
     c.fillStyle = THEME_COL.ground; c.fill();
   }
+  // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
+  for (const [a, b, y] of tr.roofs || []) {
+    const gy = groundAt(tr, (a + b) / 2) || 0, top = y + ROOF_T, ga = groundAt(tr, a - 2.4), gb = groundAt(tr, b + 2.4);
+    c.beginPath();
+    c.moveTo(a - 2.4, ga === null ? gy : ga);
+    const ridge = (x) => top + 0.6 + Math.sin((x - a) * 0.9) * 0.18 * Math.min(1, (x - a - 1) / 2, (b - 1 - x) / 2);
+    c.bezierCurveTo(a - 1.2, top - 0.6, a - 0.6, top + 0.5, a + 1, ridge(a + 1));
+    for (let x = a + 1.5; x < b - 1; x += 0.5) c.lineTo(x, ridge(x));
+    c.lineTo(b - 1, ridge(b - 1));
+    c.bezierCurveTo(b + 0.6, top + 0.5, b + 1.2, top - 0.6, b + 2.4, gb === null ? gy : gb);
+    c.closePath();
+    c.fillStyle = THEME_COL.ground; c.fill();
+    c.strokeStyle = THEME_COL.groundDeep; c.lineWidth = 0.12; c.stroke();
+    // проём
+    c.beginPath(); c.moveTo(a, gy); c.lineTo(a, y - 0.1); c.quadraticCurveTo(a, y, a + 0.3, y); c.lineTo(b - 0.3, y); c.quadraticCurveTo(b, y, b, y - 0.1); c.lineTo(b, gy); c.closePath();
+    c.fillStyle = THEME_COL.cave; c.fill();
+    // кромка потолка и крепь
+    c.beginPath(); c.moveTo(a, y); c.lineTo(b, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.16; c.stroke();
+    for (let x = a + 0.15; x <= b; x += Math.max(1.6, (b - a - 0.3) / Math.round((b - a) / 2.2))) {
+      c.beginPath(); c.moveTo(x, gy + 0.05); c.lineTo(x, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.1; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
+    }
+  }
   // слой поглубже
   c.save();
   for (const s of tr.tops) {
@@ -1462,6 +1640,17 @@ function drawTrack(c, tr, x0, x1) {
     c.beginPath(); c.moveTo(s[0][0], s[0][1]);
     for (const p of s) c.lineTo(p[0], p[1]);
     c.strokeStyle = THEME_COL.groundTop; c.lineWidth = 0.2; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+  }
+  // лёд — голубая корка поверх земли
+  for (const [a, b] of tr.ice || []) {
+    for (const s of tr.tops) {
+      const pts = s.filter((p) => p[0] >= a - 0.01 && p[0] <= b + 0.01);
+      if (pts.length < 2) continue;
+      c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1] + 0.02) : c.moveTo(p[0], p[1] + 0.02)));
+      c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.34; c.lineCap = 'butt'; c.stroke();
+      c.strokeStyle = PAINT.ice; c.lineWidth = 0.2; c.stroke();
+      for (let x = a + 0.7; x < b - 0.3; x += 1.9) { const y = groundAt(tr, x); if (y === null) continue; c.beginPath(); c.moveTo(x, y + 0.05); c.lineTo(x + 0.35, y + 0.05); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke(); }
+    }
   }
   c.restore();
 }
@@ -1558,7 +1747,14 @@ const MODES = {
   drive: { name: 'Водитель', sub: 'Собрать и провести самому: газ, назад, «штучки»' },
   auto: { name: 'Автопилот', sub: 'Машинка едет сама — всё решает конструкция' }
 };
-const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень' };
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага' };
+const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
+function taskTxt(lv) {
+  if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
+  if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
+  if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
+  return TASK_TXT[lv.task];
+}
 
 let toastTm = 0;
 function toast(text, ms) {
@@ -1686,7 +1882,15 @@ function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop();
 // ---------- шапка, палитра, подвал ----------
 function partsLine() {
   if (G.sbx) return 'Деталей: ' + mCount(G.m);
-  return `${TASK_TXT[G.lv.task]} · деталей ${mCount(G.m)}${G.lv.lim ? ' из ' + G.lv.lim : ''}`;
+  return taskTxt(G.lv);
+}
+// счётчик деталей для второй звезды: «6 из 7», звезда гаснет, если деталей больше
+function updCount() {
+  const el = $('#gCount'); if (!el || G.sbx) return;
+  const n = mCount(G.m), ok = n <= G.lv.lim;
+  el.classList.toggle('over', !ok);
+  el.innerHTML = `${starSvg(ok)}<span><b>${n}</b> из ${G.lv.lim}<small>${ok ? 'деталей — звезда ваша' : 'много деталей — без звезды'}</small></span>`;
+  el.setAttribute('aria-label', `Деталей ${n} из ${G.lv.lim}`);
 }
 function setPhase(ph) {
   if (ph !== 'build' && G.fly) { G.noteAfter = false; flyEnd(); }
@@ -1706,7 +1910,7 @@ function setPhase(ph) {
   $('#gBack').innerHTML = build ? ICO.back : ICO.wrench;
   $('#pal').hidden = !build;
   const foot = $('#gFoot');
-  if (build) foot.innerHTML = `<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`;
+  if (build) { foot.innerHTML = `${G.sbx ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
   else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
   else {
     const gad = G.m.parts.some((q) => q.t === 'rocket');
@@ -1774,6 +1978,7 @@ function saved() {
   const k = machineKey(G);
   if (k) store.set(k, G.m); else sandboxSaveCur();
   $('#gTask').textContent = partsLine();
+  updCount();
   G.dirty = true;
 }
 $('#game').addEventListener('click', (e) => {
@@ -1802,7 +2007,7 @@ $('#gBack').addEventListener('click', () => {
 });
 function showInfo() {
   const lv = G.lv;
-  const rows = [`<li>${starSvg(true)} ${TASK_TXT[lv.task]}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
+  const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
     <p class="muted">${G.mode === 'auto' ? 'Автопилот: моторы крутят вперёд без остановки.' + (lv.zone ? ' Ракеты загораются в жёлтой зоне с молнией.' : ' Ракеты загораются сразу.') : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.'}</p>
     <ul class="goals">${rows.join('')}</ul>
@@ -1867,7 +2072,7 @@ function showResult() {
   const hasNext = !!LEVELS[G.mode][G.lv.i];
   el.innerHTML = `<div class="rc">
     <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
-    <ul class="goals">${row(st.goal, TASK_TXT[G.lv.task])}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
+    <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
     ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
@@ -1899,7 +2104,8 @@ function viewRect() {
     if (land) { r.x = p.right; r.w = VW - p.right; } else { r.h = p.top - r.y; }
     const f = $('#gFoot .go');
     if (f && !land) r.h = Math.min(r.h, f.getBoundingClientRect().top - r.y + 10);
-    if (f && land) r.w = Math.min(r.w, f.getBoundingClientRect().left - r.x - 4);   // сетка не уходит под «Пуск»
+    const pc = $('#gCount');
+    if (f && land) r.w = Math.min(r.w, Math.min(f.getBoundingClientRect().left, pc ? pc.getBoundingClientRect().left : Infinity) - r.x - 4);   // сетка не уходит под «Пуск» и счётчик
   } else {
     const f = $('#gFoot').getBoundingClientRect();
     if (VW <= VH) r.h = Math.min(r.h, f.top - r.y + 40);
@@ -1970,7 +2176,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -2002,7 +2208,8 @@ function drawParty(cam, now) {
     c.globalAlpha = 1;
   }
   // надпись: выпрыгивает и держится, пока не появится итог
-  const txt = PARTY_TXT[(G.sbx ? G.sbxLv : G.lv).task] || 'Финиш!';
+  const plv = G.sbx ? G.sbxLv : G.lv;
+  const txt = plv.task === 'target' && targetsOf(plv).length > 1 ? 'Мишени сбиты!' : PARTY_TXT[plv.task] || 'Финиш!';
   const u = clamp(t / 0.35, 0, 1);
   const sc = 0.55 + 0.45 * (1 - Math.pow(1 - u, 3)) + 0.12 * Math.sin(u * Math.PI);
   const fs = clamp(Math.min(VW * 0.1, r.h * 0.13), 30, 64);
@@ -2056,7 +2263,7 @@ function render(now) {
     const lv = curLv();
     // звёздочка, мишень, груз-призрак
     if (lv.star) { const gy = groundAt(tr, lv.star[0]); drawStar(c, lv.star[0], (gy === null ? 0 : gy) + lv.star[1], 0); }
-    if (lv.target != null) drawTarget(c, lv.target, (groundAt(tr, lv.target) || 0) + 1.2, 0);
+    for (const gx of targetsOf(lv)) drawTarget(c, gx, (groundAt(tr, gx) || 0) + 1.2, 0);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -2068,7 +2275,7 @@ function render(now) {
     for (let i = 0; i <= W; i++) for (let j = 0; j <= H; j++) disc(c, i, j, 0.06, THEME_COL.node);
     for (const col of lv.cargo || []) {
       const top = topAt(G.m, col);
-      drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true);
+      drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
     }
     drawMachine(c, G.m);
     c.globalAlpha = 1;
@@ -2092,12 +2299,20 @@ function render(now) {
   const cam = camRun();
   drawScene(cam, t);
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
-  if (S.target) { const b = S.target.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
+  for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
   drawSim(c, S);
-  for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle()); }
+  for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
 }
 
+// уровень на время: в шапке — сколько секунд осталось
+function runTimer(S) {
+  const left = Math.max(0, S.lv.time - (S.state === 'run' ? S.t : S.endT));
+  const txt = `Осталось ${left.toFixed(1)} с из ${S.lv.time}`;
+  const el = $('#gTask');
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('hurry', S.state === 'run' && left < 3);
+}
 function loop() {
   if (!G) return;
   G.raf = requestAnimationFrame((now) => {
@@ -2118,6 +2333,7 @@ function loop() {
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on));
+      if (S.lv.task === 'time' && !G.sbx) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {
@@ -2638,7 +2854,7 @@ function boot() {
 // для проверок (tools/check.js)
 window.__app = {
   get build() { return BUILD; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
-  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, openSandbox, renderHome, renderLevels, simStars, store,
+  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, openSandbox, renderHome, renderLevels, simStars, store, mCount,
   // экранная точка узла сетки мастерской (i, j)
   nodeXY: (i, j) => { const r = cv.getBoundingClientRect(), [x, y] = toScreen(G.camB, i, j + BUILD_Y); return [r.left + x, r.top + y]; }
 };

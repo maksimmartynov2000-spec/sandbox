@@ -128,7 +128,8 @@ function topAt(m, x) {
     else if (q.a) {
       const lo = Math.min(q.a[0], q.b[0]), hi = Math.max(q.a[0], q.b[0]);
       if (!over(lo - 0.11, hi + 0.11)) continue;
-      if (hi === lo) { top = Math.max(top, Math.max(q.a[1], q.b[1]) + 0.11); continue; }
+      // стойка на краю столбца — стенка «коробки»: груз (0,76 м) встаёт между стойками, а не на них
+      if (hi === lo) { if (lo > x + 0.1 && lo < x + 0.9) top = Math.max(top, Math.max(q.a[1], q.b[1]) + 0.11); continue; }
       // высота отрезка на краях и середине столбца
       for (const xs of [x + 0.05, x + 0.5, x + 0.95]) {
         if (xs < lo || xs > hi) continue;

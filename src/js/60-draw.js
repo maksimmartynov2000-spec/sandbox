@@ -1,14 +1,15 @@
 // ===================== Рисунок: металлический конструктор =====================
 // Все функции рисуют в координатах сетки/мира (метры, ось y вверх); масштаб задаёт вызывающий.
 const COL = {
-  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
-  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
+  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', cave: '#B9AC94', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
+  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', cave: '#1A1E24', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
 };
 const PAINT = {
   beam: '#D9443A', beamEdge: '#A8322B', plate: '#3D70B8', plateEdge: '#2B5590', cab: '#F2B630', cabEdge: '#C68E17',
   steel: '#C5CAD1', steelEdge: '#7D848E', tire: '#2F3237', tireEdge: '#1E2024', hub: '#F2B630', hubEdge: '#B9861A',
   weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
-  crate: '#C99659', crateEdge: '#8F6534', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
+  crate: '#C99659', crateEdge: '#8F6534', glass: 'rgba(150,205,235,.55)', glassEdge: '#4E93BE', ball: '#F08A3E', ballEdge: '#A9551C',
+  ice: '#BFE3F5', iceEdge: '#7FBFE0', roof: '#8C7B66', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
 };
 let THEME_COL = COL.light;
 
@@ -132,9 +133,29 @@ function drawBalloon(c, ax, ay, bx, by, i) {
   c.beginPath(); c.moveTo(bx - 0.06, by - 0.47); c.lineTo(bx + 0.06, by - 0.47); c.lineTo(bx, by - 0.42); c.closePath(); c.fill();
   c.beginPath(); c.ellipse(bx - 0.12, by + 0.15, 0.07, 0.12, -0.5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
 }
-function drawCrate(c, x, y, ang, ghost) {
+// груз: ящик, стекло (kind 'glass'; broke — с трещинами) или мяч ('ball')
+function drawCrate(c, x, y, ang, ghost, kind, broke) {
   c.save(); c.translate(x, y); c.rotate(ang || 0);
   if (ghost) { c.globalAlpha = 0.45; c.setLineDash([0.08, 0.06]); }
+  if (kind === 'ball') {
+    const R = BALL_R;
+    disc(c, 0, 0, R, PAINT.ball, PAINT.ballEdge, 0.04);
+    c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R);
+    c.moveTo(-R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, -R * 0.7, R * 0.7); c.moveTo(R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, R * 0.7, R * 0.7);
+    c.strokeStyle = PAINT.ballEdge; c.lineWidth = 0.03; c.stroke();
+    c.restore(); return;
+  }
+  if (kind === 'glass') {
+    rrect(c, -0.38, -0.38, 0.76, 0.76, 0.12); c.fillStyle = PAINT.glass; c.fill(); c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.045; c.stroke();
+    c.beginPath(); c.moveTo(-0.22, 0.24); c.lineTo(-0.22, -0.1); c.moveTo(-0.1, 0.26); c.lineTo(-0.1, 0.14);
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+    if (broke) {
+      c.beginPath(); c.moveTo(0.05, 0.38); c.lineTo(-0.05, 0.1); c.lineTo(0.12, -0.05); c.lineTo(0.02, -0.38);
+      c.moveTo(-0.05, 0.1); c.lineTo(-0.38, 0.02); c.moveTo(0.12, -0.05); c.lineTo(0.38, -0.12);
+      c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.035; c.stroke();
+    }
+    c.restore(); return;
+  }
   rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.crate; c.fill(); c.strokeStyle = PAINT.crateEdge; c.lineWidth = 0.04; c.stroke();
   c.beginPath(); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.moveTo(-0.3, 0.3); c.lineTo(0.3, -0.3); c.stroke();
   c.restore();
@@ -184,6 +205,28 @@ function drawTrack(c, tr, x0, x1) {
     c.lineTo(s[s.length - 1][0], deep); c.closePath();
     c.fillStyle = THEME_COL.ground; c.fill();
   }
+  // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
+  for (const [a, b, y] of tr.roofs || []) {
+    const gy = groundAt(tr, (a + b) / 2) || 0, top = y + ROOF_T, ga = groundAt(tr, a - 2.4), gb = groundAt(tr, b + 2.4);
+    c.beginPath();
+    c.moveTo(a - 2.4, ga === null ? gy : ga);
+    const ridge = (x) => top + 0.6 + Math.sin((x - a) * 0.9) * 0.18 * Math.min(1, (x - a - 1) / 2, (b - 1 - x) / 2);
+    c.bezierCurveTo(a - 1.2, top - 0.6, a - 0.6, top + 0.5, a + 1, ridge(a + 1));
+    for (let x = a + 1.5; x < b - 1; x += 0.5) c.lineTo(x, ridge(x));
+    c.lineTo(b - 1, ridge(b - 1));
+    c.bezierCurveTo(b + 0.6, top + 0.5, b + 1.2, top - 0.6, b + 2.4, gb === null ? gy : gb);
+    c.closePath();
+    c.fillStyle = THEME_COL.ground; c.fill();
+    c.strokeStyle = THEME_COL.groundDeep; c.lineWidth = 0.12; c.stroke();
+    // проём
+    c.beginPath(); c.moveTo(a, gy); c.lineTo(a, y - 0.1); c.quadraticCurveTo(a, y, a + 0.3, y); c.lineTo(b - 0.3, y); c.quadraticCurveTo(b, y, b, y - 0.1); c.lineTo(b, gy); c.closePath();
+    c.fillStyle = THEME_COL.cave; c.fill();
+    // кромка потолка и крепь
+    c.beginPath(); c.moveTo(a, y); c.lineTo(b, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.16; c.stroke();
+    for (let x = a + 0.15; x <= b; x += Math.max(1.6, (b - a - 0.3) / Math.round((b - a) / 2.2))) {
+      c.beginPath(); c.moveTo(x, gy + 0.05); c.lineTo(x, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.1; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
+    }
+  }
   // слой поглубже
   c.save();
   for (const s of tr.tops) {
@@ -195,6 +238,17 @@ function drawTrack(c, tr, x0, x1) {
     c.beginPath(); c.moveTo(s[0][0], s[0][1]);
     for (const p of s) c.lineTo(p[0], p[1]);
     c.strokeStyle = THEME_COL.groundTop; c.lineWidth = 0.2; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+  }
+  // лёд — голубая корка поверх земли
+  for (const [a, b] of tr.ice || []) {
+    for (const s of tr.tops) {
+      const pts = s.filter((p) => p[0] >= a - 0.01 && p[0] <= b + 0.01);
+      if (pts.length < 2) continue;
+      c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1] + 0.02) : c.moveTo(p[0], p[1] + 0.02)));
+      c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.34; c.lineCap = 'butt'; c.stroke();
+      c.strokeStyle = PAINT.ice; c.lineWidth = 0.2; c.stroke();
+      for (let x = a + 0.7; x < b - 0.3; x += 1.9) { const y = groundAt(tr, x); if (y === null) continue; c.beginPath(); c.moveTo(x, y + 0.05); c.lineTo(x + 0.35, y + 0.05); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke(); }
+    }
   }
   c.restore();
 }

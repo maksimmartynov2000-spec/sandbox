@@ -2,9 +2,13 @@
 // simCreate(уровень, машинка, режим) → S; simStep(S, { gas: -1|0|1, gad: bool }) — шаг 1/60 с.
 // Режимы: 'drive' — газ и «штучки» кнопками; 'auto' — моторы всегда вперёд, штучки включаются в зоне-молнии.
 // Состояние: S.state = 'run' | 'win' | 'fail', S.why — причина, S.picked — звёздочка собрана.
+// Задания: 'flag' — доехать до флага, 'time' — доехать за lv.time секунд, 'cargo' — довезти груз (lv.load: ящик,
+// 'glass' — стекло, бьётся от сильного удара, 'ball' — мяч, катится), 'target' — сбить мишень (lv.target — x или список x).
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
 const STUCK_T = 6;          // автопилот: столько секунд без продвижения — «застряла»
+const ROOF_T = 3;           // толщина потолка тоннеля
+const BALL_R = 0.36;        // мяч-груз
 
 function machineGeom(m) {
   // жёсткие элементы: { k, nodes: [ключи узлов], f: описание формы в клетках }
@@ -33,16 +37,34 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], target: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
   const ground = world.createBody();
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
+  // потолки тоннелей — толстые плиты над дорогой
+  for (const [x0, x1, y] of tr.roofs) ground.createFixture(pl.Box((x1 - x0) / 2, ROOF_T / 2, pl.Vec2((x0 + x1) / 2, y + ROOF_T / 2)), { friction: 0.4, userData: 'roof' });
   // груз не должен касаться земли
   world.on('begin-contact', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
     if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) S.cargoHit = true;
+  });
+  // лёд: на нём почти нет трения
+  if (tr.ice.length) world.on('pre-solve', (ct) => {
+    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
+    if (a !== 'ground' && b !== 'ground') return;
+    const wm = ct.getWorldManifold(null);
+    if (wm && wm.points && wm.points.length && onIce(tr, wm.points[0].x)) ct.setFriction(PHYS.iceFr);
+  });
+  // стекло бьётся от сильного удара: скачок скорости больше PHYS.glassDv
+  if (lv.load === 'glass') world.on('post-solve', (ct, imp) => {
+    for (const f of [ct.getFixtureA(), ct.getFixtureB()]) {
+      const bd = f.getBody();
+      if (!S.glass.has(bd) || S.broke) continue;
+      const J = Math.max(0, ...imp.normalImpulses.slice(0, ct.getManifold().pointCount));
+      if (J / bd.getMass() > PHYS.glassDv) { S.broke = true; S.brokeAt = bd.getPosition().clone(); }
+    }
   });
 
   // машинка: поднимаем так, чтобы самая нижняя точка была чуть над землёй
@@ -140,15 +162,17 @@ function simCreate(lv, m, mode) {
     const gy = groundAt(tr, X0 + col + 0.5) || 0;
     const y = top === -Infinity ? gy - Y0 + 0.4 : top + 0.4;
     const b = world.createDynamicBody({ position: W(col + 0.5, y + 0.02) });
-    b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+    if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
+    else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+    if (lv.load === 'glass') S.glass.add(b);
     S.crates.push(b);
   }
-  // мишень
-  if (lv.target != null) {
-    const gx = lv.target, gy = groundAt(tr, gx) || 0;
+  // мишени
+  for (const gx of targetsOf(lv)) {
+    const gy = groundAt(tr, gx) || 0;
     const b = world.createDynamicBody({ position: pl.Vec2(gx, gy + 1.2) });
     b.createFixture(pl.Box(0.18, 1.2), { density: 0.5, friction: 0.7, userData: 'target' });
-    S.target = { body: b, x: gx, y: gy + 1.2 };
+    S.targets.push({ body: b, x: gx, y: gy + 1.2 });
   }
   if (lv.star) {
     const gy = groundAt(tr, lv.star[0]);
@@ -229,11 +253,14 @@ function simStep(S, inp) {
     const lv = S.lv;
     let win = false;
     if (lv.task === 'cargo') win = S.crates.length > 0 && S.crates.every((b) => b.getPosition().x >= S.flagX);
-    else if (lv.task === 'target') { const t = S.target.body; const p = t.getPosition(); win = Math.abs(t.getAngle()) > 0.7 || Math.hypot(p.x - S.target.x, p.y - S.target.y) > 1.2; }
+    else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
     else win = c.x >= S.flagX;
+    if (lv.task === 'time' && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
-    else if (S.cargoHit) fail(S, 'Груз упал на землю');
+    else if (S.broke) fail(S, 'Стекло разбилось');
+    else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
+    else if (lv.task === 'time' && S.t > lv.time) fail(S, 'Не успели');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
@@ -243,6 +270,9 @@ function simBrake(S) {
   S.braking = true;
   for (const w of S.wheels) w.body.setAngularDamping(PHYS.brake);
 }
+// мишень сбита: упала или сдвинута с места
+function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
+function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
 function fail(S, why) { S.state = 'fail'; S.why = why; S.endT = S.t; S.events.push('fail'); }
 
 // Итог заезда: какие звёзды заработаны

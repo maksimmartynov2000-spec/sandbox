@@ -1,5 +1,6 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
-// главный экран, уровни, мастерская всех 100 уровней, сборка касаниями, заезд и итог, песочница и рисование трассы,
+// главный экран, уровни, мастерская всех 150 уровней, сборка касаниями, заезд и итог, новинки 51–75 в заезде (тоннель, лёд, мяч, стекло,
+// мишени, таймер «на время»), песочница и рисование трассы,
 // настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js   (нужен Playwright)      node tools/check.js quick — только iPhone 15 и iPad Pro 11
@@ -146,7 +147,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
       // мастерская всех уровней обоих режимов
       for (const mode of ['drive', 'auto']) {
-        for (let i = 1; i <= 50; i++) {
+        for (let i = 1; i <= 75; i++) {
           if (!(['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name) || i % 6 === 1)) continue;
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
@@ -168,6 +169,40 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.waitForSelector('#gRes:not([hidden])', { timeout: 20000 }).catch(() => {});
       await page.evaluate(() => { window.__fast = 1; });
       ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот с ракетой доезжает`);
+
+      // новинки 51–75 (автопилот, эталонные машинки): тоннель, лёд, мяч, стекло, мишени, на время — в заезде
+      if (main || name === 'iphone-se') for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time']]) {
+        if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
+        await page.evaluate((i) => { window.__app.openLevel('auto', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
+        await closeNote(page);
+        // счётчик деталей для второй звезды виден у «Пуска» и не налезает на него
+        const pc = await page.evaluate(() => { const e = document.querySelector('#gCount'), g = document.querySelector('#gFoot .go'); if (!e) return null;
+          const a = e.getBoundingClientRect(), b = g.getBoundingClientRect(), G = window.__app.game();
+          return { t: e.textContent, want: `${window.__app.mCount(G.m)} из ${G.lv.lim}`, over: e.classList.contains('over'), cross: !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), vis: a.width > 0 && a.bottom <= innerHeight && a.left >= 0 };
+        });
+        ok(pc && pc.t.startsWith(pc.want) && !pc.over && !pc.cross && pc.vis, `${L} auto ${i}: счётчик деталей «${pc && pc.t}» виден у «Пуска»`);
+        if (i === 51) {
+          const ov = await page.evaluate(() => { const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[56].ref.m)); updCount(); const e = document.querySelector('#gCount'); const r = e.classList.contains('over'); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[50].ref.m)); updCount(); return r; });
+          ok(ov, `${L}: больше деталей, чем можно, — счётчик красный`);
+        }
+        await page.waitForTimeout(60);
+        await layoutOk(page, `${L} auto ${i} мастерская`, w, h);
+        if (tag === 'tunnel' || tag === 'glass') await shot(`7n-${tag}-build`);
+        await page.click('[data-g="go"]');
+        await page.evaluate(() => { window.__fast = 4; });
+        await page.waitForFunction((x) => { const S = window.__app.game().S; return S && (S.cabPos().x > x || S.state !== 'run'); }, x, { timeout: 20000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        await page.waitForTimeout(80);
+        await layoutOk(page, `${L} auto ${i} заезд`, w, h); await shot(`7n-${tag}`);
+        if (tag === 'time') {
+          const t = await page.$eval('#gTask', (e) => e.textContent);
+          ok(/^Осталось \d+[.,]\d с из 9$/.test(t), `${L}: на время — в шапке остаток времени («${t}»)`);
+        }
+        await page.evaluate(() => { window.__fast = 8; });
+        await page.waitForSelector('#gRes:not([hidden])', { timeout: 25000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот ${i} (${tag}) — эталон проходит в браузере`);
+      }
 
       // песочница
       if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }

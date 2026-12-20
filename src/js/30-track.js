@@ -7,10 +7,12 @@
 //   ['b', L, h, n]    n кочек высотой h
 //   ['w', dh]         ступенька (вертикально) на dh
 //   ['g', L, dy]      пропасть шириной L; дальше земля выше на dy
+//   ['c', L, h]       тоннель: L метров ровного под потолком на высоте h над землёй
+//   ['i', L, dh]      лёд: L метров (подъём или спуск на dh, по умолчанию ровно), колёса проскальзывают
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [];
+  const segs = [], tops = [], roofs = [], ice = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -29,6 +31,8 @@ function buildTrack(ops) {
     else if (c === 'v') curve(a, (t) => -b * (1 - Math.cos(2 * Math.PI * t)) / 2);
     else if (c === 'b') curve(a, (t) => b * (1 - Math.cos(2 * Math.PI * t * n)) / 2);
     else if (c === 'w') pt(x, y + a);
+    else if (c === 'c') { const x0 = x; pt(x + a, y); roofs.push([r3(x0), r3(x), r3(y + b)]); }
+    else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
     else if (c === 'g') {
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
@@ -42,8 +46,10 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
+// на льду ли точка x
+function onIce(tr, x) { for (const [a, b] of tr.ice || []) if (x >= a && x <= b) return true; return false; }
 // высота земли в точке x (верхняя кромка; над пропастью — null)
 function groundAt(tr, x) {
   let best = null;

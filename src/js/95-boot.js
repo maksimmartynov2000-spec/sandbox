@@ -3,7 +3,7 @@ function applyTheme(t) {
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
   const dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-  THEME_COL = dark ? COL.dark : COL.light;
+  THEME_DARK = dark; THEME_COL = dark ? COL.dark : COL.light;
   if (G) G.dirty = true;
   if (UI.view === 'editor') edDraw();
 }

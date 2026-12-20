@@ -7,7 +7,7 @@ function sbxGet() {
 function sbxPut(d) { store.set('sbx', d); }
 function sbxTrack(d, id) {
   const pre = TRACKS.find((t) => t.id === id);
-  if (pre) return { n: pre.n, tr: pre.tr };
+  if (pre) return { n: pre.n, tr: pre.tr, w: pre.w || 1 };
   const own = d.tracks.find((t) => t.id === id);
   if (own) return { n: own.name, tr: heightsToTrack(own.h) };
   return { n: TRACKS[0].n, tr: TRACKS[0].tr };
@@ -53,7 +53,7 @@ function sandboxAct(a, b) {
 }
 function openSandbox() {
   const d = sbxGet(), tk = sbxTrack(d, d.cur.track);
-  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
+  gameStart({ sbx: true, mode: 'drive', lv: null, sbxLv: { tr: tk.tr, task: 'flag', lim: 999, sbx: true, w: tk.w || 1 }, trackName: tk.n, grid: SBX_GRID, m: fitMachine(d.cur.m, SBX_GRID), parts: PART_IDS.slice() });
 }
 function sandboxSaveCur() { const d = sbxGet(); d.cur.m = G.m; sbxPut(d); }
 function sandboxSaveDialog() {

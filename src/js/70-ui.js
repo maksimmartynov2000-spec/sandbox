@@ -66,7 +66,7 @@ function logoSvg() {
 function renderHome() {
   show('home');
   const card = (mode) => {
-    const n = LEVELS[mode].length, st = starTotal(mode);
+    const n = LEVELS[mode].length + LEVELS[mode + '2'].length, st = starTotal(mode) + starTotal(mode + '2');
     return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
       <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
       <span class="mc-t"><b>${MODES[mode].name}</b><small>${MODES[mode].sub}</small></span>
@@ -79,21 +79,38 @@ function renderHome() {
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b><small>Все детали, свои трассы, без правил</small></span><span class="mc-s"></span></button>
     </div></div>`;
 }
-function renderLevels(mode) {
-  UI.mode = mode;
+// выбор мира после режима
+function renderWorlds(mode) {
+  UI.base = mode;
+  show('worlds');
+  const card = (W) => {
+    const k = wkey(mode, W.w), n = LEVELS[k].length;
+    return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
+      <span class="mc-ico">${W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
+      <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
+      <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
+  };
+  $('#app').innerHTML = `<div class="levels">
+    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
+    <p class="lsub">${MODES[mode].sub}</p>
+    <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
+}
+function renderLevels(key) {
+  const W = key.endsWith('2') ? 2 : 1, mode = W === 2 ? key.slice(0, -1) : key;
+  UI.mode = key; UI.base = mode;
   show('levels');
-  const list = LEVELS[mode];
+  const list = LEVELS[key];
   let tiles = '';
   for (const lv of list) {
-    const open = levelOpen(mode, lv.i), st = starsOf(mode, lv.i);
+    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i);
     tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}" data-act="level" data-i="${lv.i}" ${open ? '' : 'aria-disabled="true"'}>
       <b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span class="hs">${starSvg(true)} ${starTotal(mode)}</span></header>
-    <p class="lsub">${MODES[mode].sub}</p>
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name} · Мир ${W}</h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <p class="lsub">${W === 2 ? 'Горы: ' + WORLDS[1].sub.toLowerCase() : MODES[mode].sub}</p>
     <div class="lgrid">${tiles}</div>
-    <p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p></div>`;
+    ${W === 2 ? '<p class="soon">Ещё уровни «Гор» — скоро</p>' : list.length < LEVEL_TOTAL ? `<p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p>` : ''}</div>`;
 }
 function renderSettings() {
   const th = store.get('theme', 'auto');
@@ -106,7 +123,7 @@ function renderSettings() {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', { drive: {}, auto: {} }); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', { drive: {}, auto: {}, drive2: {}, auto2: {} }); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });
@@ -116,7 +133,8 @@ $('#app').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   sndUnlock();
   const a = b.dataset.act;
-  if (a === 'mode') renderLevels(b.dataset.m);
+  if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m);
+  else if (a === 'world') renderLevels(b.dataset.k);
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }

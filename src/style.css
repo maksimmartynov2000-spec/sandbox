@@ -222,6 +222,14 @@ svg .f { fill: currentColor; stroke: none; }
 .pad svg { width: 36px; height: 36px; stroke-width: 2.6; }
 .pad.gas { width: 96px; height: 96px; background: var(--go); color: #fff; }
 .pad.gad { background: var(--gold); color: #3A2A05; }
+.gads { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; gap: 10px; align-items: end; justify-items: center; }
+.gads.n1 { grid-template-rows: auto; }
+.gads:not(.n1) .pad { width: 62px; height: 62px; }
+.gads:not(.n1) .pad svg { width: 30px; height: 30px; }
+.pad.fan { background: #5FA8D3; color: #fff; }
+.pad.drop { background: #C99659; color: #fff; }
+.pad.pop { background: #E86A6A; color: #fff; }
+.pad.gp svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: scale(.93); filter: brightness(.9); }
 .autolbl { margin: 0 auto; padding: 8px 16px; border-radius: 20px; background: var(--glass); font-size: 15px; color: var(--muted); }
 .gnote {
@@ -255,6 +263,8 @@ svg .f { fill: currentColor; stroke: none; }
   .pi canvas { width: 34px; height: 34px; }
   .pad { width: 66px; height: 66px; }
   .pad.gas { width: 80px; height: 80px; }
+  .gads:not(.n1) .pad { width: 54px; height: 54px; }
+  .gads { gap: 8px; }
   .go { height: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

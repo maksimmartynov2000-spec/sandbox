@@ -24,6 +24,11 @@ function canPlace(m, part, grid, extra) {
   const P = PARTS[part.t];
   if (!P) return { ok: false, why: 'Нет такой детали' };
   const inNode = (p) => p[0] >= 0 && p[1] >= 0 && p[0] <= grid.W && p[1] <= grid.H;
+  if (part.tw != null) {
+    if (part.t !== 'spring' || !(part.tw >= 0 && part.tw < (grid.trl || 0))) return { ok: false, why: 'Здесь нет колеса прицепа' };
+    if (m.parts.some((q) => q.tw === part.tw)) return { ok: false, why: 'Пружина здесь уже есть' };
+    return { ok: true };
+  }
   if (P.kind === 'edge') {
     if (!inNode(part.a) || !inNode(part.b)) return { ok: false, why: 'За пределами сетки' };
     if (sameNode(part.a, part.b)) return { ok: false, why: 'Нужны две разные точки' };
@@ -88,6 +93,7 @@ function partHit(m, x, y, tol) {
   const consider = (q, d) => { if (d < bd) { bd = d; best = q; } };
   for (const q of m.parts) {
     const P = PARTS[q.t];
+    if (q.tw != null) continue;   // пружины прицепа снимаются нажатием на колесо прицепа
     if (P.kind === 'node') {
       // мотор «ближе» колеса — чтобы его можно было снять отдельно
       const r = q.t === 'motor' ? 0 : q.t === 'big' ? 0.25 : 0.1;
@@ -147,14 +153,24 @@ function topAt(m, x) {
 }
 
 // ===================== Прицеп =====================
-// Прицеп даёт уровень (lv.trailer), игрок ставит только сцепку. Дышло идёт от сцепки назад к платформе
-// на двух колёсах; со стойками по краям, чтобы груз не съезжал. Без сцепки (или если она висит
-// в пустом узле) прицеп стоит за машинкой.
+// Прицеп даёт уровень (lv.trailer), игрок ставит сцепку и, по желанию, пружины на колёса прицепа.
+// Прицеп: { len: 'short' | 'long' (по умолчанию обычный), n: 2 — двойной (вторая секция цепляется за первую),
+//   cargo — сколько грузов lv.load на каждой секции, heavy — тяжёлый }.
+// Секция: дышло от сцепки назад к платформе на двух колёсах, стойки по краям, чтобы груз не съезжал.
+// Без сцепки (или если она висит в пустом узле) прицеп стоит за машинкой.
+// Пружина на колесе прицепа — деталь { t: 'spring', tw: номер колеса } (0, 1 — первая секция, 2, 3 — вторая):
+// колесо ходит вверх-вниз на подвеске, и груз меньше трясёт.
 const TRL = { r: 0.5, bar: 1.1, len: 2.4, bedY: 1.05, bedT: 0.1, post: 0.6, postW: 0.11 };
-function trailerGeom(hx, hy, gy) {
-  const x1 = hx - TRL.bar, x0 = x1 - TRL.len, by = gy + TRL.bedY;
-  return { x0, x1, by, gy, hx, hy, wheels: [[x0 + 0.45, gy + TRL.r], [x1 - 0.45, gy + TRL.r]], bar: [[x1, by], [hx, hy]] };
+const TRL_LEN = { short: 1.8, long: 3.6 };
+const trlLen = (spec) => TRL_LEN[spec && spec.len] || TRL.len;
+const trlN = (spec) => (spec ? spec.n || 1 : 0);
+function trailerGeom(hx, hy, gy, len) {
+  len = len || TRL.len;
+  const x1 = hx - TRL.bar, x0 = x1 - len, by = gy + TRL.bedY, ins = len < 2 ? 0.35 : 0.45;
+  return { x0, x1, by, gy, hx, hy, len, wheels: [[x0 + ins, gy + TRL.r], [x1 - ins, gy + TRL.r]], bar: [[x1, by], [hx, hy]] };
 }
+// где на секции лежат грузы (x центров)
+function trailerCargoX(g, n) { const out = []; for (let k = 0; k < n; k++) out.push((g.x0 + g.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0)); return out; }
 // сцепка машинки: { p — узел, ok — держится ли за жёсткую деталь (балку, раму, пластину, кабину) }
 function hitchOf(m) {
   const q = m.parts.find((x) => x.t === 'hitch');
@@ -162,8 +178,16 @@ function hitchOf(m) {
   const k = nkey(q.p[0], q.p[1]);
   return { p: q.p, ok: machineGeom(m).some((e) => e.nodes.includes(k)) };
 }
-// где стоит прицеп относительно машинки (в клетках сетки, земля — низ машинки)
-function trailerAt(m) {
-  const box = machineBox(m), h = hitchOf(m), gy = box.y0;
-  return h && h.ok ? trailerGeom(h.p[0], h.p[1], gy) : trailerGeom(box.x0 - 0.5, gy + TRL.bedY, gy);
+// где стоят секции прицепа относительно машинки (в клетках сетки, земля — низ машинки)
+function trailerAt(m, spec) {
+  const box = machineBox(m), h = hitchOf(m), gy = box.y0, len = trlLen(spec), out = [];
+  out.push(h && h.ok ? trailerGeom(h.p[0], h.p[1], gy, len) : trailerGeom(box.x0 - 0.5, gy + TRL.bedY, gy, len));
+  for (let k = 1; k < trlN(spec || {}); k++) { const p = out[k - 1]; out.push(trailerGeom(p.x0 - 0.05, p.by, gy, len)); }
+  return out;
 }
+// сколько места слева занимает прицеп (для камеры мастерской)
+function trailerSpan(spec) { return spec ? trlN(spec) * (TRL.bar + trlLen(spec) + 0.05) : 0; }
+// пружины на колёсах прицепа
+const trlSprings = (m) => new Set(m.parts.filter((q) => q.t === 'spring' && q.tw != null).map((q) => q.tw));
+// сетка мастерской уровня (trl — сколько колёс у прицепа: под них можно ставить пружины)
+function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab, trl: lv.trailer ? trlN(lv.trailer) * 2 : 0 }; }

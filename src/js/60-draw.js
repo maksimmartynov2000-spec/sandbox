@@ -135,7 +135,7 @@ function drawHitch(c, x, y) {
 function drawTrailer(c, g) {
   drawBeam(c, g.bar[0], g.bar[1], PAINT.steel, PAINT.steelEdge);
   for (const px of [g.x0 + TRL.postW, g.x1 - TRL.postW]) drawBeam(c, [px, g.by], [px, g.by + TRL.bedT + TRL.post]);
-  rrect(c, g.x0, g.by - TRL.bedT, TRL.len, TRL.bedT * 2, 0.06);
+  rrect(c, g.x0, g.by - TRL.bedT, g.len, TRL.bedT * 2, 0.06);
   c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
   for (let x = g.x0 + 0.3; x < g.x1 - 0.1; x += 0.6) disc(c, x, g.by, 0.04, 'rgba(0,0,0,.25)');
   disc(c, g.hx, g.hy, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
@@ -278,7 +278,7 @@ function drawMachine(c, m, opts) {
   let bi = 0;
   for (const q of m.parts) if (q.t === 'balloon') drawBalloon(c, q.p[0], q.p[1], q.p[0] + 0.05, q.p[1] + 1.6, bi++);
   drawElems(c, el, opts);
-  for (const q of m.parts) if (q.t === 'spring') drawSpring(c, q.a, q.b);
+  for (const q of m.parts) if (q.t === 'spring' && q.tw == null) drawSpring(c, q.a, q.b);   // пружины колёс прицепа рисуются у прицепа
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
   drawBolts(c, el, hinges, true);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
@@ -306,10 +306,15 @@ function drawBolts(c, el, hinges, all) {
 function drawSim(c, S) {
   const t = S.t;
   // прицеп — позади машинки
-  if (S.trl) {
-    const b = S.trl.body, p = b.getPosition();
-    c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle()); drawTrailer(c, S.trl.g); c.restore();
-    for (const w of S.trl.wheels) { const q = w.getPosition(); drawWheel(c, q.x, q.y, TRL.r, w.getAngle(), false); }
+  if (S.trl) for (const sec of S.trl.secs) {
+    const b = sec.body, p = b.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle()); drawTrailer(c, sec.g); c.restore();
+    for (const w of sec.wheels) {
+      const q = w.body.getPosition();
+      drawWheel(c, q.x, q.y, TRL.r, w.body.getAngle(), false);
+      // пружина — поверх колеса, от платформы до оси (иначе колесо её закрывает)
+      if (w.susp) { const a = b.getWorldPoint(planck.Vec2(w.lx, sec.g.by - TRL.bedT)); drawSpring(c, [a.x, a.y], [q.x, q.y]); disc(c, q.x, q.y, 0.07, PAINT.steel, PAINT.steelEdge, 0.02); }
+    }
   }
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
   const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };

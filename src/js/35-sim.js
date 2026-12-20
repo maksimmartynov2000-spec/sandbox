@@ -39,7 +39,7 @@ function simCreate(lv, m, mode) {
   const pl = planck;
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
-  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Set(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
+  const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -64,8 +64,9 @@ function simCreate(lv, m, mode) {
     for (const f of [ct.getFixtureA(), ct.getFixtureB()]) {
       const bd = f.getBody();
       if (!S.glass.has(bd) || S.broke) continue;
-      const J = Math.max(0, ...imp.normalImpulses.slice(0, ct.getManifold().pointCount));
-      if (J / bd.getMass() > PHYS.glassDv) { S.broke = true; S.brokeAt = bd.getPosition().clone(); }
+      const J = Math.max(0, ...imp.normalImpulses.slice(0, ct.getManifold().pointCount)), dv = J / bd.getMass();
+      if (S.state === 'run') S.glassMax = Math.max(S.glassMax || 0, dv);   // самый сильный удар до финиша (для подбора уровней и тестов)
+      if (dv > S.glass.get(bd)) { S.broke = true; S.brokeAt = bd.getPosition().clone(); }
     }
   });
 
@@ -133,7 +134,7 @@ function simCreate(lv, m, mode) {
   }
   // пружины: колесо только на пружине — подвеска (ходит вдоль пружины), иначе — мягкая связь
   const endOf = (p) => { const k = nkey(p[0], p[1]); const b = nodeBodies(k)[0]; if (b) return { body: b }; const w = wheelAt.get(k); return w ? { body: w.body, wheel: w } : null; };
-  const springs = m.parts.filter((q) => q.t === 'spring');
+  const springs = m.parts.filter((q) => q.t === 'spring' && q.tw == null);
   springs.sort((a, b) => (endOf(b.a) && endOf(b.a).wheel && !endOf(b.a).wheel.joint ? 1 : 0) + (endOf(b.b) && endOf(b.b).wheel && !endOf(b.b).wheel.joint ? 1 : 0)
     - ((endOf(a.a) && endOf(a.a).wheel && !endOf(a.a).wheel.joint ? 1 : 0) + (endOf(a.b) && endOf(a.b).wheel && !endOf(a.b).wheel.joint ? 1 : 0)));
   for (const q of springs) {
@@ -158,41 +159,48 @@ function simCreate(lv, m, mode) {
     S.balloons.push({ q, body: e ? e.body : null, lp: e ? e.body.getLocalPoint(W(q.p[0], q.p[1])) : null, sway: 0 });
   }
 
-  // прицеп: цепляется к сцепке; без сцепки стоит за машинкой
+  // прицеп: цепляется к сцепке; без сцепки стоит за машинкой; секции — друг за другом
   const tspec = lv.trailer || (lv.sbx && m.parts.some((q) => q.t === 'hitch') ? {} : null);
   if (tspec) {
-    const g = trailerAt(m), hx = X0 + g.hx, hy = Y0 + g.hy;
-    const tg = trailerGeom(hx, hy, Y0 + g.gy);
-    const TF = { filterGroupIndex: -1, userData: 'trl' };
-    const bed = world.createDynamicBody({ position: pl.Vec2(0, 0), angularDamping: 0.05 });
-    const box = (cx, cy, hw, hh, a, d) => bed.createFixture(pl.Box(hw, hh, pl.Vec2(cx, cy), a || 0), Object.assign({ density: d, friction: 0.6, restitution: 0.05 }, TF));
-    box((tg.x0 + tg.x1) / 2, tg.by, TRL.len / 2, TRL.bedT, 0, tspec.heavy ? PHYS.trailer.heavyD : PHYS.trailer.bedD);
-    for (const px of [tg.x0 + TRL.postW, tg.x1 - TRL.postW]) box(px, tg.by + TRL.bedT + TRL.post / 2, TRL.postW, TRL.post / 2, 0, 1);
-    const [[ax, ay], [bx, by]] = tg.bar;
-    box((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 0.08, 0.08, Math.atan2(by - ay, bx - ax), 1);
-    const T = { body: bed, g: tg, wheels: [], joint: null };
-    for (const [wx, wy] of tg.wheels) {
-      const wb = world.createDynamicBody({ position: pl.Vec2(wx, wy), angularDamping: 0.02 });
-      wb.createFixture(pl.Circle(TRL.r), Object.assign({ density: PHYS.wheel.d, friction: PHYS.trailer.fr, restitution: 0.08 }, TF));
-      world.createJoint(pl.RevoluteJoint({}, bed, wb, pl.Vec2(wx, wy)));
-      T.wheels.push(wb);
-    }
+    const secs = trailerAt(m, tspec).map((g) => trailerGeom(X0 + g.hx, Y0 + g.hy, Y0 + g.gy, g.len));
+    const TF = { filterGroupIndex: -1, userData: 'trl' }, susp = trlSprings(m);
+    const T = { secs: [], joint: null, wheels: [] };
     const h = hitchOf(m);
-    if (h && h.ok) {
-      const host = nodeBodies(nkey(h.p[0], h.p[1]))[0];
-      T.joint = world.createJoint(pl.RevoluteJoint({ collideConnected: false }, host, bed, pl.Vec2(hx, hy)));
-      S.hitch = { body: host, lp: host.getLocalPoint(pl.Vec2(hx, hy)) };
-    }
-    // груз на платформе
-    const n = tspec.cargo || 0;
-    for (let k = 0; k < n; k++) {
-      const cxk = (tg.x0 + tg.x1) / 2 + (n > 1 ? (k - (n - 1) / 2) * 1.0 : 0);
-      const b = world.createDynamicBody({ position: pl.Vec2(cxk, tg.by + TRL.bedT + (lv.load === 'ball' ? BALL_R : 0.38) + 0.02) });
-      if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
-      else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
-      if (lv.load === 'glass') S.glass.add(b);
-      S.crates.push(b);
-    }
+    secs.forEach((tg, si) => {
+      const bed = world.createDynamicBody({ position: pl.Vec2(0, 0), angularDamping: 0.05 });
+      const box = (cx, cy, hw, hh, a, d) => bed.createFixture(pl.Box(hw, hh, pl.Vec2(cx, cy), a || 0), Object.assign({ density: d, friction: 0.6, restitution: 0.05 }, TF));
+      box((tg.x0 + tg.x1) / 2, tg.by, tg.len / 2, TRL.bedT, 0, tspec.heavy ? PHYS.trailer.heavyD : PHYS.trailer.bedD);
+      for (const px of [tg.x0 + TRL.postW, tg.x1 - TRL.postW]) box(px, tg.by + TRL.bedT + TRL.post / 2, TRL.postW, TRL.post / 2, 0, 1);
+      const [[ax, ay], [bx, by]] = tg.bar;
+      box((ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) / 2 + 0.08, 0.08, Math.atan2(by - ay, bx - ax), 1);
+      const sec = { body: bed, g: tg, wheels: [] };
+      tg.wheels.forEach(([wx, wy], wi) => {
+        const k = si * 2 + wi;
+        const wb = world.createDynamicBody({ position: pl.Vec2(wx, wy), angularDamping: 0.02 });
+        wb.createFixture(pl.Circle(TRL.r), Object.assign({ density: PHYS.wheel.d, friction: PHYS.trailer.fr, restitution: 0.08 }, TF));
+        // пружина на колесе — подвеска: колесо ходит вверх-вниз
+        if (susp.has(k)) world.createJoint(pl.WheelJoint({ frequencyHz: PHYS.trailer.suspHz, dampingRatio: PHYS.trailer.suspDamp }, bed, wb, pl.Vec2(wx, wy), pl.Vec2(0, 1)));
+        else world.createJoint(pl.RevoluteJoint({}, bed, wb, pl.Vec2(wx, wy)));
+        const w = { body: wb, k, susp: susp.has(k), lx: wx };
+        sec.wheels.push(w); T.wheels.push(wb);
+      });
+      if (si === 0) {
+        if (h && h.ok) {
+          const host = nodeBodies(nkey(h.p[0], h.p[1]))[0];
+          T.joint = world.createJoint(pl.RevoluteJoint({ collideConnected: false }, host, bed, pl.Vec2(tg.hx, tg.hy)));
+          S.hitch = { body: host, lp: host.getLocalPoint(pl.Vec2(tg.hx, tg.hy)) };
+        }
+      } else world.createJoint(pl.RevoluteJoint({ collideConnected: false }, T.secs[si - 1].body, bed, pl.Vec2(tg.hx, tg.hy)));
+      // груз на платформе
+      for (const cxk of trailerCargoX(tg, tspec.cargo || 0)) {
+        const b = world.createDynamicBody({ position: pl.Vec2(cxk, tg.by + TRL.bedT + (lv.load === 'ball' ? BALL_R : 0.38) + 0.02) });
+        if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
+        else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+        if (lv.load === 'glass') { S.glass.set(b, PHYS.glassDv); if (!sec.glass) sec.glass = b; }   // на прицепе стекло бьётся ещё и от тряски платформы (ниже, в simStep)
+        S.crates.push(b);
+      }
+      T.secs.push(sec);
+    });
     S.trl = T;
   }
   // сцепка без прицепа (обычный уровень) — просто рисуется на своём месте
@@ -205,7 +213,7 @@ function simCreate(lv, m, mode) {
     const b = world.createDynamicBody({ position: W(col + 0.5, y + 0.02) });
     if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
     else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
-    if (lv.load === 'glass') S.glass.add(b);
+    if (lv.load === 'glass') S.glass.set(b, PHYS.glassDv);
     S.crates.push(b);
   }
   // мишени
@@ -278,7 +286,7 @@ function simStep(S, inp) {
     const sp = Math.hypot(v.x, v.y), drag = PHYS.wingDrag * sp;
     w.body.applyForce(pl.Vec2(up.x * lift - v.x * drag, up.y * lift - v.y * drag), p, true);
   }
-  if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? [S.trl.body] : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
+  if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
   }
@@ -289,6 +297,15 @@ function simStep(S, inp) {
   if (S.star && !S.picked && S.state !== 'fail' && simTouchesStar(S)) { S.picked = true; S.events.push('star'); }
 
   const c = S.cabPos();
+  // стекло на прицепе бьётся от тряски платформы: скачки её вертикальной скорости за 3 шага в сумме больше PHYS.trailer.jolt.
+  // Колёса прицепа на пружинах тряску гасят (так стекло считается по платформе, а не по случайным подскокам самого стекла)
+  if (S.trl && S.lv.load === 'glass') for (const sec of S.trl.secs) {
+    if (!sec.glass) continue;
+    const vy = sec.body.getLinearVelocity().y;
+    sec.jh = (sec.jh || []).concat(sec.jv == null ? 0 : Math.abs(vy - sec.jv)).slice(-3); sec.jv = vy;
+    const j = sec.jh[0] + (sec.jh[1] || 0) + (sec.jh[2] || 0);
+    if (S.state === 'run') { S.joltMax = Math.max(S.joltMax || 0, j); if (j > PHYS.trailer.jolt && !S.broke) { S.broke = true; S.brokeAt = sec.glass.getPosition().clone(); } }
+  }
   if (S.state === 'run') {
     if (c.x > S.best + 0.25) { S.best = c.x; S.bestT = S.t; }
     const lv = S.lv;
@@ -303,7 +320,7 @@ function simStep(S, inp) {
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
     else if (lv.time && S.t > lv.time) fail(S, 'Не успели');
-    else if (S.trl && Math.abs(S.trl.body.getAngle()) > 1.6) fail(S, 'Прицеп перевернулся');
+    else if (S.trl && S.trl.secs.some((x) => Math.abs(x.body.getAngle()) > 1.6)) fail(S, 'Прицеп перевернулся');
     else if (lv.task === 'tow' && S.trl && !S.trl.joint && c.x > S.flagX) fail(S, 'Прицеп остался на старте — нужна сцепка');
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
@@ -316,7 +333,10 @@ function simBrake(S) {
   if (S.trl) for (const b of S.trl.wheels) b.setAngularDamping(PHYS.brake);
 }
 // задний край прицепа
-function trailerRear(S) { const T = S.trl, b = T.body; return Math.min(b.getWorldPoint(planck.Vec2(T.g.x0, T.g.by)).x, b.getWorldPoint(planck.Vec2(T.g.x1, T.g.by)).x); }
+function trailerRear(S) {
+  const T = S.trl.secs[S.trl.secs.length - 1], b = T.body;
+  return Math.min(b.getWorldPoint(planck.Vec2(T.g.x0, T.g.by)).x, b.getWorldPoint(planck.Vec2(T.g.x1, T.g.by)).x);
+}
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }

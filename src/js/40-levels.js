@@ -21,12 +21,20 @@ const W2_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'rocket', '
 const W2_UNLOCK = [[1, ['fan']], [4, ['prop']], [7, ['hook']], [10, ['umbrella']], [57, ['ski']], [66, ['float']], [87, ['winch']]];
 function partsFor2(n) { const out = W2_BASE.slice(0, 3); for (const [k, ids] of W2_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W2_BASE.slice(3)); }
 function newAt2(n) { const u = W2_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
-// миры: ключ ряда уровней — режим (первый мир) или режим + '2' (второй)
+// третий мир «Луна»: воздуха нет — крыла, шаров, вентиляторов, винтов, зонта, поплавка и лыж нет; новые — двигатель с баком, посадочная нога
+const W3_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight', 'rocket', 'hook', 'winch'];
+const W3_UNLOCK = [[6, ['jet', 'tank']], [11, ['leg']], [66, ['hitch']]];
+function partsFor3(n) { const out = W3_BASE.slice(0, 3); for (const [k, ids] of W3_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W3_BASE.slice(3)); }
+function newAt3(n) { const u = W3_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
+// миры: ключ ряда уровней — режим (первый мир) или режим + номер мира (второй, третий)
 const WORLDS = [
   { w: 1, name: 'Мастерская', sub: 'Горки, ямы, тоннели, лёд и прицепы' },
-  { w: 2, name: 'Горы', sub: 'Пещеры, ветер, снег, тонкий лёд, ворота, винты и крюки' }
+  { w: 2, name: 'Горы', sub: 'Пещеры, ветер, снег, тонкий лёд, ворота, винты и крюки' },
+  { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' }
 ];
-const wkey = (mode, w) => (w === 2 ? mode + '2' : mode);
+const wkey = (mode, w) => (w > 1 ? mode + w : mode);
+const keyWorld = (key) => (/[23]$/.test(key) ? +key.slice(-1) : 1);
+const keyMode = (key) => key.replace(/[23]$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -64,13 +72,13 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
-const LEVELS = { drive: [], auto: [], drive2: [], auto2: [] };
+const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [] };
 function L(key, o) {
-  const w = key.endsWith('2') ? 2 : 1, mode = w === 2 ? key.slice(0, -1) : key;
+  const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
-  const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w === 2 ? 10 : 8, H: w === 2 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || (w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 2 ? newAt2(n) : newAt(n);
+  const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
+  lv.parts = o.parts || (w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   LEVELS[key].push(lv);
 }
 

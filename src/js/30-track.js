@@ -38,10 +38,26 @@
 //   ['V', L, v, d]    лавина на следующих L метрах: когда кабина въехала сюда, в d м позади (по умолчанию 8) сходит снежный вал
 //                     и катится со скоростью v м/с; догнал кабину — проигрыш; в конце участка останавливается
 //   ['A', h, dx]      якорь лебёдки: кольцо на столбике высотой h (по умолчанию 0,6 м) над карандашом (или на dx м дальше)
+// Третий мир «Луна»:
+//   ['P', L]          посадочная площадка: L метров ровного (задание 'land' — сесть и остановиться на ней; lv.pad — номер площадки)
+//   ['K', h, dx]      канистра с топливом на высоте h над землёй в точке x + dx (по умолчанию 0,6; над пропастью — над карандашом); карандаш не двигается
+//   ['Y', h, dx]      образец (кристалл) на высоте h, как у канистры — для задания 'collect'; карандаш не двигается
+//   ['0', L]          невесомость над следующими L метрами (тяжесть выключена); карандаш не двигается
+//   ['N', L]          лунная ночь: тень над следующими L метрами, моторы в тени не крутят; карандаш не двигается
+//   ['M', L, P, s]    метеоритный дождь над следующими L метрами: каждые P секунд (сдвиг s) падает метеорит; карандаш не двигается
+//   ['H', L, k]       тяжёлая аномалия над следующими L метрами: тяжесть в k раз сильнее; карандаш не двигается
+//   ['R', L, v]       разгонный рельс: L метров ровного, разгоняет машинку до v м/с
+//   ['p', L, P, s]    парящая платформа над пропастью шириной L: стоит у левого края 0,3P, летит вправо 0,2P, стоит у правого 0,3P, назад 0,2P;
+//                     P = 0 — по вызову: заехали и простояли 0,5 с — везёт направо, съехали — через 1 с возвращается
+//   ['u', L, dh]      лунная пыль: L метров (подъём или спуск на dh), скользко
+//   ['Q', L, P, s, n] лунотрясение: мост из n плит над пропастью шириной L; первые QUAKE_T секунд из каждых P (сдвиг s) плиты трясутся
+//   ['D', T, h]       шлюз: дверь высотой h (по умолчанию 4) в этой точке, перед ней площадка-кнопка (3 м); постояли на ней — дверь
+//                     открывается на T секунд, потом закрывается; карандаш не двигается
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [],
+    pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -82,13 +98,24 @@ function buildTrack(ops) {
     else if (c === 'F') rocks.push([r3(x + (op[4] || 0)), r3(y), a, b || 0, n || 9]);
     else if (c === 'G') geysers.push([r3(x), r3(y), a, b || 0, n || 5]);
     else if (c === 'V') avs.push([r3(x), r3(x + a), b, n == null ? 8 : n]);
+    else if (c === 'P') { const x0 = x; pt(x + a, y); pads.push([r3(x0), r3(x), r3(y)]); }
+    else if (c === 'K' || c === 'Y') (c === 'K' ? cans : gems).push([r3(x + (b || 0)), a == null ? 0.6 : a, y]);   // высота — над землёй в этой точке (считается в конце)
+    else if (c === '0') zerog.push([r3(x), r3(x + a)]);
+    else if (c === 'N') shade.push([r3(x), r3(x + a)]);
+    else if (c === 'M') mets.push([r3(x), r3(x + a), b, n || 0, r3(y)]);
+    else if (c === 'H') heavy.push([r3(x), r3(x + a), b]);
+    else if (c === 'R') { const x0 = x; pt(x + a, y); rails.push([r3(x0), r3(x), r3(y), b]); }
+    else if (c === 'u') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); dust.push([r3(x0), r3(x)]); }
+    else if (c === 'D') doors.push([r3(x), r3(y), a, b || 4]);
     else if (c === 'A') anchors.push([r3(x + (b || 0)), r3(y + (a || 0.6)), a || 0.6]);
-    else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q') {
+    else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q' || c === 'p' || c === 'Q') {
       const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
       if (c === 'e') lifts.push([r3(x), r3(x + a), r3(y), r3(y + dy), n || 0, op[4] || 0]);
       if (c === 'z') scree.push([r3(x), r3(x + a), r3(y), b, n || Math.max(2, Math.round(a / 1.5))]);
       if (c === 'q') { const h = n || 3.5; cables.push([r3(x - 3), r3(y + h), r3(x + a + 3), r3(y + dy + h)]); }
+      if (c === 'p') ferries.push([r3(x), r3(x + a), r3(y), b, n || 0]);
+      if (c === 'Q') quakes.push([r3(x), r3(x + a), r3(y), b, n || 0, op[4] || Math.max(2, Math.round(a / 2))]);
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
       x += a; y += dy;
@@ -101,7 +128,9 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors, endX, x0: -14, lo, hi, killY: lo - 8 };
+  for (const k of cans.concat(gems)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
+    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -127,6 +156,21 @@ function liftY(L, t) {
   if (ph < 0.8) return y1;
   return y1 + (y0 - y1) * e((ph - 0.8) / 0.2);
 }
+// Луна: участок-отрезок [x0, x1, …] из списка, в котором точка x (или null)
+function inSpan(list, x) { for (const s of list || []) if (x >= s[0] && x <= s[1]) return s; return null; }
+// парящая платформа [x0, x1, y, P, s]: где её центр в момент t (ширина — FERRY_W)
+const FERRY_W = 5, QUAKE_T = 2.4, QUAKE_A = 0.32;
+function ferryX(F, t) {
+  const [x0, x1, , P, s] = F, a = x0 + FERRY_W / 2 + 0.05, b = x1 - FERRY_W / 2 - 0.05;
+  if (!P) return a;   // по вызову: ждёт у левого края
+  const ph = ((((t - (s || 0)) % P) + P) % P) / P, e = (u) => (1 - Math.cos(Math.PI * u)) / 2;
+  if (ph < 0.3) return a;
+  if (ph < 0.5) return a + (b - a) * e((ph - 0.3) / 0.2);
+  if (ph < 0.8) return b;
+  return b + (a - b) * e((ph - 0.8) / 0.2);
+}
+// лунотрясение [x0, x1, y, P, s, n]: трясёт ли в момент t
+function quakeOn(Q, t) { const ph = ((((t - Q[4]) % Q[3]) + Q[3]) % Q[3]); return ph < QUAKE_T; }
 // вода в точке x: уровень воды (или null)
 function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
 // течение реки в точке x (м/с)

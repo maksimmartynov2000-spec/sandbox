@@ -41,6 +41,11 @@ function sfx(name) {
   else if (name === 'crumble') { tone(120, 0.16, 'square', 0.06, 50); tone(180, 0.12, 'sawtooth', 0.04, 70, 0.05); tone(90, 0.18, 'triangle', 0.05, 40, 0.1); }
   else if (name === 'splash') { tone(600, 0.2, 'sine', 0.06, 150); tone(1200, 0.12, 'triangle', 0.03, 300, 0.04); tone(300, 0.25, 'sine', 0.05, 90, 0.08); }
   else if (name === 'rock') { tone(200, 0.12, 'square', 0.05, 80); tone(110, 0.22, 'triangle', 0.07, 45, 0.06); }
+  else if (name === 'fuel') { tone(330, 0.1, 'sine', 0.07, 660); tone(660, 0.14, 'triangle', 0.06, 990, 0.08); }
+  else if (name === 'gem') [1318, 1760, 2093].forEach((f, i) => tone(f, 0.16, 'sine', 0.07, 0, i * 0.06));
+  else if (name === 'meteor') { tone(1400, 0.5, 'sawtooth', 0.025, 200); tone(90, 0.3, 'triangle', 0.06, 40, 0.45); }
+  else if (name === 'quake') { tone(60, 0.6, 'square', 0.04, 40); tone(48, 0.7, 'triangle', 0.07, 30, 0.1); }
+  else if (name === 'door') { tone(240, 0.35, 'sawtooth', 0.03, 180); tone(520, 0.08, 'sine', 0.05, 0, 0.32); }
   else if (name === 'geyser') { tone(300, 0.7, 'sawtooth', 0.025, 900); tone(160, 0.6, 'sine', 0.05, 380, 0.05); }
   else if (name === 'avalanche') { tone(70, 1.1, 'sawtooth', 0.05, 45); tone(110, 0.9, 'square', 0.025, 60, 0.15); }
   else if (name === 'winch') { [0, 0.06, 0.12, 0.18].forEach((d) => tone(700, 0.04, 'square', 0.035, 500, d)); }

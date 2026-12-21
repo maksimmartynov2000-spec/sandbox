@@ -244,9 +244,9 @@ if (!only.length) {
 }
 
 console.log('Уровни');
-for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
+for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace('2', ''), total = 100;
+  const list = G.LEVELS[key], mode = key.replace(/[23]$/, ''), total = 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
@@ -284,10 +284,10 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
       ok(Sb.state !== 'won' && Sb.state !== 'win', tag + `: «плохая» машинка не проходит (${Sb.state} ${Sb.why || ''})`);
     }
     // мишени стоят сами: машинка на месте, 8 секунд
-    if (lv.w === 2) {
+    if (lv.w >= 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
-      ok(L >= 80 && L <= 150, tag + `: трасса второго мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      ok(L >= 80 && L <= 150, tag + `: трасса ${lv.w === 2 ? 'второго' : 'третьего'} мира 80–150 м (${L.toFixed(0)})`);
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch', 'jet', 'slow', 'stop', 'hold'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');

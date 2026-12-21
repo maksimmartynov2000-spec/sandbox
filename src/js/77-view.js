@@ -50,14 +50,22 @@ function toScreen(cam, x, y) { return [cam.ox + x * cam.s, cam.oy - y * cam.s]; 
 function toWorld(cam, sx, sy) { return [(sx - cam.ox) / cam.s, (cam.oy - sy) / cam.s]; }
 function setCam(c, cam) { c.setTransform(cam.s * DPR, 0, 0, -cam.s * DPR, cam.ox * DPR, cam.oy * DPR); }
 
+// стоя (экран выше, чем шире): видно 13–18 м трассы, машинка посередине, камера заранее смотрит на подъёмы и спуски впереди
+const runSpan = (r) => (VW > VH ? 15 : clamp(r.w / 55, 13, 18));
 function camRun() {
-  const S = G.S, r = viewRect();
-  const s = clamp(Math.min(r.w / (VW > VH ? 15 : 11), r.h / 8.5), 24, 70);
+  const S = G.S, r = viewRect(), port = VW <= VH;
+  const s = port ? clamp(Math.min(r.w / runSpan(r), r.h / 8.5), 20, 64) : clamp(Math.min(r.w / 15, r.h / 8.5), 24, 70);
   const p = S.cabPos();
-  const tx = p.x + (r.w / s) * 0.12, ty = p.y + 0.8;
+  let ty = p.y + 0.8;
+  if (port) {
+    let g = 0, n = 0;
+    for (let k = 2; k <= 10; k += 2) { const y = groundAt(S.tr, p.x + k); if (y !== null) { g += y; n++; } }
+    if (n) ty = ty * 0.6 + (g / n + 1.6) * 0.4;
+  }
+  const tx = p.x + (r.w / s) * 0.12;
   if (!G.cam) G.cam = { x: tx, y: ty };
   G.cam.x += (tx - G.cam.x) * 0.12; G.cam.y += (ty - G.cam.y) * 0.08;
-  return { s, ox: r.x + r.w / 2 - G.cam.x * s, oy: r.y + r.h * (VW > VH ? 0.55 : 0.6) + G.cam.y * s };
+  return { s, ox: r.x + r.w / 2 - G.cam.x * s, oy: r.y + r.h * 0.55 + G.cam.y * s };
 }
 
 // ---------- облёт трассы при открытии: от финиша к старту, потом камера опускается к мастерской ----------
@@ -80,12 +88,12 @@ function flyEnd() {
 }
 function camFly(now) {
   const F = G.fly, t = (now - F.t0) / 1000, r = viewRect(), tr = G.tr, B = camBuild();
-  const s = clamp(Math.min(r.w / (VW > VH ? 15 : 11), r.h / 8.5), 24, 70);   // масштаб как в заезде
+  const s = VW > VH ? clamp(Math.min(r.w / 15, r.h / 8.5), 24, 70) : clamp(Math.min(r.w / runSpan(r), r.h / 8.5), 20, 64);   // масштаб как в заезде
   const x = F.x1 + (F.x0 - F.x1) * easeIO(clamp((t - FLY_HOLD) / F.pan, 0, 1));
   let gy = 0, n = 0;
   for (let k = -3; k <= 3; k++) { const g = groundAt(tr, x + k * 1.5); if (g !== null) { gy += g; n++; } }
   gy = n ? gy / n : 0;
-  const ccx = r.x + r.w / 2, ccy = r.y + r.h * 0.6;
+  const ccx = r.x + r.w / 2, ccy = r.y + r.h * (VW > VH ? 0.6 : 0.55);
   const bx = (ccx - B.ox) / B.s, by = (B.oy - ccy) / B.s;           // что в середине экрана у мастерской
   const k = easeIO(clamp((t - FLY_HOLD - F.pan) / FLY_ZOOM, 0, 1));
   const S2 = s * Math.pow(B.s / s, k), cx = x + (bx - x) * k, cy = gy + 2 + (by - gy - 2) * k;

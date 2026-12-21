@@ -107,6 +107,7 @@ function drawIcon(cv) {
   else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
   else if (t === 'ski') { c.save(); c.translate(-0.12, 0.25); c.scale(0.85, 0.85); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
   else if (t === 'float') { c.save(); c.scale(1.6, 1.6); drawFloat(c, 0, 0); c.restore(); }
+  else if (t === 'winch') { c.save(); c.scale(1.6, 1.6); drawWinch(c, -0.1, -0.1, false, 0); c.beginPath(); c.moveTo(0.04, 0.05); c.lineTo(0.45, 0.4); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.04; c.stroke(); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
@@ -171,7 +172,7 @@ function showInfo() {
   const lv = G.lv;
   const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
-    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков и шаров — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар.' : '')}</p>
+    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
@@ -185,6 +186,7 @@ function autoTxt(lv) {
     t += Z.fan ? ' Вентиляторы и винты работают в голубых зонах.' : ' Вентиляторы и винты работают всё время.';
     if (Z.drop) t += ' В коричневой зоне крюк сбрасывает ящик (в каждой зоне — по одному).';
     if (Z.pop) t += ' В розовой зоне лопается шар (в каждой — по одному).';
+    if (G.parts && G.parts.includes('winch')) t += ' Лебёдка цепляется сама, как только якорь впереди ближе 10 м.';
   }
   return t;
 }
@@ -192,7 +194,7 @@ function autoTxt(lv) {
 function runStart() {
   sfx('go');
   G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false }; G.resShown = false;
+  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
 }
@@ -201,7 +203,8 @@ const PADS = [
   { k: 'gad', t: ['rocket'], n: 'Ракеты', svg: '<path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/>' },
   { k: 'fan', t: ['fan', 'prop'], n: 'Вентиляторы', svg: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 2.5-7S16 7 12 10zM13.7 13c3.5 1.6 5.3 4.2 4 6.3S13.6 18.3 13.7 13zM10.3 13c-2.6 2.9-5.6 3.7-6.9 1.6S5.9 11 10.3 13z"/>' },
   { k: 'drop', t: ['hook'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
-  { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' }
+  { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' },
+  { k: 'winch', t: ['winch'], n: 'Лебёдка', svg: '<circle cx="8" cy="14" r="5"/><circle cx="8" cy="14" r="1.6" class="f"/><path d="M8 9L20 4M18 2.5l2 1.5-1.5 2"/>' }
 ];
 function bindPads() {
   $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
@@ -233,7 +236,7 @@ function keyInput() {
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
-  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']);
+  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']); G.inp.winch = !!(KEYS.v || KEYS['м']);
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';

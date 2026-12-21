@@ -178,6 +178,9 @@ if (!only.length) {
   ok(run(sb('caves'), M(BIGS + '; g 1 0; g 2 0')).state === 'win', 'песочница: «Пещеры» проходит тяжёлая машинка');
   ok(run(sb('gale'), M(CARS + '; u 1 1; f 2 0 0'), { fan: [[0, 999]] }).state === 'win', 'песочница: «Ветер и скалы» проходит машинка с зонтом и вентилятором');
   ok(run(sb('snow'), M(BIGS)).state === 'win' && run(sb('snow'), M(CARS)).state !== 'win', 'песочница: «Снег и лёд» — большие колёса проезжают, маленькие вязнут');
+  const lpl = sb('lakepass'), lpL = G.buildTrack(lpl.tr).lifts[0][0], lpW = { lift: [[lpL - 6, lpL - 1.5, 0, 2.4]] }, FHC = M(CARS + '; b 3 0 3 2; q 3 2; P 0 0; P 3 0');
+  const Sp1 = run(lpl, FHC, lpW, 90), Sp2 = run(lpl, FHC, {}, 90), Sp3 = run(lpl, M(CARS + '; b 3 0 3 2; q 3 2'), lpW, 90);
+  ok(Sp1.state === 'win' && Sp2.state === 'fail' && /шахт/.test(Sp2.why) && Sp3.state !== 'win', 'песочница: «Озёрный перевал» — дождаться площадку, проехать по канату и переплыть озеро на поплавках');
   // с 26-го уровня: тонкий лёд, порывы, ворота с кнопкой, снег
   const thin = lv2({ tr: [['f', 10], ['k', 10, 5], ['f', 14]] });
   const St1 = run(thin, M(CARS)), St2 = run(thin, M(BIGS));
@@ -221,12 +224,29 @@ if (!only.length) {
   const cab = lv2({ tr: [['f', 16], ['q', 14, -2, 3.5], ['f', 16]] });
   const Sq1 = run(cab, M(CARS + '; b 3 0 3 2; q 3 2')), Sq2 = run(cab, M(CARS + '; b 3 0 4 1; q 4 1')), Sq3 = run(cab, M(CARS));
   ok(Sq1.state === 'win' && Sq1.cables[0].done && Sq2.state !== 'win' && Sq3.state !== 'win', 'канатная дорога: высокий крюк цепляется и везёт, низкий не достаёт, без крюка — в пропасть');
+  // с 76-го уровня: горная река, камнепад, гейзер, лавина, лебёдка
+  ok(G.placePart(M(CARS), { t: 'winch', p: [3, 0] }, tg).ok && !G.partsFor2(86).includes('winch') && G.partsFor2(87).includes('winch'), 'лебёдка ставится в узел и открывается на 87-м уровне');
+  const riv = lv2({ tr: [['f', 14], ['a', 24, 3, -2.5], ['f', 14]] }), rt = G.buildTrack(riv.tr);
+  const Sr1 = run(riv, M(CARS + '; P 0 0; P 3 0'), {}, 60), Sr2 = run(riv, M(CARS + '; P 0 0; P 3 0; f 1 1 0'), { fan: [[0, 99]] }, 60);
+  ok(G.currentAt(rt, rt.lakes[0][0] + 2) === -2.5 && G.currentAt(rt, 2) === 0 && Sr1.state !== 'win' && Sr2.state === 'win', 'река течёт навстречу: на одних поплавках сносит, с вентилятором — проплывает');
+  const rk = lv2({ mode: 'auto', tr: [['f', 14], ['F', 2, 1, 9], ['f', 3], ['F', 2, 0, 9], ['f', 14]] });
+  const Sk3 = run(rk, M(CARS)), Sk4 = run(rk, M(CARS + '; p 1 1'));
+  ok(Sk3.state === 'fail' && /Камень/.test(Sk3.why) && Sk4.state === 'win', 'камнепад: камень в кабину — проигрыш, пластина над кабиной защищает');
+  ok(G.geyserOn([0, 0, 4, 0, 6], 0.5) && !G.geyserOn([0, 0, 4, 0, 6], 2) && G.geyserOn([0, 0, 4, 1, 6], 0) === false, 'гейзер бьёт в начале своего периода');
+  const gz = lv2({ mode: 'auto', tr: [['f', 14], ['G', 3.6, 0, 6.5], ['w', 3], ['f', 16]] }), gw = lv2({ mode: 'auto', tr: [['f', 14], ['w', 3], ['f', 16]] });
+  ok(run(gz, M(CARS + '; u 1 1')).state === 'win' && run(gw, M(CARS + '; u 1 1')).state !== 'win', 'гейзер подбрасывает машинку на стенку, без гейзера она стоит');
+  const av = lv2({ mode: 'auto', tr: [['f', 10], ['V', 40, 7.5, 6], ['s', 40, -6], ['f', 14]] });
+  const Sv1 = run(av, M(BIGS)), Sv2 = run(av, M(CARS));
+  ok(Sv1.state === 'win' && Sv2.state === 'fail' && /Лавина/.test(Sv2.why), 'лавина: быстрая машинка уходит, медленную догоняет');
+  const wn = lv2({ tr: [['f', 14], ['w', 5], ['f', 3], ['A'], ['f', 14]] }), WN = M(CARS + '; X 3 0');
+  const Sw1 = run(wn, WN, { winch: [[0, 99]] }), Sw2 = run(wn, WN, {}), Sw3 = run(Object.assign({}, wn, { mode: 'auto' }), WN);
+  ok(Sw1.state === 'win' && Sw2.state !== 'win' && Sw3.state === 'win', 'лебёдка вытягивает на скалу: «Водитель» — кнопкой, в автопилоте — сама');
 }
 
 console.log('Уровни');
 for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace('2', ''), total = key.endsWith('2') ? 75 : 100;
+  const list = G.LEVELS[key], mode = key.replace('2', ''), total = 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
@@ -267,7 +287,7 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
     if (lv.w === 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
       ok(L >= 80 && L <= 150, tag + `: трасса второго мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');

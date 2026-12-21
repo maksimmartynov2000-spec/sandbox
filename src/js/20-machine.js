@@ -127,6 +127,7 @@ function machineBox(m) {
     else if (q.t === 'float') add(q.p[0], q.p[1], PHYS.floatR);
     else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
     else if (q.t === 'fan') add(q.p[0], q.p[1], 0.32);
+    else if (q.t === 'winch') add(q.p[0], q.p[1], 0.28);
     else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
     else if (q.t === 'hook') { add(q.p[0], q.p[1], 0.1); add(q.p[0] - 0.32, q.p[1] - 0.93, 0); add(q.p[0] + 0.32, q.p[1] - 0.93, 0); }   // ящик висит под крюком
     else if (q.t === 'umbrella') { add(q.p[0] - 0.9, q.p[1], 0); add(q.p[0] + 0.9, q.p[1] + 1.0, 0); }

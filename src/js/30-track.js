@@ -30,11 +30,18 @@
 //   ['z', L, T, n]    осыпь: мост над пропастью из n каменных плит; плита обваливается через T секунд после того, как её коснулись
 //   ['q', L, dh, h]   канатная дорога над пропастью шириной L (дальше земля выше на dh): канат от 3 м до пропасти до 3 м после неё,
 //                     на высоте h над землёй (по умолчанию 3,5); крюк, который подъехал под канат, цепляется и едет по нему
-//   ['a', L, D]       горное озеро длиной L и глубиной D: берег вниз за 2 м, дно, пологий выход на берег за 6 м; вода на 0,25 м ниже берега
+//   ['a', L, D, u]    горное озеро длиной L и глубиной D: берег вниз за 2 м, дно, пологий выход на берег за 6 м; вода на 0,25 м ниже берега.
+//                     u — течение реки (м/с): больше 0 — по ходу машинки, меньше 0 — навстречу
+// Второй мир, уровни 76–100 (карандаш не двигается):
+//   ['F', P, s, H, dx] камнепад: со скалы в этой точке (или на dx м дальше) каждые P секунд (сдвиг s) падают два камня с высоты H (по умолчанию 9 м)
+//   ['G', P, s, H]    гейзер в этой точке: бьёт 1,4 с из каждых P (сдвиг s), подбрасывает машинку, кабина которой над ним, на высоту около H м
+//   ['V', L, v, d]    лавина на следующих L метрах: когда кабина въехала сюда, в d м позади (по умолчанию 8) сходит снежный вал
+//                     и катится со скоростью v м/с; догнал кабину — проигрыш; в конце участка останавливается
+//   ['A', h, dx]      якорь лебёдки: кольцо на столбике высотой h (по умолчанию 0,6 м) над карандашом (или на dx м дальше)
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -70,8 +77,12 @@ function buildTrack(ops) {
     else if (c === 'a') {
       const x0 = x, y0 = y;
       curve(2, (t) => -b * (1 - Math.cos(Math.PI * t)) / 2); pt(x + a - 8, y); curve(6, (t) => b * (1 - Math.cos(Math.PI * t)) / 2);
-      lakes.push([r3(x0), r3(x), r3(y0 - 0.25)]);
+      lakes.push([r3(x0), r3(x), r3(y0 - 0.25), n || 0]);
     }
+    else if (c === 'F') rocks.push([r3(x + (op[4] || 0)), r3(y), a, b || 0, n || 9]);
+    else if (c === 'G') geysers.push([r3(x), r3(y), a, b || 0, n || 5]);
+    else if (c === 'V') avs.push([r3(x), r3(x + a), b, n == null ? 8 : n]);
+    else if (c === 'A') anchors.push([r3(x + (b || 0)), r3(y + (a || 0.6)), a || 0.6]);
     else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q') {
       const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
@@ -90,7 +101,7 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -118,6 +129,11 @@ function liftY(L, t) {
 }
 // вода в точке x: уровень воды (или null)
 function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
+// течение реки в точке x (м/с)
+function currentAt(tr, x) { for (const [a, b, , u] of tr.lakes || []) if (x >= a && x <= b) return u || 0; return 0; }
+// гейзер [x, y, P, s, H]: бьёт ли в момент t (первые GEY_T секунд каждого периода)
+const GEY_T = 1.4;
+function geyserOn(g, t) { const ph = ((((t - g[3]) % g[2]) + g[2]) % g[2]); return ph < GEY_T; }
 // канат [ax, ay, bx, by]: высота в точке x
 const cableY = (cb, x) => cb[1] + (cb[3] - cb[1]) * (x - cb[0]) / (cb[2] - cb[0]);
 // в снегу ли точка x

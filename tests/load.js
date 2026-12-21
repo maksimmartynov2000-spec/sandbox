@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const NAMES = ['PARTS', 'PART_IDS', 'PHYS', 'newMachine', 'canPlace', 'placePart', 'removePart', 'partHit', 'fitMachine', 'machineBox', 'topAt', 'onIce', 'targetsOf', 'mCount', 'trailerAt', 'hitchOf', 'levelGrid', 'trlSprings', 'trailerSpan',
+const NAMES = ['partsFor2', 'currentAt', 'geyserOn', 'GEY_T', 'PARTS', 'PART_IDS', 'PHYS', 'newMachine', 'canPlace', 'placePart', 'removePart', 'partHit', 'fitMachine', 'machineBox', 'topAt', 'onIce', 'targetsOf', 'mCount', 'trailerAt', 'hitchOf', 'levelGrid', 'trlSprings', 'trailerSpan',
   'buildTrack', 'groundAt', 'heightsToTrack', 'flatHeights', 'simCreate', 'simStep', 'simStars', 'simRun', 'refCtl', 'roofAt', 'windAt', 'gustK', 'onSnow', 'liftY', 'waterAt', 'cableY', 'LEVELS', 'TRACKS', 'REFS', 'mkM', 'SPLASH', 'SPLASH_RUN', 'splashLevel', 'splashCtl', 'DT'];
 function load() {
   const root = path.join(__dirname, '..', 'src');

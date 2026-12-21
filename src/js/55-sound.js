@@ -40,6 +40,10 @@ function sfx(name) {
   else if (name === 'lift') { tone(90, 0.6, 'sawtooth', 0.035, 140, 0); tone(900, 0.04, 'square', 0.04, 600); }
   else if (name === 'crumble') { tone(120, 0.16, 'square', 0.06, 50); tone(180, 0.12, 'sawtooth', 0.04, 70, 0.05); tone(90, 0.18, 'triangle', 0.05, 40, 0.1); }
   else if (name === 'splash') { tone(600, 0.2, 'sine', 0.06, 150); tone(1200, 0.12, 'triangle', 0.03, 300, 0.04); tone(300, 0.25, 'sine', 0.05, 90, 0.08); }
+  else if (name === 'rock') { tone(200, 0.12, 'square', 0.05, 80); tone(110, 0.22, 'triangle', 0.07, 45, 0.06); }
+  else if (name === 'geyser') { tone(300, 0.7, 'sawtooth', 0.025, 900); tone(160, 0.6, 'sine', 0.05, 380, 0.05); }
+  else if (name === 'avalanche') { tone(70, 1.1, 'sawtooth', 0.05, 45); tone(110, 0.9, 'square', 0.025, 60, 0.15); }
+  else if (name === 'winch') { [0, 0.06, 0.12, 0.18].forEach((d) => tone(700, 0.04, 'square', 0.035, 500, d)); }
   else if (name === 'crash') { tone(140, 0.18, 'square', 0.08, 70); tone(260, 0.1, 'sawtooth', 0.05, 120, 0.03); }
 }
 // мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда

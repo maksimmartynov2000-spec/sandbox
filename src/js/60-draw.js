@@ -23,9 +23,14 @@ const COL3 = {
   light: Object.assign({}, COL.light, { bg: '#1B1F2A', grid: '#3A4150', node: '#6E7787', board: 'rgba(255,255,255,.08)', boardLine: '#454D5C', ground: '#A9A8A4', groundTop: '#D9D8D3', groundDeep: '#8F8E8A', cave: '#2A2C31', hole: '#1B1F2A', far: '#7E7E80', far2: '#5F6066', rock: '#8C8B88', rockEdge: '#6B6A67', snow: '#E9E8E4', text: '#ECEEF1', sky: '#0E1118', star: 'rgba(255,255,255,.85)', dust: 'rgba(225,222,212,.75)' }),
   dark: Object.assign({}, COL.dark, { bg: '#0B0D12', grid: '#262B35', node: '#4A5260', board: 'rgba(255,255,255,.04)', boardLine: '#2C323C', ground: '#5E5E5D', groundTop: '#9A9994', groundDeep: '#4C4C4B', cave: '#141518', hole: '#0B0D12', far: '#3C3D40', far2: '#2C2D31', rock: '#555553', rockEdge: '#3E3E3D', snow: '#A8A7A2', sky: '#06070A', star: 'rgba(255,255,255,.7)', dust: 'rgba(160,158,150,.7)' })
 };
+// четвёртый мир «Завод»: цех — бетонный пол, стена с окнами, фермы под крышей
+const COL4 = {
+  light: Object.assign({}, COL.light, { bg: '#E6E3DC', ground: '#B3B1AC', groundTop: '#6F747B', groundDeep: '#A09E99', cave: '#5E5A55', far: '#D6D1C7', far2: '#C9C3B8', wall: '#D9D3C8', win: '#BFD6E6', truss: '#9AA1AA', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB' }),
+  dark: Object.assign({}, COL.dark, { bg: '#14171C', ground: '#3A3D42', groundTop: '#6A7079', groundDeep: '#2F3236', cave: '#0E1013', far: '#1D2128', far2: '#232831', wall: '#1E2229', win: '#2C4256', truss: '#3E4652', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
+};
 let THEME_COL = COL.light, THEME_DARK = false;
 // цвета под мир уровня
-function themeFor(w) { THEME_COL = (w === 3 ? COL3 : w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
+function themeFor(w) { THEME_COL = (w === 4 ? COL4 : w === 3 ? COL3 : w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
 
 function rrect(c, x, y, w, h, r) {
   c.beginPath();
@@ -200,6 +205,44 @@ function drawWinch(c, x, y, on, t) {
   for (let k = -0.2; k < 0.2; k += 0.08) { c.beginPath(); c.moveTo(x - 0.2, y + k + sh); c.lineTo(x + 0.2, y + k + sh + 0.04); c.stroke(); }
   c.restore();
   disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// серво: шестерня в узле и стрелка — в какую сторону поворачивает (d: 0 против часовой, 1 по часовой)
+function drawServo(c, x, y, d, on) {
+  c.save(); c.translate(x, y);
+  c.beginPath();
+  for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, r = Math.floor((k + 1) / 2) % 2 ? 0.25 : 0.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fillStyle = '#4A5A6E'; c.fill(); c.strokeStyle = '#26303C'; c.lineWidth = 0.03; c.stroke();
+  disc(c, 0, 0, 0.13, on ? '#F2B630' : PAINT.steel, PAINT.steelEdge, 0.025);
+  disc(c, 0, 0, 0.045, PAINT.steelEdge);
+  // стрелка по дуге
+  const s = d ? -1 : 1, a0 = s > 0 ? -0.5 : 0.5 + Math.PI, a1 = a0 + s * 1.2, R = 0.36;
+  c.beginPath(); c.arc(0, 0, R, a0, a1, s < 0); c.strokeStyle = on ? '#F2B630' : 'rgba(242,182,48,.75)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+  const ex = Math.cos(a1) * R, ey = Math.sin(a1) * R, tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
+  c.beginPath(); c.moveTo(ex + tx * 0.13, ey + ty * 0.13); c.lineTo(ex - ty * 0.09 - tx * 0.02, ey + tx * 0.09 - ty * 0.02); c.lineTo(ex + ty * 0.09 - tx * 0.02, ey - tx * 0.09 - ty * 0.02); c.closePath();
+  c.fillStyle = on ? '#F2B630' : 'rgba(242,182,48,.85)'; c.fill();
+  c.restore();
+}
+// датчик: коробка с линзой; значок вида (стена, обрыв, полёт, метка); сработал — линза зелёная и виден луч
+function drawSensor(c, x, y, d, on, guide) {
+  c.save(); c.translate(x, y);
+  if (d === 0 && (on || guide)) {   // луч вперёд
+    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(PHYS.sensorL, 0);
+    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
+  }
+  if (d === 1 && (on || guide)) {   // луч вниз впереди
+    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(0.8, -0.2); c.lineTo(0.8, -PHYS.cliffL);
+    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
+  }
+  rrect(c, -0.2, -0.17, 0.4, 0.34, 0.06); c.fillStyle = '#2B2E33'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.03; c.stroke();
+  disc(c, 0.03, 0, 0.12, on ? '#5AD06A' : '#3E7CC9', '#E8EEF4', 0.025);
+  c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 0.03; c.lineCap = 'round';
+  c.beginPath();
+  if (d === 0) { c.moveTo(0.08, -0.07); c.lineTo(0.08, 0.07); c.moveTo(-0.04, 0); c.lineTo(0.05, 0); }
+  else if (d === 1) { c.moveTo(-0.05, 0.04); c.lineTo(0.03, 0.04); c.lineTo(0.03, -0.07); c.moveTo(0, -0.04); c.lineTo(0.03, -0.07); c.lineTo(0.06, -0.04); }
+  else if (d === 2) { c.moveTo(0.03, -0.07); c.lineTo(0.03, 0.06); c.moveTo(0, 0.03); c.lineTo(0.03, 0.06); c.lineTo(0.06, 0.03); }
+  c.stroke();
+  if (d === 3) { c.fillStyle = '#F2B630'; c.fillRect(-0.05, -0.03, 0.16, 0.06); }
+  c.restore();
 }
 // якорь лебёдки: столбик с кольцом (x, y — кольцо, h — высота столбика)
 function drawAnchor(c, tr, x, y, h, used) {
@@ -710,11 +753,13 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'leg') drawLeg(c, q.p[0], q.p[1], 0, 0);
   for (const q of m.parts) if (q.t === 'float') drawFloat(c, q.p[0], q.p[1]);   // поплавок — поверх колеса, иначе его не видно
   for (const e of el) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);   // лебёдка — тоже поверх колеса
+  for (const e of el) if (e.k === 'sensor') drawSensor(c, e.q.p[0], e.q.p[1], e.q.d || 0, opts.sense, opts.guide);   // датчик — тоже
   drawBolts(c, el, hinges, true);
+  for (const q of m.parts) if (q.t === 'servo') drawServo(c, q.p[0], q.p[1], q.d || 0, false);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, tank: 3, rocket: 4, jet: 4, fan: 4, prop: 4, hook: 4, winch: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, tank: 3, rocket: 4, jet: 4, fan: 4, prop: 4, hook: 4, winch: 4, sensor: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -773,7 +818,7 @@ function drawSim(c, S, o) {
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on) });
+    drawElems(c, draw, { fire, t, face, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on), sense: S.sense });
     c.restore();
   }
   for (const s of S.springs) {
@@ -795,10 +840,11 @@ function drawSim(c, S, o) {
   // лебёдка — поверх колёс (в узле колеса её иначе не видно)
   const won = S.winches.some((w) => w.a && w.on);
   for (const { body, draw } of S.bodies) {
-    if (!draw.some((e) => e.k === 'winch')) continue;
+    if (!draw.some((e) => e.k === 'winch' || e.k === 'sensor')) continue;
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
     for (const e of draw) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], won, t);
+    for (const e of draw) if (e.k === 'sensor') drawSensor(c, e.q.p[0], e.q.p[1], e.q.d || 0, S.sense, false);   // датчик — тоже поверх колеса
     c.restore();
   }
   // болты и шарниры — поверх
@@ -808,4 +854,5 @@ function drawSim(c, S, o) {
     drawBolts(c, draw, S.hingeSet);
     c.restore();
   }
+  for (const sv of S.servos) { const p = sv.host.getWorldPoint(sv.lp); drawServo(c, p.x, p.y, sv.q.d || 0, sv.on); }
 }

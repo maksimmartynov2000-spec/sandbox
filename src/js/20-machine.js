@@ -55,7 +55,7 @@ function canPlace(m, part, grid, extra) {
   }
   if (part.t === 'hitch' && m.parts.some((q) => q.t === 'hitch')) return { ok: false, why: 'Сцепка уже есть — она одна на машинку' };
   if (slotAt(m, P.slot, part.p)) {
-    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
+    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Здесь уже есть шарнир или серво', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
     return { ok: false, why };
   }
   return { ok: true };
@@ -131,6 +131,8 @@ function machineBox(m) {
     else if (q.t === 'winch') add(q.p[0], q.p[1], 0.28);
     else if (q.t === 'jet') add(q.p[0], q.p[1], 0.42);
     else if (q.t === 'tank') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'sensor') add(q.p[0], q.p[1], 0.22);
+    else if (q.t === 'servo') add(q.p[0], q.p[1], 0.24);
     else if (q.t === 'leg') { add(q.p[0] - 0.36, q.p[1] - PHYS.legL - 0.08, 0); add(q.p[0] + 0.36, q.p[1], 0); }
     else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
     else if (q.t === 'hook') { add(q.p[0], q.p[1], 0.1); add(q.p[0] - 0.32, q.p[1] - 0.93, 0); add(q.p[0] + 0.32, q.p[1] - 0.93, 0); }   // ящик висит под крюком
@@ -158,7 +160,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'sensor' ? 0.2 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }

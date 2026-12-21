@@ -1,5 +1,5 @@
 // ===================== Уровни =====================
-// Три мира по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js). Уровень:
+// Четыре мира по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js), «Завод» (LEVELS.drive4, LEVELS.auto4 — в 44-levels4.js). Уровень:
 //   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень) | 'drop' (сбросить ящик в корзину, мир 2)
 //     | 'time' (доехать до флага за time секунд) | 'tow' (довезти прицеп за флаг; time — ещё и успеть), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
@@ -26,15 +26,21 @@ const W3_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'w
 const W3_UNLOCK = [[6, ['jet', 'tank']], [11, ['leg']], [66, ['hitch']]];
 function partsFor3(n) { const out = W3_BASE.slice(0, 3); for (const [k, ids] of W3_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W3_BASE.slice(3)); }
 function newAt3(n) { const u = W3_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
+// четвёртый мир «Завод»: серво с первого уровня, в «Автопилоте» — ещё датчики (вместо цветных зон); крыла, шаров и воздушных деталей нет
+const W4_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight', 'rocket', 'hook'];
+const W4_UNLOCK = { drive: [[1, ['servo']], [66, ['hitch']]], auto: [[1, ['sensor', 'servo']], [66, ['hitch']]] };
+function partsFor4(n, mode) { const out = W4_BASE.slice(0, 3); for (const [k, ids] of W4_UNLOCK[mode]) if (n >= k) out.push(...ids); return out.concat(W4_BASE.slice(3)); }
+function newAt4(n, mode) { const u = W4_UNLOCK[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
 // миры: ключ ряда уровней — режим (первый мир) или режим + номер мира (второй, третий)
 const WORLDS = [
   { w: 1, name: 'Мастерская', sub: 'Горки, ямы, тоннели, лёд и прицепы' },
   { w: 2, name: 'Горы', sub: 'Пещеры, ветер, снег, тонкий лёд, ворота, винты и крюки' },
-  { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' }
+  { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' },
+  { w: 4, name: 'Завод', sub: 'Серво, датчики, конвейеры, прессы, лазеры и бункеры' }
 ];
 const wkey = (mode, w) => (w > 1 ? mode + w : mode);
-const keyWorld = (key) => (/[23]$/.test(key) ? +key.slice(-1) : 1);
-const keyMode = (key) => key.replace(/[23]$/, '');
+const keyWorld = (key) => (/[234]$/.test(key) ? +key.slice(-1) : 1);
+const keyMode = (key) => key.replace(/[234]$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -72,13 +78,13 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
-const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [] };
+const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [] };
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || (w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.parts = o.parts || (w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   LEVELS[key].push(lv);
 }
 

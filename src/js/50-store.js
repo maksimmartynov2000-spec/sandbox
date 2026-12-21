@@ -1,8 +1,8 @@
 // ===================== Хранение (только на этом устройстве) =====================
 // Ключи btk:… (на github.io у всех приложений владельца один адрес — ключи не должны пересекаться).
-//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир)
-//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2)
-//   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (второй)
+//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир, …3 — третий)
+//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2, drive3, auto3)
+//   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (второй и третий мир)
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:theme, btk:sound
 const KEY = 'btk:';
@@ -12,7 +12,7 @@ const store = {
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 
-const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2'];
+const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3'];
 function progGet() { const p = store.get('prog', null) || {}; for (const k of PROG_KEYS) if (!p[k] || typeof p[k] !== 'object') p[k] = {}; return p; }
 function starsOf(mode, i) { return progGet()[mode][i] || [0, 0, 0]; }
 // записать звёзды заезда (объединяя с прежними); вернуть, какие звёзды новые

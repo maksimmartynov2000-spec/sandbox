@@ -150,11 +150,38 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2, lv = curLv(), w2 = lv.w === 2;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - 0.5 * cam.s;
-  if (w2) {
+  if (w3) {
+    // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
+    c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
+    const sx = cam.ox * 0.03;
+    c.fillStyle = THEME_COL.star;
+    for (let k = 0; k < 90; k++) {
+      const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678, fx = u - Math.floor(u), fy = v - Math.floor(v);
+      const x = ((fx * (VW + 200) - sx) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = fy * VH * 0.75, r = k % 7 === 0 ? 1.6 : 0.9;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+    const ex = VW * 0.78 - cam.ox * 0.01 % 40, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
+    c.beginPath(); c.arc(ex, ey, er, 0, Math.PI * 2); c.fillStyle = '#3E7CC9'; c.fill();
+    c.save(); c.clip();
+    c.fillStyle = '#6FAE5A'; for (const [a, b, r] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { c.beginPath(); c.ellipse(ex + a * er, ey + b * er, r * er, r * er * 0.7, 0.4, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(ex - 0.1 * er, ey + 0.75 * er, 0.8 * er, 0.18 * er, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.arc(ex + er * 0.55, ey - er * 0.1, er * 1.05, 0, Math.PI * 2); c.fill();
+    c.restore();
+    for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 3, 0.05], [0.32, THEME_COL.far, 2, 0.09]]) {
+      const s = cam.s * 0.6;
+      c.beginPath(); c.moveTo(0, VH);
+      for (let x = -20; x <= VW + 40; x += 10) {
+        const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), sd = Math.sin(Math.floor(u) * 7.31) * 0.5 + 0.5;
+        const cr = f > 0.25 && f < 0.75 ? -Math.sin((f - 0.25) * 2 * Math.PI) * 0.6 * amp * sd : 0;   // чаша кратера с валом
+        c.lineTo(x, base - (amp * (0.6 + 0.4 * Math.cos(u * 1.7)) + cr + 1.2) * s);
+      }
+      c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
+    }
+  } else if (w2) {
     // горы: два ряда острых вершин, у дальних — снег
     for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
       const s = cam.s * 0.6, pts = [];
@@ -190,11 +217,13 @@ function drawScene(cam, t) {
     if (lv.zone) zone(lv.zone, null, (x, y) => boltIcon(c, x, y, 1.1));
     const Z = lv.zones || {};
     for (const z of Z.fan || []) zone(z, ZONE_COL.fan, (x, y) => drawFan(c, x, y, 0, false, 0));
+    for (const z of Z.jet || []) zone(z, ZONE_COL.jet, (x, y) => drawJet(c, x, y, 1, false, 0));
     for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w });
+  drawMoonStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
@@ -228,6 +257,8 @@ function render(now) {
     for (const [x0] of tr.avs) drawAvSign(c, tr, x0);
     drawSnow(c, tr);
     drawLakes(c, tr, t);
+    drawMoonBuild(c, tr, t);
+    drawShade(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -293,7 +324,8 @@ function render(now) {
   for (const G2 of S.geys) drawGeyser(c, G2.x, G2.y, G2.g, S.t);
   for (const a of S.anchors) drawAnchor(c, S.tr, a.x, a.y, a.h, a.used);
   for (const a of S.avs) drawAvSign(c, S.tr, a.x0);
-  for (const st of S.stones) { const p = st.body.getPosition(); drawRock(c, p.x, p.y, st.body.getAngle()); }
+  drawMoonRun(c, S);
+  for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
   drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
@@ -301,16 +333,21 @@ function render(now) {
   drawLakes(c, S.tr, S.t);
   for (const a of S.avs) if (a.front !== null) drawAvalanche(c, S.tr, a.x0, a.front, S.t);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
+  drawShade(c, S.tr);
   if (G.party) drawParty(cam, now);
 }
 
-// уровень на время: в шапке — сколько секунд осталось
+// уровень на время: в шапке — сколько секунд осталось; с двигателями — сколько топлива
 function runTimer(S) {
-  const left = Math.max(0, S.lv.time - (S.state === 'run' ? S.t : S.endT));
-  const txt = `Осталось ${left.toFixed(1)} с из ${S.lv.time}`;
+  const left = S.lv.time ? Math.max(0, S.lv.time - (S.state === 'run' ? S.t : S.endT)) : null;
+  const parts = [];
+  if (left !== null) parts.push(`Осталось ${left.toFixed(1)} с из ${S.lv.time}`);
+  if (S.jets.length) parts.push(`Топливо ${S.fuel.toFixed(1)} с`);
+  if (S.gems && S.gems.length) parts.push(`Образцы ${S.gems.filter((g) => g.got).length} из ${S.gems.length}`);
+  const txt = parts.join(' · ');
   const el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
-  el.classList.toggle('hurry', S.state === 'run' && left < 3);
+  el.classList.toggle('hurry', S.state === 'run' && left !== null && left < 3);
 }
 function loop() {
   if (!G) return;
@@ -329,11 +366,11 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
-        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash' || ev === 'rock' || ev === 'geyser' || ev === 'avalanche' || ev === 'winch') sfx(ev);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash' || ev === 'rock' || ev === 'geyser' || ev === 'avalanche' || ev === 'winch' || ev === 'fuel' || ev === 'gem' || ev === 'meteor' || ev === 'quake' || ev === 'door') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
-      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
-      if (S.lv.time && !G.sbx) runTimer(S);
+      sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.jetOn && S.state === 'run' && S.jets.length > 0) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
+      if ((S.lv.time && !G.sbx) || S.jets.length || (S.gems && S.gems.length)) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {

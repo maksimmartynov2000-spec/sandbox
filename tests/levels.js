@@ -181,6 +181,24 @@ if (!only.length) {
   const lpl = sb('lakepass'), lpL = G.buildTrack(lpl.tr).lifts[0][0], lpW = { lift: [[lpL - 6, lpL - 1.5, 0, 2.4]] }, FHC = M(CARS + '; b 3 0 3 2; q 3 2; P 0 0; P 3 0');
   const Sp1 = run(lpl, FHC, lpW, 90), Sp2 = run(lpl, FHC, {}, 90), Sp3 = run(lpl, M(CARS + '; b 3 0 3 2; q 3 2'), lpW, 90);
   ok(Sp1.state === 'win' && Sp2.state === 'fail' && /шахт/.test(Sp2.why) && Sp3.state !== 'win', 'песочница: «Озёрный перевал» — дождаться площадку, проехать по канату и переплыть озеро на поплавках');
+  // третий мир «Луна»: жёсткий удар, двигатели, тяжёлая аномалия, шлюзы, лунотрясение, своя трасса песочницы
+  {
+    const lv3 = (o) => Object.assign({ w: 3, task: 'flag', lim: 99, W: 12, H: 6, cab: [1, 1] }, o), M3 = G.M3;
+    const drop = lv3({ tr: [['f', 16], ['w', -12], ['f', 30]] });
+    const Sc = run(drop, M3.CAR);
+    ok(Sc.state === 'fail' && /жёсткий/.test(Sc.why) && run(drop, M3.SUSL).state === 'win', 'Луна: без подвески с обрыва — жёсткий удар, с подвеской — доезжает');
+    const pit = lv3({ tr: [['f', 16], ['w', -20], ['f', 30]] }), xj = G.buildTrack(pit.tr.slice(0, 1)).endX;
+    ok(run(pit, M3.JETU, { jet: [[xj + 2, xj + 8]] }).state === 'win' && run(pit, M3.JETU).state !== 'win', 'Луна: в глубокий кратер — только на двигателях вверх');
+    const hg = lv3({ tr: [['f', 14], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 30]] }), ng = lv3({ tr: [['f', 14], ['r', 4, 1.5], ['g', 8, -1.5], ['f', 30]] });
+    ok(run(ng, M3.SUS).state === 'win' && run(hg, M3.SUS).state !== 'win' && run(hg, M3.SUSB).state === 'win', 'Луна: в тяжёлой аномалии прыжок короче — большие колёса долетают');
+    const dr = (T, h) => lv3({ mode: 'auto', tr: [['f', 16], ['D', T, h], ['f', 30]] });
+    const Sd = run(dr(1.5), M3.SUS);
+    ok(run(dr(3), M3.SUS).state === 'win' && Sd.state === 'fail' && /Шлюз/.test(Sd.why) && run(dr(3, 3), M3.ROOF).state !== 'win', 'Луна: шлюз открывается с площадки, закрывается через T секунд; в низкую дверь высокая машинка не проходит');
+    const qk = lv3({ tr: [['f', 16], ['Q', 10, 6, 4], ['f', 30]] }), xq = G.buildTrack(qk.tr.slice(0, 1)).endX;
+    ok(run(qk, M3.SUS, { hold: [[xq - 8, xq - 1, 'q', 0, 2.4, 2.8]] }).state === 'win' && run(qk, M3.SUS).state !== 'win', 'Луна: на трясущемся мосту — дождаться, пока толчки стихнут');
+    const mb = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 3 }, { tr: G.TRACKS.find((t) => t.id === 'moonbase').tr });
+    ok(run(mb, M3.SUS, null, 90).state === 'win' && run(mb, M3.CAR, null, 90).state !== 'win', 'песочница: «Лунная база» — машинка на подвеске проходит, без подвески нет');
+  }
   // с 26-го уровня: тонкий лёд, порывы, ворота с кнопкой, снег
   const thin = lv2({ tr: [['f', 10], ['k', 10, 5], ['f', 14]] });
   const St1 = run(thin, M(CARS)), St2 = run(thin, M(BIGS));
@@ -244,9 +262,9 @@ if (!only.length) {
 }
 
 console.log('Уровни');
-for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
+for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace('2', ''), total = 100;
+  const list = G.LEVELS[key], mode = key.replace(/[23]$/, ''), total = 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
@@ -284,10 +302,10 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
       ok(Sb.state !== 'won' && Sb.state !== 'win', tag + `: «плохая» машинка не проходит (${Sb.state} ${Sb.why || ''})`);
     }
     // мишени стоят сами: машинка на месте, 8 секунд
-    if (lv.w === 2) {
+    if (lv.w >= 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
-      ok(L >= 80 && L <= 150, tag + `: трасса второго мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      ok(L >= 80 && L <= 150, tag + `: трасса ${lv.w === 2 ? 'второго' : 'третьего'} мира 80–150 м (${L.toFixed(0)})`);
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch', 'jet', 'slow', 'stop', 'hold'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');

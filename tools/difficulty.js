@@ -3,14 +3,14 @@
 // Экзамены (25, 50, 75, 100) и первые уровни новинок нарочно выделяются — это не ошибка.
 const G = require('../tests/load.js').load();
 const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
-for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
+for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3']) {
   if (process.argv[2] && process.argv[2] !== key) continue;
-  const mode = key.replace('2', '');
+  const mode = key.replace(/[23]$/, '');
   const R = G.LEVELS[key].map((lv) => {
     const S = G.simRun(lv, lv.ref.m, mode, G.refCtl(lv.ref), 70);
     return { i: lv.i, n: lv.n, T: S.endT, L: G.buildTrack(lv.tr).endX - 12, d: G.mCount(lv.ref.m), lim: lv.lim, intro: !!(lv.nw || lv.hint) };
   });
-  console.log(`\n${mode === 'drive' ? 'Водитель' : 'Автопилот'}${key.endsWith('2') ? ' · Мир 2' : ''}`);
+  console.log(`\n${mode === 'drive' ? 'Водитель' : 'Автопилот'}${/[23]$/.test(key) ? ' · Мир ' + key.slice(-1) : ''}`);
   R.forEach((r, j) => {
     const m = med(R.slice(Math.max(0, j - 4), j + 5).filter((x) => x !== r).map((x) => x.T)), k = (r.T - m) / m;
     const f = k > 0.4 ? '  ↑' : k < -0.4 ? '  ↓' : '';

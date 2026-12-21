@@ -19,6 +19,7 @@ const M3 = (() => {
     JETF: mkM([1, 1], SUSL + '; j 0 1 0; t 4 1'),
     JETF2: mkM([1, 1], SUSL + '; j 0 1 0; t 4 1; t 3 1'),
     JETU: mkM([1, 1], SUSL + UP),
+    JETS: mkM([1, 1], SUS + '; b 0 1 0 2; b 3 1 3 2; j 0 2 1; j 3 2 1; t 2 1'),   // короткая, с двигателями вверх — помещается на платформу
     JETU2: mkM([1, 1], SUSL + UP + '; t 0 1'),
     JETUF: mkM([1, 1], SUSL + UP + '; j 0 1 0'),
     JETUF2: mkM([1, 1], SUSL + UP + '; j 0 1 0; t 4 1'),

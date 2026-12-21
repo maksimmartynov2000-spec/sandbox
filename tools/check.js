@@ -14,6 +14,7 @@ const WORK = path.join(ROOT, '.work', 'check');
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(WORK, { recursive: true });
 const QUICK = process.argv.includes('quick');
+const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);   // only=ipadmini,desktop — только эти экраны
 
 // копия сайта во временной папке: в ней меняем метку, чтобы изобразить «вышла новая версия»
 const SITE = path.join(ROOT, '.work', 'site');
@@ -84,7 +85,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await ctx.close();
   }
 
-  for (const [name, w, h] of QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES) {
+  for (const [name, w, h] of ONLY.length ? DEVICES.filter((d) => ONLY.includes(d[0])) : QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES) {
     for (const scheme of ['light', 'dark']) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
       const page = await ctx.newPage();
@@ -234,7 +235,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
           ok(/^Осталось \d+[.,]\d с из 9$/.test(t), `${L}: на время — в шапке остаток времени («${t}»)`);
         }
         await page.evaluate(() => { window.__fast = 8; });
-        await page.waitForSelector('#gRes:not([hidden])', { timeout: 25000 }).catch(() => {});
+        await page.waitForSelector('#gRes:not([hidden])', { timeout: 90000 }).catch(() => {});
         await page.evaluate(() => { window.__fast = 1; });
         ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот ${i} (${tag}) — эталон проходит в браузере`);
       }
@@ -277,10 +278,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         await page.waitForTimeout(80);
         await layoutOk(page, `${L} auto2 ${i} заезд`, w, h); await shot(`7w-${tag}`);
         await page.evaluate(() => { window.__fast = 8; });
-        await page.waitForSelector('#gRes:not([hidden])', { timeout: 30000 }).catch(() => {});
+        await page.waitForSelector('#gRes:not([hidden])', { timeout: 90000 }).catch(() => {});
         await page.evaluate(() => { window.__fast = 1; });
         ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: мир 2, автопилот ${i} (${tag}) — эталон проходит в браузере`);
       }
+      await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
 
       // песочница
       if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }

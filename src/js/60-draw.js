@@ -153,6 +153,98 @@ function drawFloat(c, x, y) {
   }
   disc(c, x, y, R, null, PAINT.buoyEdge, 0.035); disc(c, x, y, r, null, PAINT.buoyEdge, 0.03);
 }
+// лебёдка: барабан с тросом на раме (узел — в центре)
+function drawWinch(c, x, y, on, t) {
+  rrect(c, x - 0.27, y - 0.24, 0.54, 0.48, 0.07); c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.035; c.stroke();
+  disc(c, x, y, 0.17, PAINT.steel, PAINT.steelEdge, 0.03);
+  c.save(); c.beginPath(); c.arc(x, y, 0.15, 0, Math.PI * 2); c.clip();
+  const sh = on ? (t * 1.6) % 0.08 : 0;
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.02;
+  for (let k = -0.2; k < 0.2; k += 0.08) { c.beginPath(); c.moveTo(x - 0.2, y + k + sh); c.lineTo(x + 0.2, y + k + sh + 0.04); c.stroke(); }
+  c.restore();
+  disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// якорь лебёдки: столбик с кольцом (x, y — кольцо, h — высота столбика)
+function drawAnchor(c, tr, x, y, h, used) {
+  const g = Math.min(y - h, groundAt(tr, x) ?? y - h);   // столбик — от земли (из воды — со дна)
+  c.save(); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x, g); c.lineTo(x, y - 0.1); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.1; c.stroke();
+  c.beginPath(); c.moveTo(x - 0.22, g); c.lineTo(x + 0.22, g); c.lineWidth = 0.08; c.stroke();
+  c.beginPath(); c.arc(x, y, 0.13, 0, Math.PI * 2); c.strokeStyle = used ? PAINT.steelEdge : '#E8B530'; c.lineWidth = 0.06; c.stroke();
+  c.restore();
+}
+// трос лебёдки
+function drawRope(c, a, b) {
+  c.save(); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.strokeStyle = THEME_DARK ? '#C9CED6' : '#3A3F46'; c.lineWidth = 0.045; c.lineCap = 'round'; c.stroke(); c.restore();
+}
+// камнепад: скальный карниз над дорогой (оттуда падают камни) и знак на обочине
+function drawRockfall(c, tr, x, y, H) {
+  const top = y + H + 0.7;
+  c.save();
+  c.beginPath(); c.moveTo(x - 4.5, top + 3); c.lineTo(x - 4.5, top - 0.2); c.lineTo(x - 2, top - 0.5); c.lineTo(x - 0.6, top - 0.9);
+  c.lineTo(x + 0.2, top - 1.0); c.lineTo(x + 0.9, top - 0.7); c.lineTo(x + 1.2, top - 0.2); c.lineTo(x + 0.9, top + 0.3); c.lineTo(x + 1.4, top + 3); c.closePath();
+  c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.08; c.stroke();
+  c.beginPath(); c.moveTo(x - 0.3, top - 0.9); c.lineTo(x - 0.1, top - 0.4); c.lineTo(x - 0.35, top); c.moveTo(x - 2.6, top - 0.4); c.lineTo(x - 2.4, top + 0.2);
+  c.strokeStyle = THEME_COL.rockEdge || '#555'; c.lineWidth = 0.05; c.stroke();
+  const g = groundAt(tr, x - 3) ?? y, sx = x - 3;   // знак «камнепад»
+  c.beginPath(); c.moveTo(sx, g); c.lineTo(sx, g + 1.3); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.stroke();
+  c.beginPath(); c.moveTo(sx, g + 1.85); c.lineTo(sx + 0.36, g + 1.22); c.lineTo(sx - 0.36, g + 1.22); c.closePath();
+  c.fillStyle = '#FFFFFF'; c.fill(); c.strokeStyle = '#D9443A'; c.lineWidth = 0.07; c.lineJoin = 'round'; c.stroke();
+  disc(c, sx - 0.06, g + 1.36, 0.07, '#2F3237'); disc(c, sx + 0.09, g + 1.45, 0.05, '#2F3237'); disc(c, sx + 0.02, g + 1.6, 0.04, '#2F3237');
+  c.restore();
+}
+function drawRock(c, x, y, ang) {
+  const R = PHYS.rockR;
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  c.beginPath(); for (let k = 0; k < 7; k++) { const a = k * Math.PI * 2 / 7, r = R * (0.9 + 0.12 * Math.sin(k * 2.7)); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath();
+  c.fillStyle = THEME_COL.rockEdge || '#6B6F75'; c.fill(); c.strokeStyle = '#2F3237'; c.lineWidth = 0.05; c.stroke();
+  c.beginPath(); c.moveTo(-R * 0.4, R * 0.2); c.lineTo(R * 0.1, R * 0.45); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 0.05; c.stroke();
+  c.restore();
+}
+// гейзер: каменное жерло; перед извержением булькает, во время — столб воды и пара высотой H
+function drawGeyser(c, x, y, g, t) {
+  const P = g[2], ph = ((((t - g[3]) % P) + P) % P), on = ph < GEY_T, pre = P - ph < 0.8, H = g[4];
+  c.save();
+  if (on) {
+    const k = Math.min(1, ph / 0.25) * (ph > GEY_T - 0.3 ? (GEY_T - ph) / 0.3 : 1), top = y + H * k + 0.6;
+    const grd = c.createLinearGradient(0, y, 0, top);
+    grd.addColorStop(0, 'rgba(150,205,235,0.95)'); grd.addColorStop(1, 'rgba(235,245,250,0.25)');
+    c.beginPath(); c.moveTo(x - 0.35, y); c.quadraticCurveTo(x - 0.5, (y + top) / 2, x - 0.9, top);
+    c.lineTo(x + 0.9, top); c.quadraticCurveTo(x + 0.5, (y + top) / 2, x + 0.35, y); c.closePath(); c.fillStyle = grd; c.fill();
+    for (let i = 0; i < 6; i++) { const a = t * 3 + i * 1.7; disc(c, x + Math.sin(a) * 0.9, top - 0.1 + Math.cos(a * 1.3) * 0.35, 0.45 + 0.15 * Math.sin(a * 2), 'rgba(240,246,250,0.55)'); }
+  } else if (pre) {
+    for (let i = 0; i < 3; i++) { const u = ((t * 2 + i / 3) % 1); disc(c, x + (i - 1) * 0.22, y + 0.1 + u * 0.5, 0.08 * (1 - u) + 0.03, 'rgba(235,245,250,0.8)'); }
+  }
+  c.beginPath(); c.moveTo(x - 1, y - 0.05); c.quadraticCurveTo(x - 0.6, y + 0.32, x - 0.3, y + 0.12); c.lineTo(x + 0.3, y + 0.12); c.quadraticCurveTo(x + 0.6, y + 0.32, x + 1, y - 0.05); c.closePath();
+  c.fillStyle = THEME_COL.rockEdge || '#6B6F75'; c.fill();
+  c.beginPath(); c.ellipse(x, y + 0.12, 0.3, 0.07, 0, 0, Math.PI * 2); c.fillStyle = '#2F3237'; c.fill();
+  c.restore();
+}
+// лавина: снежный вал, передний край — front (до x1), за ним — снег до самого начала участка
+// знак «лавиноопасно» перед склоном, где сойдёт лавина
+function drawAvSign(c, tr, x0) {
+  const sx = x0 - 1.2, g = groundAt(tr, sx) ?? 0;
+  c.save();
+  c.beginPath(); c.moveTo(sx, g); c.lineTo(sx, g + 1.3); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.stroke();
+  c.beginPath(); c.moveTo(sx, g + 1.85); c.lineTo(sx + 0.36, g + 1.22); c.lineTo(sx - 0.36, g + 1.22); c.closePath();
+  c.fillStyle = '#FFFFFF'; c.fill(); c.strokeStyle = '#D9443A'; c.lineWidth = 0.07; c.lineJoin = 'round'; c.stroke();
+  c.beginPath(); c.moveTo(sx - 0.24, g + 1.3); c.lineTo(sx + 0.1, g + 1.58); c.lineTo(sx + 0.24, g + 1.3); c.closePath(); c.fillStyle = '#2F3237'; c.fill();
+  disc(c, sx - 0.1, g + 1.52, 0.06, '#2F3237'); disc(c, sx - 0.2, g + 1.43, 0.045, '#2F3237');
+  c.restore();
+}
+function drawAvalanche(c, tr, x0, front, t) {
+  const a = Math.max(x0 - 12, front - 14), n = Math.max(4, Math.ceil((front - a) / 0.35));
+  const gy = (x) => groundAt(tr, x) ?? 0;
+  const hgt = (x) => { const u = (front - x); return u < 0 ? 0 : Math.min(2.6, 0.9 + u * 0.9) * (u < 1.2 ? Math.sqrt(u / 1.2) : 1) + 0.15 * Math.sin(x * 3 + t * 6); };
+  c.save();
+  c.beginPath(); c.moveTo(a, gy(a));
+  for (let k = 0; k <= n; k++) { const x = a + (front - a) * k / n; c.lineTo(x, gy(x) + hgt(x)); }
+  c.lineTo(front + 0.2, gy(front + 0.2));
+  for (let k = n; k >= 0; k--) { const x = a + (front - a) * k / n; c.lineTo(x, gy(x) - 0.1); }
+  c.closePath(); c.fillStyle = THEME_COL.drift || '#fff'; c.fill(); c.strokeStyle = THEME_COL.driftEdge || '#ccd'; c.lineWidth = 0.06; c.stroke();
+  for (let i = 0; i < 7; i++) { const u = ((t * 1.7 + i / 7) % 1), x = front - 0.4 - u * 2.2; disc(c, x + 0.3, gy(x) + hgt(x) + 0.2 + u * 0.7, 0.25 * (1 - u) + 0.08, THEME_COL.drift || '#fff'); }
+  c.restore();
+}
 // ящик на крюке (поменьше обычного груза)
 function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
 function drawWing(c, x, y) {
@@ -445,7 +537,7 @@ function drawCable(c, tr, cb, tro, hp) {
 }
 // озеро: вода поверх дна (рисуется после машинки — она в воде), рябь на поверхности
 function drawLakes(c, tr, t) {
-  for (const [a, b, wy] of tr.lakes || []) {
+  for (const [a, b, wy, u] of tr.lakes || []) {
     let x0 = a, x1 = b;
     while (x0 < b && (groundAt(tr, x0) ?? -99) >= wy) x0 += 0.05;
     while (x1 > a && (groundAt(tr, x1) ?? -99) >= wy) x1 -= 0.05;
@@ -458,6 +550,17 @@ function drawLakes(c, tr, t) {
     c.closePath(); c.fillStyle = PAINT.water; c.fill();
     c.beginPath(); c.moveTo(x0, wy); for (let k = 1; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; c.lineTo(x, k === n ? wy : wave(x)); }
     c.strokeStyle = PAINT.waterTop; c.lineWidth = 0.08; c.lineCap = 'round'; c.stroke();
+    if (u) {   // река: струйки бегут по течению
+      c.strokeStyle = PAINT.waterTop; c.lineWidth = 0.05; c.globalAlpha = 0.8;
+      const step = 1.6, sh = (((t || 0) * u) % step + step) % step;
+      for (let x = x0 + sh; x < x1 - 0.6; x += step) for (const dy of [0.35, 0.95]) {
+        const yy = wy - dy - (Math.floor(x / step) % 2) * 0.2, g = groundAt(tr, x) ?? wy;
+        if (yy < g + 0.15) continue;
+        const L = 0.5 * Math.sign(u);
+        c.beginPath(); c.moveTo(x, yy); c.lineTo(x + L, yy); c.lineTo(x + L * 0.7, yy + 0.1); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
   }
 }
 // глубокий снег: белый пласт поверх дороги — рисуется после машинки, колёса в нём «тонут»
@@ -572,7 +675,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, rocket: 4, fan: 4, prop: 4, hook: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, rocket: 4, fan: 4, prop: 4, hook: 4, winch: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -584,6 +687,7 @@ function drawElems(c, el, opts) {
     else if (e.k === 'fan') drawFan(c, e.q.p[0], e.q.p[1], e.q.d, opts.fan, opts.t || 0);
     else if (e.k === 'prop') drawProp(c, e.q.p[0], e.q.p[1], opts.fan, opts.t || 0);
     else if (e.k === 'hook') drawHook(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);
     else if (e.k === 'umbrella') drawUmbrella(c, e.q.p[0], e.q.p[1]);
     else if (e.k === 'float') drawFloat(c, e.q.p[0], e.q.p[1]);
   }
@@ -629,7 +733,7 @@ function drawSim(c, S, o) {
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face, fan: S.fanOn });
+    drawElems(c, draw, { fire, t, face, fan: S.fanOn, winch: S.winches.some((w) => w.a && w.on) });
     c.restore();
   }
   for (const s of S.springs) {

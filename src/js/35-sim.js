@@ -43,6 +43,8 @@ function machineGeom(m) {
       el.push({ k: 'hook', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] - 0.1, 0.08, 0.16, 0], d: 1 } });
     } else if (q.t === 'float') {
       el.push({ k: 'float', q, nodes: [nkey(q.p[0], q.p[1])], f: { circle: [q.p[0], q.p[1], PHYS.floatR], d: PHYS.floatD } });
+    } else if (q.t === 'winch') {
+      el.push({ k: 'winch', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.26, 0.26, 0], d: PHYS.winchD } });
     } else if (q.t === 'umbrella') {
       el.push({ k: 'umbrella', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.9, 0.9, 0.08, 0], d: PHYS.umbD } });
     }
@@ -55,7 +57,7 @@ function simCreate(lv, m, mode) {
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -131,6 +133,11 @@ function simCreate(lv, m, mode) {
   });
   // канатные дороги: крюк цепляется к канату (каретка едет по канату)
   for (const cb of tr.cables) S.cables.push({ cb, on: null });
+  // камнепад, гейзеры, лавины, якоря
+  for (const [x, y, P, s0, H] of tr.rocks) S.rocks.push({ x, y, P, s: s0, H, n: -1 });
+  for (const g of tr.geysers) S.geys.push({ g, x: g[0], y: g[1], H: g[4], on: false });
+  for (const [x0, x1, v, d] of tr.avs) S.avs.push({ x0, x1, v, d, front: null });
+  for (const [x, y, h] of tr.anchors) S.anchors.push({ x, y, h, used: false });
   // корзина: стенки ловят только сброшенные ящики, машинка проезжает мимо (корзина стоит в стороне от дороги)
   if (lv.basket != null) {
     const gy = groundAt(tr, lv.basket) || 0, b = world.createBody({ position: pl.Vec2(lv.basket, gy) });
@@ -213,6 +220,7 @@ function simCreate(lv, m, mode) {
       if (e.k === 'prop') S.props.push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1] + 0.12), spin: 0 });
       if (e.k === 'umbrella') S.umbs.push({ body, q: e.q, lp: pl.Vec2(e.q.p[0], e.q.p[1] + 0.9) });
       if (e.k === 'hook') S.hooks.push({ body, q: e.q });
+      if (e.k === 'winch') S.winches.push({ body, q: e.q, lp: pl.Vec2(e.q.p[0], e.q.p[1]), a: null, L: 0, on: false });
     }
     compBody.set(r, body);
     S.bodies.push({ body, draw, area: list.reduce((a, e) => a + (e.f.circle ? Math.PI * e.f.circle[2] ** 2 : 4 * e.f.box[2] * e.f.box[3]), 0) });
@@ -396,22 +404,23 @@ function simStep(S, inp) {
   if (S.state !== 'run') gas = 0; // после финиша газа нет, колёса тормозят (simBrake)
   const cx = S.cabPos().x;
   // штучки
-  let gad = false, fan = false, drop = false, pop = false;
+  let gad = false, fan = false, drop = false, pop = false, winch = false;
   if (S.state === 'run') {
     if (S.mode === 'auto') {
       if (!S.zoneOn && (!S.zone || (cx >= S.zone[0] && cx <= S.zone[1]))) { S.zoneOn = true; if (S.rockets.length) S.events.push('zone'); }
       gad = S.zoneOn;
       const Z = S.lv.zones || {}, inZ = (z) => z && cx >= z[0] && cx <= z[1];
       fan = !Z.fan || Z.fan.some(inZ);
+      winch = true;   // лебёдка в автопилоте цепляется сама, как только якорь впереди в пределах троса
       // зона сброса и зона шаров срабатывают по разу, при въезде
       for (const k of ['drop', 'pop']) (Z[k] || []).forEach((z, i) => { if (inZ(z) && !S.zl[k + i]) { S.zl[k + i] = 1; if (k === 'drop') drop = true; else pop = true; } });
     } else {
-      gad = !!inp.gad; fan = !!inp.fan;
+      gad = !!inp.gad; fan = !!inp.fan; winch = !!inp.winch;
       drop = !!inp.drop && !S.inPrev.drop; pop = !!inp.pop && !S.inPrev.pop;   // по нажатию, а не пока держат
     }
   }
   S.inPrev = { drop: !!inp.drop, pop: !!inp.pop };
-  S.fanOn = fan;
+  S.fanOn = fan; S.winchOn = winch;
   if (drop) {
     const h = S.hooks.find((x) => x.joint);
     if (h) {   // отпущенный ящик ловит корзина (пока висит — проходит сквозь её стенки, как и машинка)
@@ -501,6 +510,9 @@ function simStep(S, inp) {
     const v = c.on.tro.getLinearVelocity();
     c.on.tro.applyForceToCenter(pl.Vec2(-v.x * PHYS.cableDrag * S.mass, -v.y * PHYS.cableDrag * S.mass), true);
   }
+  if (S.rocks.length) rockStep(S);
+  if (S.geys.length) geyserStep(S);
+  if (S.winches.length) winchStep(S, winch);
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
@@ -513,6 +525,11 @@ function simStep(S, inp) {
     sc.fall = true; sc.body.setDynamic(); sc.body.setLinearVelocity(planck.Vec2(0, -0.5)); sc.body.setAngularVelocity((sc.x * 7) % 2 > 1 ? 0.8 : -0.8); S.events.push('crumble');
   }
   if (S.cables.length) cableStep(S);
+  // лавина: сходит, когда кабина въехала на участок, и катится, пока не дойдёт до его конца
+  for (const a of S.avs) {
+    if (a.front === null) { if (S.state === 'run' && S.cabPos().x > a.x0) { a.front = a.x0 - a.d; a.t0 = S.t; S.events.push('avalanche'); } continue; }
+    if (a.front < a.x1) a.front = Math.min(a.x1, a.front + a.v * DT);
+  }
   // сломанные стены — на доски
   for (const w of S.walls) if (w.broke && w.body) wallBreak(S, w);
   // тонкий лёд: средний вес за 0,25 с больше порога — трескается
@@ -565,6 +582,8 @@ function simStep(S, inp) {
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
     else if (S.wet > PHYS.drownT) fail(S, 'Машинка утонула');
     else if (S.lifts.length && inShaft(S)) fail(S, 'Машинка провалилась в шахту подъёмника');
+    else if (S.rockHit) fail(S, 'Камень попал в кабину');
+    else if (S.avs.some((a) => a.front !== null && a.front < a.x1 && a.front > c.x - PHYS.avKill)) fail(S, 'Лавина догнала');
     else if (lv.w === 2 && (!lv.task || lv.task === 'flag') && c.x > S.flagX + 8) fail(S, 'Пролетели флаг — надо приземлиться');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
@@ -620,8 +639,8 @@ function waterStep(S, gas) {
       const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, wy = waterAt(S.tr, mx);
       if (wy === null || Math.min(...pts.map((p) => p.y)) >= wy) continue;
       const P = subPoly(pts, wy); if (!P) continue;
-      const at = pl.Vec2(P.x, P.y), v = b.getLinearVelocityFromWorldPoint(at), rho = PHYS.water * (S.floatFx.has(f) ? PHYS.floatK : 1);
-      b.applyForce(pl.Vec2(-PHYS.waterDrag * P.A * v.x, PHYS.g * rho * P.A - PHYS.waterDrag * P.A * v.y), at, true);
+      const at = pl.Vec2(P.x, P.y), v = b.getLinearVelocityFromWorldPoint(at), rho = PHYS.water * (S.floatFx.has(f) ? PHYS.floatK : 1), u = currentAt(S.tr, mx);
+      b.applyForce(pl.Vec2(-PHYS.waterDrag * P.A * (v.x - u), PHYS.g * rho * P.A - PHYS.waterDrag * P.A * v.y), at, true);
       sub += P.A;
     }
     if (sub > 0.05 && !S.splash && (S.bodies.some((x) => x.body === b) || S.wheels.some((x) => x.body === b))) { S.splash = true; S.events.push('splash'); }
@@ -653,6 +672,91 @@ function cableStep(S) {
       c.on = { tro, h };
       S.events.push('click');
       break;
+    }
+  }
+}
+// камнепад: каждые P секунд со скалы падает камень; полежав немного, рассыпается. Камень, задевший кабину, — проигрыш
+function rockStep(S) {
+  const pl = planck, c = S.cabPos();
+  for (const R of S.rocks) {
+    const n = Math.floor((S.t - R.s) / R.P);
+    if (n > R.n && S.t >= R.s) {
+      R.n = n;
+      for (const [dx, dy] of [[-0.55, 0], [0.55, 0.7]]) {   // по два камня: один чуть позже
+        const b = S.world.createDynamicBody({ position: pl.Vec2(R.x + dx, R.y + R.H + dy), angularDamping: 0.3 });
+        b.createFixture(pl.Circle(PHYS.rockR), { density: PHYS.rockD, friction: 0.7, restitution: 0.1, userData: 'rock' });
+        b.setLinearVelocity(pl.Vec2(0, -2)); b.setAngularVelocity(dx > 0 ? -1.5 : 1.5);
+        S.stones.push({ body: b, t0: S.t, R });
+      }
+      if (Math.abs(c.x - R.x) < 25) S.events.push('rock');
+    }
+  }
+  S.stones = S.stones.filter((st) => {
+    const p = st.body.getPosition();
+    if (S.t - st.t0 > 2.2 || p.y < S.tr.killY) { S.world.destroyBody(st.body); return false; }
+    if (S.state === 'run' && st.body.getLinearVelocity().y < -3) {   // падающий камень попал сверху в кабину (лежащий на дороге не считается)
+      const up = S.cab.getWorldVector(planck.Vec2(0, 1)), rx = p.x - c.x, ry = p.y - c.y, h = rx * up.x + ry * up.y, s = Math.abs(rx * up.y - ry * up.x);
+      if (h > 0.2 && h < 0.45 + PHYS.rockR + 0.1 && s < 0.45 + PHYS.rockR * 0.9) S.rockHit = true;
+    }
+    return true;
+  });
+}
+// гейзер: пока бьёт и кабина над ним — машинку (и груз) тянет вверх, к высоте H — слабее
+function geyserStep(S) {
+  const pl = planck, c = S.cabPos();
+  for (const G of S.geys) {
+    const on = geyserOn(G.g, S.t);
+    if (on && !G.on && Math.abs(c.x - G.x) < 25) S.events.push('geyser');
+    G.on = on;
+    if (!on) continue;
+    const bodies = S.bodies.map((b) => b.body).concat(S.wheels.map((w) => w.body), S.skis.map((w) => w.body));
+    if (!bodies.some((b) => Math.abs(b.getPosition().x - G.x) < PHYS.geyW)) continue;   // над струёй — хоть какая-то часть машинки
+    // струя разгоняет кабину ровно настолько, чтобы она долетела примерно до высоты H над жерлом
+    const h = G.y + G.H - c.y;
+    if (h <= 0) continue;
+    const vt = Math.sqrt(2 * PHYS.g * h), vy = S.cab.getLinearVelocity().y;
+    const k = clamp(PHYS.g + 6 * (vt - vy), 0, PHYS.geyA);
+    if (k <= 0) continue;
+    bodies.push(...S.crates, ...S.hooks.filter((hk) => hk.joint).map((hk) => hk.crate));
+    const fx = clamp(3 * (PHYS.geyFx - S.cab.getLinearVelocity().x), 0, 8);   // и относит вперёд — на уступ
+    for (const b of bodies) b.applyForceToCenter(pl.Vec2(b.getMass() * fx, b.getMass() * k), true);
+    for (const b of S.bodies) b.body.setAngularVelocity(b.body.getAngularVelocity() * 0.9);   // в струе машинку не крутит
+  }
+}
+// лебёдка: включена — цепляет трос за ближайший якорь впереди (не дальше PHYS.winchR) и тянет к нему; трос не отпускает назад
+function winchStep(S, on) {
+  const pl = planck;
+  for (const w of S.winches) {
+    const p = w.body.getWorldPoint(w.lp);
+    w.on = on && S.state === 'run';
+    if (!w.a) {
+      if (!w.on) continue;
+      let best = null, bd = PHYS.winchR;
+      for (const a of S.anchors) { if (a.used || a.x < p.x - 0.3) continue; const d = Math.hypot(a.x - p.x, a.y - p.y); if (d < bd) { bd = d; best = a; } }
+      if (!best) continue;
+      w.a = best; best.used = true; w.L = bd; S.events.push('winch');
+    }
+    const a = w.a, dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
+    if (d < 0.4 || p.x > a.x - 0.2) { w.a = null; w.done = (w.done || 0) + 1; S.events.push('click'); continue; }
+    // кабина ниже площадки якоря — трос через край скалы тянет вверх (машинка поднимается по отвесу);
+    // выше — прямо к якорю. Скорость — не больше PHYS.winchV
+    const c = S.cabPos(), v = S.cab.getLinearVelocity(), gy = groundAt(S.tr, a.x) ?? a.y - a.h;
+    let fx, fy;
+    if (c.y < gy + 0.9 && dx > 0.3) {
+      fy = v.y < PHYS.winchV ? PHYS.g + PHYS.winchA * 0.5 : PHYS.g;
+      fx = v.x < 0.6 ? PHYS.winchA * 0.4 : 0;
+    } else {
+      const ux = dx / d, uy = dy / d, va = v.x * ux + v.y * uy;
+      const k = va < PHYS.winchV ? PHYS.winchA : PHYS.g * Math.max(0, uy);
+      fx = k * ux; fy = k * uy;
+    }
+    if (!w.on) { fx = 0; fy = 0; }
+    w.L = Math.min(w.L, d);
+    if (d > w.L + 0.05) { const T = 40 * (d - w.L); fx += (dx / d) * T; fy += (dy / d) * T; }   // трос натянут: назад не пускает
+    const F = Math.hypot(fx, fy) * S.mass, ux = fx * S.mass / (F || 1), uy = fy * S.mass / (F || 1);
+    if (F > 0) {   // тянет всю машинку целиком (колёса тоже), без рывка за один угол
+      const parts = S.bodies.map((b) => b.body).concat(S.wheels.map((q) => q.body), S.skis.map((q) => q.body));
+      for (const b of parts) b.applyForceToCenter(pl.Vec2(F * ux * b.getMass() / S.mass, F * uy * b.getMass() / S.mass), true);
     }
   }
 }
@@ -723,7 +827,7 @@ function refCtl(ref) {
   const st = { d: 0, p: 0 };
   return (S) => {
     const x = S.cabPos().x, inR = (r) => !!(r && r.some(([a, b]) => x >= a && x <= b));
-    const o = { gas: 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), drop: false, pop: false };
+    const o = { gas: 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), winch: inR(ref && ref.winch), drop: false, pop: false };
     // нажатие: одна позиция — один шаг «нажато», следующий — «отпущено»
     for (const [k, list] of [['d', 'drop'], ['p', 'pop']]) {
       const L = (ref && ref[list]) || [];
@@ -746,6 +850,14 @@ function refCtl(ref) {
       let okl = true;
       for (let dt = 0; dt <= need + 1e-6; dt += 0.1) if (liftY(L.L, S.t + dt) > L.y0 + 0.02) { okl = false; break; }
       if (okl) { st['l' + i] = 1; return; }
+      o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
+    });
+    // камнепад: ref.rock — [x0, x1, i, a]: на x0…x1 стоять, пока после очередного камня i-й скалы не пройдёт a секунд (камень пролетел)
+    (ref && ref.rock || []).forEach(([a, b, ri, after], i) => {
+      const R = S.rocks[ri];
+      if (!R || st['r' + i] || x < a || x > b) return;
+      const ph = (((S.t - R.s) % R.P) + R.P) % R.P;
+      if (ph >= after && ph < after + 0.3) { st['r' + i] = 1; return; }
       o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
     });
     return o;

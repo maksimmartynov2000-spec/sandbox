@@ -195,12 +195,38 @@ if (!only.length) {
   ok(G.onSnow(G.buildTrack(snow.tr), G.buildTrack(snow.tr).snow[0][0] + 1) && run(snow, M(BIGS)).state === 'win' && run(snow, M(CARS)).state !== 'win', 'в глубоком снегу маленькие колёса вязнут, большие проезжают');
   const gl = G.LEVELS.drive2.find((l) => l.n === 'Порывы');
   ok(gl && G.simRun(gl, gl.ref.m, 'drive', G.refCtl(gl.ref), 70).state === 'win' && G.simRun(gl, gl.ref.m, 'drive', G.refCtl({ m: gl.ref.m }), 70).state !== 'win', '«Порывы»: эталон, который ждёт затишья, проходит, без ожидания — нет');
+  // с 51-го уровня: подъёмники, осыпь, лыжи, канатная дорога, озеро и поплавки
+  ok(G.placePart(M(CARS), { t: 'ski', p: [1, 1] }, tg).ok && G.placePart(M(CARS), { t: 'float', p: [1, 1] }, tg).ok, 'лыжа и поплавок ставятся в узел');
+  const sk = M('b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0');
+  ok(!G.placePart(sk, { t: 'motor', p: [0, 0] }, tg).ok, 'мотор на лыжу не ставится');
+  const LP = [0, 6, 1, 4, 10, 0];
+  ok(G.liftY(LP, 1) === 1 && G.liftY(LP, 6) === 4 && G.liftY(LP, 11) === 1 && G.liftY(LP, 4) > 1 && G.liftY(LP, 4) < 4 && G.liftY([0, 6, 1, 4, 0, 0], 6) === 1,
+    'подъёмник по кругу: внизу, подъём, наверху, спуск; без периода стоит внизу');
+  const call = lv2({ mode: 'auto', tr: [['f', 14], ['e', 6, 3], ['f', 16]] });
+  const Sc = run(call, M(CARS));
+  ok(Sc.state === 'win' && Sc.lifts[0].st === 'down', 'подъёмник по вызову поднимает заехавшую машинку и возвращается вниз');
+  const lf = G.LEVELS.drive2.find((l) => l.n === 'Подъёмник');
+  const Sl = G.simRun(lf, lf.ref.m, 'drive', G.refCtl({ m: lf.ref.m }), 70);
+  ok(Sl.state === 'fail' && /шахт/.test(Sl.why) && G.simRun(lf, lf.ref.m, 'drive', G.refCtl(lf.ref), 70).state === 'win', '«Подъёмник»: не дождался площадки — в шахту, дождался — проехал');
+  const scr = lv2({ tr: [['f', 16], ['z', 10, 0.45, 6], ['f', 12]] });
+  const Sz1 = run(scr, M(BIGS)), Sz2 = run(scr, M(CARS));
+  ok(Sz1.state === 'win' && Sz1.scree.some((x) => x.fall) && Sz2.state !== 'win', 'осыпь рушится под колёсами: быстрая машинка проскакивает, медленная падает');
+  const snw = lv2({ tr: [['f', 10], ['n', 14], ['n', 12, 4], ['n', 14], ['n', 10, -3], ['n', 10, 4], ['n', 10], ['f', 12]] });
+  const SLED = M('b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0; f 1 1 0');
+  const Sk1 = run(snw, SLED, { fan: [[0, 99]] }, 70), Sk2 = run(snw, M(BIGS + '; f 1 1 0'), { fan: [[0, 99]] }, 70);
+  ok(Sk1.state === 'win' && Sk2.state === 'win' && Sk1.endT < Sk2.endT * 0.8, `по глубокому снегу сани на лыжах быстрее колёс (${Sk1.endT.toFixed(1)} с против ${Sk2.endT.toFixed(1)} с)`);
+  const lake = lv2({ tr: [['f', 14], ['a', 20, 3], ['f', 14]] });
+  const Sa1 = run(lake, M(CARS + '; P 0 0; P 3 0')), Sa2 = run(lake, M(CARS)), Sa3 = run(lake, M(CARS + '; b 0 0 0 1; b 3 0 3 1; P 0 1; P 3 1'));
+  ok(Sa1.state === 'win' && Sa2.state === 'fail' && /утонул/.test(Sa2.why) && Sa3.state !== 'win', 'озеро: на низких поплавках машинка плывёт и гребёт колёсами, без них и с высокими — тонет');
+  const cab = lv2({ tr: [['f', 16], ['q', 14, -2, 3.5], ['f', 16]] });
+  const Sq1 = run(cab, M(CARS + '; b 3 0 3 2; q 3 2')), Sq2 = run(cab, M(CARS + '; b 3 0 4 1; q 4 1')), Sq3 = run(cab, M(CARS));
+  ok(Sq1.state === 'win' && Sq1.cables[0].done && Sq2.state !== 'win' && Sq3.state !== 'win', 'канатная дорога: высокий крюк цепляется и везёт, низкий не достаёт, без крюка — в пропасть');
 }
 
 console.log('Уровни');
 for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace('2', ''), total = key.endsWith('2') ? 50 : 100;
+  const list = G.LEVELS[key], mode = key.replace('2', ''), total = key.endsWith('2') ? 75 : 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
@@ -241,7 +267,7 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2']) {
     if (lv.w === 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
       ok(L >= 80 && L <= 150, tag + `: трасса второго мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');

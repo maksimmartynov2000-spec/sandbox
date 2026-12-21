@@ -219,7 +219,11 @@ function render(now) {
     for (const [x0, x1, y] of tr.thin) drawThin(c, x0, x1, y, 0);
     for (const [x, y] of tr.buttons) drawButton(c, x, y, false);
     for (const [x, y, h] of tr.gates) drawGate(c, x, y, h, 0);
+    for (const L of tr.lifts) drawLift(c, L, liftY(L, 0));
+    for (const [x0, x1, y, , n] of tr.scree) { const w = (x1 - x0) / n; for (let k = 0; k < n; k++) drawScree(c, x0 + (k + 0.5) * w, y - 0.25, 0, w / 2 - 0.02, 0); }
+    for (const cb of tr.cables) drawCable(c, tr, cb);
     drawSnow(c, tr);
+    drawLakes(c, tr, t);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -278,8 +282,13 @@ function render(now) {
   for (const d of S.shards) drawShard(c, d.body, d.hw);
   for (const bt of S.buttons) drawButton(c, bt.x, bt.y, bt.on);
   for (const g of S.gates) drawGate(c, g.x, g.y, g.h, g.rise);
-  drawSim(c, S);
+  for (const L of S.lifts) drawLift(c, L.L, L.body.getPosition().y + 0.15);
+  for (const sc of S.scree) { const p = sc.body.getPosition(); drawScree(c, p.x, p.y, sc.body.getAngle(), sc.hw, sc.touch === null ? 0 : (S.t - sc.touch) / sc.T); }
+  for (const cb of S.cables) drawCable(c, S.tr, cb.cb, cb.on && cb.on.tro.getPosition(), cb.on && cb.on.h.body.getWorldPoint(planck.Vec2(cb.on.h.q.p[0], cb.on.h.q.p[1])));
+  drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
+  drawSkis(c, S);
+  drawLakes(c, S.tr, S.t);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
 }
@@ -309,7 +318,7 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
-        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate') sfx(ev);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));

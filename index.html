@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-21·a7c8533a">
-<meta name="app-version" content="11">
+<meta name="app-build" content="2026-12-21·4339dab7">
+<meta name="app-version" content="12">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -430,6 +430,8 @@ const PARTS = {
   prop: { name: 'Винт', kind: 'node', slot: 'gad', about: 'Пропеллер: пока включён, тянет машинку вверх. Два винта поднимут лёгкую машинку. Включается вместе с вентиляторами.' },
   hook: { name: 'Крюк', kind: 'node', slot: 'gad', about: 'Держит ящик под собой. «Сброс» отпускает ящики по одному — сначала передний.' },
   umbrella: { name: 'Зонт', kind: 'node', slot: 'gad', about: 'Всегда раскрыт: тормозит падение, а восходящий поток ловит, как парус.' },
+  ski: { name: 'Лыжа', kind: 'node', slot: 'wheel', about: 'Скользит по снегу и льду почти без трения и не вязнет в сугробах. По камню едет туго. Мотор на лыжу не ставится — толкайте вентилятором или ракетой.' },
+  float: { name: 'Поплавок', kind: 'node', slot: 'gad', about: 'Лёгкий и держит на воде. Колёса с мотором в воде гребут, как лопасти. Два-три поплавка удержат машинку на плаву.' },
   hitch: { name: 'Сцепка', kind: 'node', slot: 'tow', about: 'Крюк для прицепа: ставится сзади на балку или раму, прицеп цепляется к нему и поворачивается вокруг него. Одна на машинку.' }
 };
 const PART_IDS = Object.keys(PARTS);
@@ -459,7 +461,13 @@ const PHYS = {
   thinT: 0.25, thinFr: 0.5,         // тонкий лёд: толщина плиты, трение
   snowF0: 14, snowK: 6, snowP: 1.6, // снег: сопротивление колесу (Н, при радиусе 1 м; меньше колесо — больше в r^-snowP раз) и вязкость (Н на м/с)
   gateV: 2.5,                      // ворота поднимаются (м/с)
-  windBalloon: 0.6                 // ветер и восходящий поток: шар ловит их, как столько м² деталей
+  windBalloon: 0.6,                // ветер и восходящий поток: шар ловит их, как столько м² деталей
+  skiD: 1, skiFr: 0.25, skiIce: 0.03, skiK: 1, // лыжа: плотность, трение по камню и по снегу (льду), сопротивление снега (Н на м/с)
+  floatR: 0.42, floatD: 0.15,      // поплавок: радиус, плотность
+  water: 0.75, floatK: 7,          // вода: выталкивает детали как жидкость такой плотности, поплавок — в floatK раз сильнее
+  waterDrag: 3, paddle: 7,         // вода: сопротивление (Н на м/с на м² под водой), колесо с мотором гребёт с такой силой
+  drownT: 1.2,                     // кабина под водой дольше — машинка утонула
+  cableDrag: 0.6, cableBand: 0.8   // канатная дорога: трение каретки (Н на м/с на кг); крюк цепляется, если канат над ним не выше чем на столько
 };
 
 /* ===== js/20-machine.js ===== */
@@ -511,7 +519,9 @@ function canPlace(m, part, grid, extra) {
   }
   if (!inNode(part.p)) return { ok: false, why: 'За пределами сетки' };
   if (part.t === 'motor') {
-    if (!slotAt(m, 'wheel', part.p)) return { ok: false, why: 'Мотор ставится на колесо' };
+    const w = slotAt(m, 'wheel', part.p);
+    if (!w) return { ok: false, why: 'Мотор ставится на колесо' };
+    if (w.t === 'ski') return { ok: false, why: 'Мотор не ставится на лыжу — только на колесо' };
     if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
     return { ok: true };
   }
@@ -586,6 +596,8 @@ function machineBox(m) {
     else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'ski') { add(q.p[0] - 0.8, q.p[1] - 0.51, 0); add(q.p[0] + 1.05, q.p[1], 0); }
+    else if (q.t === 'float') add(q.p[0], q.p[1], PHYS.floatR);
     else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
     else if (q.t === 'fan') add(q.p[0], q.p[1], 0.32);
     else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
@@ -614,7 +626,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }
@@ -688,10 +700,17 @@ function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab, trl: lv.trailer
 //   ['o']             кнопка на земле: её нажимает сброшенный ящик (или ящик из стопки); карандаш не двигается
 //   ['d', h]          ворота: открывает кнопка с тем же номером (первая — первые). Под пещерой — до потолка, иначе высотой h; карандаш не двигается
 //   ['n', L, dh]      глубокий снег: L метров (подъём или спуск на dh), колёса вязнут — маленькие сильнее
+// Второй мир, уровни 51–75:
+//   ['e', L, dh, P, s] подъёмник: шахта шириной L, дальше земля выше на dh. Площадка ходит вверх-вниз: P — период (стоит внизу 0,3P,
+//                     едет вверх 0,2P, стоит вверху 0,3P, едет вниз 0,2P; s — сдвиг, с). P = 0 — по вызову: поднимается, когда на площадке кабина
+//   ['z', L, T, n]    осыпь: мост над пропастью из n каменных плит; плита обваливается через T секунд после того, как её коснулись
+//   ['q', L, dh, h]   канатная дорога над пропастью шириной L (дальше земля выше на dh): канат от 3 м до пропасти до 3 м после неё,
+//                     на высоте h над землёй (по умолчанию 3,5); крюк, который подъехал под канат, цепляется и едет по нему
+//   ['a', L, D]       горное озеро длиной L и глубиной D: берег вниз за 2 м, дно, пологий выход на берег за 6 м; вода на 0,25 м ниже берега
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -724,11 +743,20 @@ function buildTrack(ops) {
     else if (c === 'd') { const ry = roofAt({ roofs }, x); gates.push([r3(x), r3(y), r3(ry !== null ? ry - y : (a || 4))]); }
     else if (c === 'n') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); snow.push([r3(x0), r3(x)]); }
     else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
-    else if (c === 'g' || c === 'k') {
+    else if (c === 'a') {
+      const x0 = x, y0 = y;
+      curve(2, (t) => -b * (1 - Math.cos(Math.PI * t)) / 2); pt(x + a - 8, y); curve(6, (t) => b * (1 - Math.cos(Math.PI * t)) / 2);
+      lakes.push([r3(x0), r3(x), r3(y0 - 0.25)]);
+    }
+    else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q') {
+      const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
+      if (c === 'e') lifts.push([r3(x), r3(x + a), r3(y), r3(y + dy), n || 0, op[4] || 0]);
+      if (c === 'z') scree.push([r3(x), r3(x + a), r3(y), b, n || Math.max(2, Math.round(a / 1.5))]);
+      if (c === 'q') { const h = n || 3.5; cables.push([r3(x - 3), r3(y + h), r3(x + a + 3), r3(y + dy + h)]); }
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
-      x += a; y += c === 'k' ? 0 : (b || 0);
+      x += a; y += dy;
       cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]];
     }
   }
@@ -738,7 +766,7 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -754,6 +782,20 @@ function windAt(tr, x, y, t) {
   for (const [a, b, wx, wy, top, P, s] of tr.winds || []) if (x >= a && x <= b) { const k = (y == null ? 1 : clamp((top - y) / 2, 0, 1)) * gustK(P, s, t); fx += wx * k; fy += wy * k; }
   return [fx, fy];
 }
+// подъёмник [x0, x1, y0, y1, P, s]: где верх площадки в момент t (по расписанию; у подъёмника по вызову — внизу)
+function liftY(L, t) {
+  const [, , y0, y1, P, s] = L;
+  if (!P || t == null) return y0;
+  const ph = ((((t - (s || 0)) % P) + P) % P) / P, e = (u) => (1 - Math.cos(Math.PI * u)) / 2;
+  if (ph < 0.3) return y0;
+  if (ph < 0.5) return y0 + (y1 - y0) * e((ph - 0.3) / 0.2);
+  if (ph < 0.8) return y1;
+  return y1 + (y0 - y1) * e((ph - 0.8) / 0.2);
+}
+// вода в точке x: уровень воды (или null)
+function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
+// канат [ax, ay, bx, by]: высота в точке x
+const cableY = (cb, x) => cb[1] + (cb[3] - cb[1]) * (x - cb[0]) / (cb[2] - cb[0]);
 // в снегу ли точка x
 function onSnow(tr, x) { for (const [a, b] of tr.snow || []) if (x >= a && x <= b) return true; return false; }
 // на льду ли точка x
@@ -816,6 +858,8 @@ function machineGeom(m) {
       el.push({ k: 'prop', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.12, 0.55, 0.05, 0], d: PHYS.fanD } });
     } else if (q.t === 'hook') {
       el.push({ k: 'hook', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] - 0.1, 0.08, 0.16, 0], d: 1 } });
+    } else if (q.t === 'float') {
+      el.push({ k: 'float', q, nodes: [nkey(q.p[0], q.p[1])], f: { circle: [q.p[0], q.p[1], PHYS.floatR], d: PHYS.floatD } });
     } else if (q.t === 'umbrella') {
       el.push({ k: 'umbrella', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.9, 0.9, 0.08, 0], d: PHYS.umbD } });
     }
@@ -828,11 +872,11 @@ function simCreate(lv, m, mode) {
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
-  const ground = world.createBody();
+  const ground = world.createBody(); S.ground = ground;
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
   // потолки тоннелей — толстые плиты над дорогой
   for (const [x0, x1, y0, y1] of tr.roofs) ground.createFixture(pl.Polygon([pl.Vec2(x0, y0), pl.Vec2(x1, y1), pl.Vec2(x1, y1 + ROOF_T), pl.Vec2(x0, y0 + ROOF_T)]), { friction: 0.4, userData: 'roof' });
@@ -879,6 +923,31 @@ function simCreate(lv, m, mode) {
     S.gates.push({ body: b, x, y, h, open: false, rise: 0 });
   }
   for (const [x, y] of tr.buttons) S.buttons.push({ x, y, on: false, t: 0 });
+  // подъёмники: площадка во всю ширину шахты, ходит по расписанию или по вызову
+  for (const L of tr.lifts) {
+    const [x0, x1, y0, y1, P] = L, hw = (x1 - x0) / 2 - 0.05, y = liftY(L, 0);
+    const b = world.createKinematicBody({ position: pl.Vec2((x0 + x1) / 2, y - 0.15) });
+    b.createFixture(pl.Box(hw, 0.15), { friction: 0.9, userData: 'lift' });
+    S.lifts.push({ body: b, L, x0, x1, y0, y1, P, y, st: 'down', t: 0, on: 0 });
+  }
+  // осыпь: каменные плиты; плита обваливается через T секунд после первого касания
+  for (const [x0, x1, y, T, n] of tr.scree) {
+    const w = (x1 - x0) / n;
+    for (let k = 0; k < n; k++) {
+      const b = world.createBody({ position: pl.Vec2(x0 + (k + 0.5) * w, y - 0.25) });
+      b.createFixture(pl.Box(w / 2 - 0.02, 0.25), { density: 2, friction: 0.8, userData: 'scree', filterCategoryBits: 0x0020, filterMaskBits: 0xFFDF });   // плиты друг за друга не цепляются
+      S.scree.push({ body: b, x: x0 + (k + 0.5) * w, y, hw: w / 2 - 0.02, T, touch: null, fall: false });
+    }
+  }
+  if (S.scree.length) world.on('begin-contact', (ct) => {
+    for (const [f, o] of [[ct.getFixtureA(), ct.getFixtureB()], [ct.getFixtureB(), ct.getFixtureA()]]) {
+      if (f.getUserData() !== 'scree') continue;
+      const u = o.getUserData(); if (u === 'ground' || u === 'scree' || u === 'debris') continue;
+      const sc = S.scree.find((x) => x.body === f.getBody()); if (sc && sc.touch === null) sc.touch = S.t;
+    }
+  });
+  // канатные дороги: крюк цепляется к канату (каретка едет по канату)
+  for (const cb of tr.cables) S.cables.push({ cb, on: null });
   // корзина: стенки ловят только сброшенные ящики, машинка проезжает мимо (корзина стоит в стороне от дороги)
   if (lv.basket != null) {
     const gy = groundAt(tr, lv.basket) || 0, b = world.createBody({ position: pl.Vec2(lv.basket, gy) });
@@ -889,6 +958,22 @@ function simCreate(lv, m, mode) {
   world.on('begin-contact', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
     if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) S.cargoHit = true;
+  });
+  // лыжи: по снегу, льду и тонкому льду почти без трения, по камню — туго
+  if (m.parts.some((q) => q.t === 'ski')) world.on('pre-solve', (ct) => {
+    const fa = ct.getFixtureA(), fb = ct.getFixtureB(), a = fa.getUserData(), b = fb.getUserData();
+    if (a !== 'ski' && b !== 'ski') return;
+    const o = a === 'ski' ? b : a;
+    const wm = ct.getWorldManifold(null), x = wm && wm.points && wm.points.length ? wm.points[0].x : fa.getBody().getPosition().x;
+    ct.setFriction(S.braking ? 1 : o === 'thin' || o === 'scree' || ((o === 'ground') && (onSnow(tr, x) || onIce(tr, x))) ? PHYS.skiIce : PHYS.skiFr);
+  });
+  // стенки шахты подъёмника гладкие: колёса не карабкаются по ним, пока площадка едет
+  if (tr.lifts.length) world.on('pre-solve', (ct) => {
+    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
+    if (a !== 'ground' && b !== 'ground') return;
+    const wm = ct.getWorldManifold(null); if (!wm || !wm.points || !wm.points.length) return;
+    const p = wm.points[0];
+    for (const [x0, x1, y0, y1] of tr.lifts) if ((Math.abs(p.x - x1) < 0.12 && p.y < y1 - 0.08) || (Math.abs(p.x - x0) < 0.12 && p.y < y0 - 0.08)) { ct.setFriction(0); return; }
   });
   // лёд: на нём почти нет трения
   if (tr.ice.length) world.on('pre-solve', (ct) => {
@@ -934,8 +1019,9 @@ function simCreate(lv, m, mode) {
     const body = world.createDynamicBody({ position: W(0, 0), angularDamping: 0.05 });
     const draw = [];
     for (const e of list) {
-      const [cx, cy, hx, hy, a] = e.f.box;
-      body.createFixture(pl.Box(hx, hy, pl.Vec2(cx, cy), a), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF));
+      if (e.f.circle) { const [cx, cy, r] = e.f.circle; S.floatFx.add(body.createFixture(pl.Circle(pl.Vec2(cx, cy), r), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF))); }
+      else { const [cx, cy, hx, hy, a] = e.f.box; body.createFixture(pl.Box(hx, hy, pl.Vec2(cx, cy), a), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF)); }
+      if (e.k === 'float') S.floats.push({ body, q: e.q });
       draw.push(e);
       if (e.k === 'cab') S.cab = body;
       if (e.k === 'rocket') S.rockets.push({ body, q: e.q, fuel: PHYS.rocketFuel, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]) });
@@ -946,7 +1032,7 @@ function simCreate(lv, m, mode) {
       if (e.k === 'hook') S.hooks.push({ body, q: e.q });
     }
     compBody.set(r, body);
-    S.bodies.push({ body, draw, area: list.reduce((a, e) => a + 4 * e.f.box[2] * e.f.box[3], 0) });
+    S.bodies.push({ body, draw, area: list.reduce((a, e) => a + (e.f.circle ? Math.PI * e.f.circle[2] ** 2 : 4 * e.f.box[2] * e.f.box[3]), 0) });
   }
   const nodeBodies = (k) => {
     const list = byNode.get(k) || [];
@@ -973,6 +1059,20 @@ function simCreate(lv, m, mode) {
     if (host) w.joint = world.createJoint(pl.RevoluteJoint({ enableMotor: false, maxMotorTorque: P.torque, motorSpeed: 0 }, host, body, W(q.p[0], q.p[1])));
     wheelAt.set(k, w);
     S.wheels.push(w);
+  }
+  // лыжи: отдельная планка на оси в своём узле, качается вслед за склоном (±0,35 рад); только на пружине — подвеска, как у колеса
+  for (const q of m.parts) {
+    if (q.t !== 'ski') continue;
+    const k = nkey(q.p[0], q.p[1]);
+    const body = world.createDynamicBody({ position: W(q.p[0], q.p[1]), angularDamping: 2 });
+    // полоз — ряд маленьких кругов (гладко проходит стыки плит и изломы склона), нос загнут вверх
+    for (let k = 0; k < 6; k++) body.createFixture(pl.Circle(pl.Vec2(-0.68 + k * 0.3, -0.43), 0.08), Object.assign({ density: PHYS.skiD * 3, friction: PHYS.skiFr, restitution: 0.02, userData: 'ski' }, MF));
+    body.createFixture(pl.Circle(pl.Vec2(0.98, -0.33), 0.08), Object.assign({ density: PHYS.skiD, friction: PHYS.skiFr, userData: 'ski' }, MF));
+    const w = { body, q, r: 0.5, motor: false, joint: null, P: PHYS.wheel, k, ski: true };
+    const host = nodeBodies(k)[0];
+    if (host) w.joint = world.createJoint(pl.RevoluteJoint({ enableLimit: true, lowerAngle: -0.35, upperAngle: 0.35 }, host, body, W(q.p[0], q.p[1])));
+    wheelAt.set(k, w);
+    S.skis.push(w);
   }
   // пружины: колесо только на пружине — подвеска (ходит вдоль пружины), иначе — мягкая связь
   const endOf = (p) => { const k = nkey(p[0], p[1]); const b = nodeBodies(k)[0]; if (b) return { body: b }; const w = wheelAt.get(k); return w ? { body: w.body, wheel: w } : null; };
@@ -1081,6 +1181,7 @@ function simCreate(lv, m, mode) {
     const gy = groundAt(tr, lv.star[0]);
     S.star = { x: lv.star[0], y: (gy === null ? 0 : gy) + lv.star[1] };
   }
+  S.mass = S.bodies.reduce((a, b) => a + b.body.getMass(), 0) + S.wheels.concat(S.skis).reduce((a, w) => a + w.body.getMass(), 0);
   S.zone = lv.zone || null;
   S.cabLP = pl.Vec2(m.cab[0] + 0.5, m.cab[1] + 0.5);
   S.cabPos = () => S.cab.getWorldPoint(S.cabLP);
@@ -1203,7 +1304,20 @@ function simStep(S, inp) {
     const vx = w.body.getLinearVelocity().x, k = Math.pow(w.r, -PHYS.snowP);
     w.body.applyForceToCenter(pl.Vec2(-k * (PHYS.snowF0 * clamp(vx / 0.25, -1, 1) + PHYS.snowK * vx), 0), true);
   }
+  // лыжи в снегу и на льду: лёгкое сопротивление (иначе с вентилятором разгоняются без предела)
+  for (const w of S.skis) {
+    const p = w.body.getPosition();
+    if (!onSnow(S.tr, p.x) && !onIce(S.tr, p.x)) continue;
+    const g = groundAt(S.tr, p.x); if (g === null || p.y - 0.5 - g > 0.15) continue;
+    w.body.applyForceToCenter(pl.Vec2(-PHYS.skiK * w.body.getLinearVelocity().x, 0), true);
+  }
   for (const th of S.thin) th.J = 0;
+  if (S.lifts.length) liftStep(S);
+  if (S.tr.lakes.length) waterStep(S, gas);
+  for (const c of S.cables) if (c.on) {   // каретка на канате: трение
+    const v = c.on.tro.getLinearVelocity();
+    c.on.tro.applyForceToCenter(pl.Vec2(-v.x * PHYS.cableDrag * S.mass, -v.y * PHYS.cableDrag * S.mass), true);
+  }
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
@@ -1211,6 +1325,11 @@ function simStep(S, inp) {
   S.world.step(DT, 8, 3);
   S.t += DT;
   for (const h of S.hooks) if (!h.joint) { const v = h.crate.getLinearVelocity(); h.rest = Math.hypot(v.x, v.y) < 0.15 ? (h.rest || 0) + DT : 0; }
+  // осыпь: плиты, которых коснулись T секунд назад, падают
+  for (const sc of S.scree) if (!sc.fall && sc.touch !== null && S.t - sc.touch > sc.T) {
+    sc.fall = true; sc.body.setDynamic(); sc.body.setLinearVelocity(planck.Vec2(0, -0.5)); sc.body.setAngularVelocity((sc.x * 7) % 2 > 1 ? 0.8 : -0.8); S.events.push('crumble');
+  }
+  if (S.cables.length) cableStep(S);
   // сломанные стены — на доски
   for (const w of S.walls) if (w.broke && w.body) wallBreak(S, w);
   // тонкий лёд: средний вес за 0,25 с больше порога — трескается
@@ -1239,6 +1358,7 @@ function simStep(S, inp) {
   if (S.star && !S.picked && S.state !== 'fail' && simTouchesStar(S)) { S.picked = true; S.events.push('star'); }
 
   const c = S.cabPos();
+  if (S.tr.lakes.length) { const wy = waterAt(S.tr, c.x); S.wet = wy !== null && c.y < wy - 0.3 ? S.wet + DT : 0; }
   // стекло на прицепе бьётся от тряски платформы: скачки её вертикальной скорости за 3 шага в сумме больше PHYS.trailer.jolt.
   // Колёса прицепа на пружинах тряску гасят (так стекло считается по платформе, а не по случайным подскокам самого стекла)
   if (S.trl && S.lv.load === 'glass') for (const sec of S.trl.secs) {
@@ -1260,6 +1380,8 @@ function simStep(S, inp) {
     if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
+    else if (S.wet > PHYS.drownT) fail(S, 'Машинка утонула');
+    else if (S.lifts.length && inShaft(S)) fail(S, 'Машинка провалилась в шахту подъёмника');
     else if (lv.w === 2 && (!lv.task || lv.task === 'flag') && c.x > S.flagX + 8) fail(S, 'Пролетели флаг — надо приземлиться');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
@@ -1270,6 +1392,91 @@ function simStep(S, inp) {
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
+}
+// подъёмники: по расписанию — liftY; по вызову — ждёт внизу, пока на площадке кабина, едет вверх, ждёт, пока кабина уедет, и спускается
+function liftStep(S) {
+  const c = S.cabPos();
+  for (const L of S.lifts) {
+    let ny;
+    if (L.P) ny = liftY(L.L, S.t + DT);
+    else {
+      const D = Math.max(1.5, Math.abs(L.y1 - L.y0) / 1.8), onP = c.x > L.x0 + 0.2 && c.x < L.x1 - 0.2 && c.y > L.y - 0.3, e = (u) => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
+      L.t += DT;
+      if (L.st === 'down') { L.on = onP ? L.on + DT : 0; if (L.on > 0.5) { L.st = 'up'; L.t = 0; S.events.push('lift'); } ny = L.y0; }
+      else if (L.st === 'up') { ny = L.y0 + (L.y1 - L.y0) * e(L.t / D); if (L.t >= D) { L.st = 'top'; L.t = 0; L.on = 0; } }
+      else if (L.st === 'top') { ny = L.y1; L.on = onP ? 0 : L.on + DT; if (L.on > 1) { L.st = 'back'; L.t = 0; } }
+      else { ny = L.y1 + (L.y0 - L.y1) * e(L.t / D); if (L.t >= D) { L.st = 'down'; L.t = 0; L.on = 0; } }
+    }
+    L.body.setLinearVelocity(planck.Vec2(0, (ny - (L.body.getPosition().y + 0.15)) / DT));
+    L.y = ny;
+  }
+}
+// вода: выталкивает погружённую часть каждой детали (поплавок — сильнее), тормозит; колёса с мотором гребут
+function subPoly(pts, wy) {   // часть выпуклого многоугольника ниже уровня воды: площадь и центр
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], ia = a.y <= wy, ib = b.y <= wy;
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (wy - a.y) / (b.y - a.y); out.push({ x: a.x + (b.x - a.x) * t, y: wy }); }
+  }
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0; i < out.length; i++) { const a = out[i], b = out[(i + 1) % out.length], cr = a.x * b.y - b.x * a.y; A += cr; cx += (a.x + b.x) * cr; cy += (a.y + b.y) * cr; }
+  if (Math.abs(A) < 1e-9) return null;
+  return { A: Math.abs(A) / 2, x: cx / (3 * A), y: cy / (3 * A) };
+}
+function waterStep(S, gas) {
+  const pl = planck;
+  for (let b = S.world.getBodyList(); b; b = b.getNext()) {
+    if (!b.isDynamic()) continue;
+    let sub = 0;
+    for (let f = b.getFixtureList(); f; f = f.getNext()) {
+      const sh = f.getShape(), xf = b.getTransform(), pts = [];
+      if (sh.getType() === 'circle') { const c = pl.Transform.mul(xf, sh.getCenter()), r = sh.getRadius(); for (let k = 0; k < 12; k++) pts.push({ x: c.x + r * Math.cos(k * Math.PI / 6), y: c.y + r * Math.sin(k * Math.PI / 6) }); }
+      else if (sh.getType() === 'polygon') for (const v of sh.m_vertices) { const p = pl.Transform.mul(xf, v); pts.push({ x: p.x, y: p.y }); }
+      else continue;
+      const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, wy = waterAt(S.tr, mx);
+      if (wy === null || Math.min(...pts.map((p) => p.y)) >= wy) continue;
+      const P = subPoly(pts, wy); if (!P) continue;
+      const at = pl.Vec2(P.x, P.y), v = b.getLinearVelocityFromWorldPoint(at), rho = PHYS.water * (S.floatFx.has(f) ? PHYS.floatK : 1);
+      b.applyForce(pl.Vec2(-PHYS.waterDrag * P.A * v.x, PHYS.g * rho * P.A - PHYS.waterDrag * P.A * v.y), at, true);
+      sub += P.A;
+    }
+    if (sub > 0.05 && !S.splash && (S.bodies.some((x) => x.body === b) || S.wheels.some((x) => x.body === b))) { S.splash = true; S.events.push('splash'); }
+    const w = S.wheels.find((x) => x.body === b);
+    if (w && w.motor && gas && sub > 0) b.applyForceToCenter(pl.Vec2(PHYS.paddle * Math.sign(gas) * (gas < 0 ? 0.6 : 1) * Math.min(1, sub / (Math.PI * w.r * w.r)), 0), true);
+  }
+}
+// канатная дорога: крюк, подъехавший под канат (канат над ним не выше PHYS.cableBand), цепляется — каретка едет по канату; в конце отпускает
+function cableStep(S) {
+  const pl = planck;
+  for (const c of S.cables) {
+    const [ax, ay, bx, by] = c.cb;
+    if (c.on) {
+      const p = c.on.tro.getPosition();
+      if (p.x > bx - 0.3 || p.x < ax + 0.2) { S.world.destroyBody(c.on.tro); c.last = p.clone(); c.on = null; c.done = true; S.events.push('click'); }
+      continue;
+    }
+    if (c.done) continue;
+    for (const h of S.hooks) {
+      const hp = h.body.getWorldPoint(pl.Vec2(h.q.p[0], h.q.p[1]));
+      if (hp.x < ax + 0.5 || hp.x > bx - 1.5) continue;
+      const d = cableY(c.cb, hp.x) - hp.y;
+      if (d < -0.1 || d > PHYS.cableBand) continue;
+      const dir = pl.Vec2(bx - ax, by - ay); dir.normalize();
+      const tro = S.world.createDynamicBody({ position: pl.Vec2(hp.x, cableY(c.cb, hp.x)) });
+      tro.createFixture(pl.Circle(0.15), { density: 1, filterGroupIndex: -1, filterMaskBits: 0, userData: 'trolley' });
+      S.world.createJoint(pl.PrismaticJoint({}, S.ground, tro, tro.getPosition(), dir));
+      S.world.createJoint(pl.RevoluteJoint({ collideConnected: false }, tro, h.body, hp));
+      c.on = { tro, h };
+      S.events.push('click');
+      break;
+    }
+  }
+}
+// колесо или кабина в шахте подъёмника под площадкой
+function inShaft(S) {
+  const pts = S.wheels.concat(S.skis).map((w) => w.body.getPosition()).concat([S.cabPos()]);
+  return S.lifts.some((L) => pts.some((p) => p.x > L.x0 && p.x < L.x1 && p.y < L.body.getPosition().y - 0.3));
 }
 function nearGround(S, c) { const g = groundAt(S.tr, c.x); return g !== null && c.y - g < 3; }
 // шар лопнул: больше не тянет
@@ -1327,7 +1534,8 @@ function dropLost(S) {
   if (S.hooks.some((h) => h.joint)) return false;
   return S.hooks.every((h) => h.crate.getPosition().y < S.tr.killY || (h.rest > 0.6 && !inBasket(S, h.crate)));
 }
-// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x), ref.wait — где ждать порыва или затишья
+// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x), ref.wait — где ждать порыва или затишья,
+// ref.lift — где ждать площадку подъёмника
 function refCtl(ref) {
   const st = { d: 0, p: 0 };
   return (S) => {
@@ -1346,6 +1554,15 @@ function refCtl(ref) {
       let okw = true;
       for (let dt = 0; dt <= need + 1e-6; dt += 0.25) { const f = Math.abs(windAt(S.tr, xw, null, S.t + dt)[0]) > 0.01 ? 1 : 0; if (f !== (want || 0)) { okw = false; break; } }
       if (okw) { st['w' + i] = 1; return; }
+      o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
+    });
+    // подъёмник: ref.lift — [x0, x1, i, need]: на x0…x1 стоять, пока i-я площадка не будет внизу ещё need секунд подряд
+    (ref && ref.lift || []).forEach(([a, b, li, need], i) => {
+      const L = S.lifts[li];
+      if (!L || st['l' + i] || x < a || x > b) return;
+      let okl = true;
+      for (let dt = 0; dt <= need + 1e-6; dt += 0.1) if (liftY(L.L, S.t + dt) > L.y0 + 0.02) { okl = false; break; }
+      if (okl) { st['l' + i] = 1; return; }
       o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
     });
     return o;
@@ -1386,8 +1603,8 @@ function simRun(lv, m, mode, ctl, maxT) {
 // mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
 //   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
 //   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло, c — сцепка (одна точка); p — пластина (клетка);
-//   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт; S k — пружина на колесо прицепа номер k.
-const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella' };
+//   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт, L — лыжа, P — поплавок; S k — пружина на колесо прицепа номер k.
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella', L: 'ski', P: 'float' };
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {
@@ -1424,7 +1641,7 @@ const LEVEL_TOTAL = 100;
 function partsFor(n) { const out = []; for (const [k, ids] of UNLOCK) if (n >= k) out.push(...ids); return out; }
 function newAt(n) { const u = UNLOCK.find(([k]) => k === n); return u ? u[1][u[1].length - 1] : null; }
 const W2_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'rocket', 'plate', 'balloon', 'weight', 'wing'];
-const W2_UNLOCK = [[1, ['fan']], [4, ['prop']], [7, ['hook']], [10, ['umbrella']]];
+const W2_UNLOCK = [[1, ['fan']], [4, ['prop']], [7, ['hook']], [10, ['umbrella']], [57, ['ski']], [66, ['float']]];
 function partsFor2(n) { const out = W2_BASE.slice(0, 3); for (const [k, ids] of W2_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W2_BASE.slice(3)); }
 function newAt2(n) { const u = W2_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
 // миры: ключ ряда уровней — режим (первый мир) или режим + '2' (второй)
@@ -1820,6 +2037,22 @@ const M2 = (() => {
     BIGF0: mkM([1, 0], BIGS + '; f 1 0 0'),
     HOOKB: mkM([1, 0], BIGS + '; b 3 0 4 1; q 4 1'),
     CARLF2: mkM([1, 0], CARS + '; f 0 0 0; f 3 0 0'),
+    SLEDF: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0; f 1 1 0'),
+    SNOW: mkM([1, 0], 'b 0 0 1 0; b 2 0 4 0; W 0 0; m 0 0; L 3 0; L 4 0'),
+    SLEDRF: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0; f 1 1 0; r 2 1 0'),
+    HOOKC: mkM([1, 0], CARS + '; b 3 0 3 2; q 3 2'),
+    HOOKC3: mkM([1, 0], CARS + '; b 3 0 3 3; q 3 3'),
+    BOXGQ2: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0; q 2 2'),
+    BOXGQ: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0; b 1 0 1 2; q 1 2'),
+    FLOAT: mkM([1, 0], CARS + '; P 0 0; P 3 0'),
+    FLOATCB: mkM([1, 0], BIGS + '; b 3 0 3 2; q 3 2; P 0 0; P 3 0'),
+    FLOATB: mkM([1, 0], BIGS + '; P 0 0; P 3 0'),
+    HOOKCB: mkM([1, 0], BIGS + '; b 3 0 3 2; q 3 2'),
+    FLOATC3: mkM([1, 0], CARS + '; b 3 0 3 2; q 3 2; P 0 0; P 3 0; P 2 0'),
+    PROP2: mkM([1, 0], CARS + '; v 1 1; v 2 1'),
+    BOXGP: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0; P 0 0; P 3 0'),
+    SLEDF2Q: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0; f 1 1 0; f 2 1 0; b 3 0 3 2; q 3 2'),
+    SLEDF2: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; L 0 0; L 3 0; f 1 1 0; f 2 1 0'),
   };
 })();
 // ——— второй мир: Водитель (кнопки механизмов) и Автопилот (зоны) ———
@@ -1874,6 +2107,32 @@ L('drive2', { n: 'Почта через перевал', task: 'drop', basket: 8
 L('drive2', { n: 'Ворота в снегу', tr: [['f', 12], ['n', 16], ['f', 8], ['c', 10, 3], ['o'], ['c', 6, 3], ['d'], ['c', 10, 3], ['n', 12], ['f', 10], ['h', 8, 1], ['f', 12]], hint: 'Ворота в пещере за сугробом. Нужны большие колёса и крюк с ящиком.', star: [40, 1.5], lim: 8, ref: { m: M2.HOOKB, drop: [53] }, bad: [B(M2.HOOK), B(M2.BIG)] });
 L('drive2', { n: 'Ледяной перевал', tr: [['f', 20], ['W', 30, -8, 10, 3], ['f', 12], ['r', 5, 1.5], ['g', 7, -1], ['f', 8], ['k', 12, 7.2], ['f', 8], ['n', 12], ['c', 4, 3, 2.3], ['n', 12], ['c', 10, 2.3, 2.3], ['c', 4, 2.3, 3], ['f', 14]], hint: 'Трамплин в порывах, тонкий лёд, снег и низкая пещера. Машинка — большие колёса, ничего лишнего.', star: [100, 1.5], lim: 6, ref: { m: M2.BIG, wait: [[16, 30, 33, 4.7, 0]] }, bad: [B(M2.BIG), { m: M2.HEAVY, wait: [[16, 30, 33, 4.7, 0]] }, { m: M2.BIGF, wait: [[16, 30, 33, 4.7, 0]] }] });
 L('drive2', { n: 'Вершина', tr: [['f', 12], ['n', 14], ['f', 8], ['k', 10, 8.5], ['f', 14], ['W', 30, -8, 10, 2], ['f', 12], ['r', 5, 1.5], ['g', 6, -1], ['f', 10], ['c', 10, 3], ['o'], ['c', 6, 3], ['d'], ['c', 10, 3], ['n', 12], ['f', 10]], hint: 'Экзамен: снег, тонкий лёд, трамплин в порывах и ворота с кнопкой. Большие колёса, крюк с ящиком и терпение.', star: [120, 1.5], lim: 8, ref: { m: M2.HOOKB, wait: [[58, 68, 71, 4.7, 0]], drop: [107.5] }, bad: [{ m: M2.HOOKB, drop: [107.5] }, { m: M2.HEAVYH, wait: [[58, 68, 71, 4.7, 0]], drop: [107.5] }, { m: M2.BIG, wait: [[58, 68, 71, 4.7, 0]] }] });
+// ——— Водитель 51–75: подъёмники, осыпь и лыжи, канатная дорога, горное озеро и поплавки; 75 — экзамен ———
+L('drive2', { n: 'Подъёмник', tr: [['f', 12], ['e', 6, 3, 9, 3], ['f', 16], ['h', 8, 1], ['f', 12], ['e', 6, 3.5, 10, 6], ['f', 18], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Площадка ходит вверх-вниз. Остановитесь у шахты и дождитесь, когда площадка опустится, — потом заезжайте на неё целиком.', star: [60, 1], lim: 6, ref: { m: M2.CAR, lift: [[18, 20.5, 0, 2.4], [60, 62.5, 1, 2.4]] }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Лифт за лифтом', tr: [['f', 12], ['h', 8, 1], ['f', 8], ['e', 6, 3, 9, 1], ['f', 12], ['e', 6, 3, 10, 5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8], ['e', 6, 2.5, 11, 2], ['f', 16]], hint: 'Между двумя подъёмниками — узкий уступ. Подождите на нём вторую площадку.', star: [40, 1], lim: 6, ref: { m: M2.CAR, lift: [[32, 35.5, 0, 2.4], [50, 53.5, 1, 2.4], [90, 93.5, 2, 2.4]] }, bad: [B(M2.CAR)] });
+L('drive2', { n: 'Ящик на подъёмнике', task: 'cargo', cargo: [2], tr: [['f', 12], ['b', 8, 0.3, 2], ['f', 8], ['e', 6, 3, 9, 4], ['f', 14], ['h', 8, 1], ['f', 10], ['e', 6, 3, 10, 7], ['f', 14], ['w', -2], ['f', 18]], hint: 'Площадка дёргается в начале и в конце подъёма. Поставьте ящик в коробку, чтобы он не слетел.', star: [50, 1], lim: 8, ref: { m: M2.BOXGS, lift: [[34, 36.5, 0, 2.4], [72, 74.5, 1, 2.4]] }, bad: [B(M2.CAR)] });
+L('drive2', { n: 'Подъёмник в пещеру', tr: [['f', 12], ['h', 8, 1], ['f', 10], ['e', 6, 3, 9, 2], ['f', 4], ['c', 10, 3, 2], ['c', 10, 2, 2], ['c', 6, 2, 3], ['f', 10], ['e', 6, 3, 9, 4], ['f', 6], ['c', 14, 2.4, 2], ['c', 6, 2, 3], ['f', 14]], hint: 'Подъёмник везёт прямо в пещеру с низким потолком. Высокая машинка не пролезет.', star: [40, 1], lim: 6, ref: { m: M2.CAR, lift: [[36, 38.5, 0, 2.4], [82, 84.5, 1, 2.4]] } });
+L('drive2', { n: 'Быстрая площадка', tr: [['f', 12], ['e', 6, 3, 7, 4.5], ['f', 14], ['h', 8, 1], ['f', 10], ['e', 6, 3.5, 7, 1], ['f', 12], ['b', 8, 0.4, 2], ['f', 12], ['e', 6, 3, 7, 1], ['f', 16]], hint: 'Площадка стоит внизу совсем недолго. Встаньте у самого края и трогайтесь сразу, как она опустится.', star: [50, 2.1], lim: 6, ref: { m: M2.BIG, lift: [[15.5, 19.8, 0, 2], [53.5, 57.8, 1, 2], [91.5, 95.8, 2, 2]] }, bad: [B(M2.BIG), B(M2.CAR)] });
+L('drive2', { n: 'Осыпь', tr: [['f', 14], ['h', 8, 1], ['f', 10], ['z', 9, 0.45, 5], ['f', 14], ['b', 8, 0.4, 2], ['f', 12], ['z', 10, 0.45, 6], ['f', 12], ['h', 8, 1], ['f', 10]], hint: 'Камни осыпаются почти сразу, как на них заехали. Проскочить можно только быстро — разгонитесь заранее.', star: [50, 1.5], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.CAR)] });
+L('drive2', { n: 'Лыжи', task: 'time', time: 40, tr: [['f', 10], ['n', 20], ['n', 12, 4], ['n', 14], ['n', 12, -3], ['n', 10, 4], ['n', 14], ['n', 12, -4], ['n', 14], ['f', 14]], hint: 'В глубоком снегу колёса вязнут, а лыжи скользят. Поставьте машинку на лыжи и толкайте вентилятором.', star: [50, 1], lim: 5, ref: { m: M2.SLEDF, fan: [[0, 999]] }, bad: [B(M2.BIG), B(M2.HEAVY), B(M2.SNOW)] });
+L('drive2', { n: 'Снежный склон', task: 'time', time: 45, tr: [['f', 10], ['n', 20], ['n', 28, 6], ['n', 12], ['n', 28, 6], ['n', 12], ['n', 12, -4], ['n', 10], ['f', 10]], hint: 'Длинный подъём по снегу. На лыжах — успеете.', star: [60, 1], lim: 5, ref: { m: M2.SLEDF, fan: [[0, 999]] }, bad: [B(M2.BIG), B(M2.HEAVY), B(M2.SNOW)] });
+L('drive2', { n: 'Две осыпи', tr: [['f', 14], ['b', 8, 0.4, 2], ['f', 10], ['z', 10, 0.4, 6], ['f', 8], ['h', 6, 1], ['f', 8], ['z', 12, 0.4, 7], ['f', 12], ['s', 8, -1.5], ['f', 12]], hint: 'Две осыпи подряд — тормозить между ними нельзя.', star: [50, 1.5], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.CAR), B(M2.HEAVY)] });
+L('drive2', { n: 'Ракетные сани', tr: [['f', 10], ['n', 20], ['z', 14, 0.35, 7], ['n', 16], ['h', 8, 1], ['n', 16], ['z', 14, 0.35, 7], ['n', 14], ['f', 10]], hint: 'Осыпь длинная и рушится мгновенно. Нужен рывок — ракета на лыжах. Жмите «Ракеты» перед самой осыпью.', star: [50, 1.4], lim: 6, ref: { m: M2.SLEDRF, fan: [[0, 999]], gad: [[28, 34], [80, 86]] }, bad: [{ m: M2.SLEDF, fan: [[0, 999]] }, B(M2.BIG)] });
+L('drive2', { n: 'Канатная дорога', tr: [['f', 16], ['h', 8, 1], ['f', 14], ['q', 14, -2, 3.5], ['f', 16], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Над пропастью натянут канат. Поставьте крюк повыше — он зацепится за канат, и машинка скатится по нему на ту сторону.', star: [50, 0.9], lim: 8, ref: { m: M2.HOOKC }, bad: [B(M2.CAR), B(M2.HOOK)] });
+L('drive2', { n: 'Высокий канат', tr: [['f', 16], ['s', 8, 1], ['f', 14], ['q', 16, -2.5, 4.5], ['f', 14], ['h', 8, 1], ['f', 12]], hint: 'Канат висит выше. Крюк должен до него достать.', star: [50, 0.8], lim: 8, ref: { m: M2.HOOKC3 }, bad: [B(M2.HOOKC), B(M2.CAR)] });
+L('drive2', { n: 'Два каната', tr: [['f', 16], ['q', 12, -2, 3.5], ['f', 18], ['b', 8, 0.4, 2], ['f', 10], ['q', 16, -2.5, 3.5], ['f', 16]], hint: 'Две пропасти и два каната.', star: [50, 1], lim: 8, ref: { m: M2.HOOKC }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Подъёмник и канат', tr: [['f', 12], ['h', 8, 1], ['f', 10], ['e', 6, 3.5, 10, 3], ['f', 16], ['q', 14, -3, 3.5], ['f', 14], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Наверх — на подъёмнике, вниз — по канату.', star: [50, 1], lim: 8, ref: { m: M2.HOOKC, lift: [[33, 38.5, 0, 2.4]] }, bad: [B(M2.HOOKC), { m: M2.CAR, lift: [[36, 38.5, 0, 2.4]] }] });
+L('drive2', { n: 'Ящик по канату', load: 'box', tr: [['f', 16], ['h', 6, 1], ['f', 14], ['q', 14, -2, 3.5], ['f', 16], ['b', 8, 0.3, 2], ['f', 10]], hint: 'Довезите ящик на ту сторону. Крюк поставьте над серединой — иначе машинка повиснет боком и ящик выпадет.', star: [50, 0.7], lim: 9, ref: { m: M2.BOXGQ2 }, bad: [B(M2.BOXGS), B(M2.BOXGQ)] });
+L('drive2', { n: 'Горное озеро', tr: [['f', 16], ['h', 8, 1], ['f', 12], ['a', 20, 3], ['f', 14], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Дороги нет — только вода. Поплавки удержат машинку, а колёса с мотором будут грести.', star: [50, 3.4], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Широкое озеро', tr: [['f', 16], ['s', 8, 1], ['f', 10], ['a', 32, 3.5], ['f', 14], ['h', 8, 1], ['f', 12]], hint: 'Озеро шире. Плыть долго — не отпускайте «Газ».', star: [50, 3.4], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Ящик на плоту', load: 'box', tr: [['f', 16], ['h', 6, 1], ['f', 12], ['a', 22, 3], ['f', 14], ['b', 8, 0.3, 2], ['f', 12]], hint: 'Довезите ящик через озеро. Поплавки удержат и машинку, и ящик.', star: [50, 2.9], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.BOXGS), B(M2.CAR)] });
+L('drive2', { n: 'Два озера', tr: [['f', 14], ['a', 16, 3], ['f', 8], ['h', 8, 1.5], ['f', 8], ['a', 22, 3], ['f', 12], ['s', 8, -1], ['f', 12]], hint: 'Два озера, между ними горка.', star: [50, 1.3], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('drive2', { n: 'Озеро и канат', tr: [['f', 14], ['a', 18, 3], ['f', 16], ['q', 14, -2, 3.5], ['f', 16], ['b', 8, 0.4, 2], ['f', 10]], hint: 'Сначала вплавь, потом по канату.', star: [50, 1.5], lim: 10, ref: { m: M2.FLOATCB }, bad: [B(M2.FLOAT), B(M2.HOOKC)] });
+L('drive2', { n: 'Осыпь у озера', tr: [['f', 16], ['b', 8, 0.4, 2], ['f', 12], ['z', 10, 0.45, 6], ['f', 12], ['a', 20, 3], ['f', 14], ['h', 8, 1], ['f', 10]], hint: 'Сначала осыпь — нужна скорость, потом озеро — нужны поплавки.', star: [50, 1.5], lim: 8, ref: { m: M2.FLOATB }, bad: [B(M2.FLOAT), B(M2.BIG)] });
+L('drive2', { n: 'Подъёмник к озеру', tr: [['f', 12], ['h', 8, 1], ['f', 12], ['e', 6, 3.5, 10, 3], ['f', 14], ['a', 22, 3], ['f', 14], ['b', 8, 0.4, 2], ['f', 10]], hint: 'Наверху, за подъёмником, — озеро.', star: [50, 1], lim: 8, ref: { m: M2.FLOAT, lift: [[35, 40.5, 0, 2.4]] }, bad: [B(M2.FLOAT), { m: M2.CAR, lift: [[35, 40.5, 0, 2.4]] }] });
+L('drive2', { n: 'Канат над осыпью', tr: [['f', 16], ['h', 6, 1], ['f', 12], ['z', 10, 0.45, 6], ['f', 12], ['q', 14, -2.5, 3.5], ['f', 14], ['b', 8, 0.4, 2], ['f', 10]], hint: 'Осыпь, а сразу за ней — канат.', star: [50, 1.5], lim: 8, ref: { m: M2.HOOKCB }, bad: [B(M2.HOOKC), B(M2.BIG)] });
+L('drive2', { n: 'Лифт, лёд и канат', tr: [['f', 12], ['e', 6, 3, 10, 3], ['f', 12], ['i', 14, 0], ['f', 8], ['q', 14, -3, 3.5], ['f', 12], ['e', 6, 3, 10, 4], ['f', 16]], hint: 'Подъёмник, скользкий лёд, канат — и ещё один подъёмник.', star: [50, 1], lim: 8, ref: { m: M2.HOOKC, lift: [[16, 20.5, 0, 2.4], [82, 86.5, 1, 2.4]] }, bad: [B(M2.HOOKC), { m: M2.CAR, lift: [[16, 20.5, 0, 2.4], [82, 86.5, 1, 2.4]] }] });
+L('drive2', { n: 'Горный перевал', tr: [['f', 12], ['e', 6, 3.5, 10, 5], ['f', 14], ['z', 10, 0.45, 6], ['f', 12], ['q', 14, -2.5, 3.5], ['f', 16], ['n', 10], ['f', 4], ['a', 20, 3], ['f', 14], ['b', 8, 0.4, 2], ['f', 6]], hint: 'Экзамен: подъёмник, осыпь, канат, сугроб и озеро. Соберите машинку, которая справится со всем.', star: [60, 1.5], lim: 10, ref: { m: M2.FLOATCB, lift: [[15, 20.5, 0, 2.4]] }, bad: [{ m: M2.HOOKCB, lift: [[15, 20.5, 0, 2.4]] }, { m: M2.FLOATC3, lift: [[15, 20.5, 0, 2.4]] }, B(M2.FLOATCB)] });
 L('auto2', { n: 'Толкач', tr: [['f', 4], ['h', 8, 0.8], ['f', 6], ['i', 14, 3.5], ['f', 6], ['b', 10, 0.4, 3], ['i', 12, 3.5], ['f', 8], ['i', 10, -1.5], ['f', 6], ['i', 14, 3.5], ['f', 10]], hint: 'Вентилятор включится сам — в голубой зоне или, если зон нет, сразу. Поставьте его стрелкой вперёд.', star: [62, 1.2], lim: 7, ref: { m: M2.CARF }, bad: [B(M2.CAR), B(M2.BIG)] });
 L('auto2', { n: 'Против ветра', tr: [['f', 4], ['b', 8, 0.3, 2], ['f', 6], ['~', 30, -12], ['f', 6], ['~', 20, -12, 2], ['f', 8], ['h', 10, 1.5], ['~', 20, -12], ['f', 10]], hint: 'Ветер в лицо. Вентилятор работает всю дорогу.', star: [82, 1], lim: 7, ref: { m: M2.CARF }, bad: [B(M2.CAR), B(M2.BIG)] });
 L('auto2', { n: 'Грот', tr: [['f', 4], ['v', 8, 0.8], ['f', 8], ['c', 10, 3, 2], ['c', 8, 2, 1.7], ['t', 4, 2.2, 0.5], ['c', 10, 1.75, 1.75, 1], ['c', 8, 1.75, 2.5, -1], ['f', 8], ['c', 14, 2.2, 1.7], ['t', 4, 2.4, 0.6], ['c', 8, 1.8, 3], ['f', 10]], hint: 'Потолок всё ниже. Пролезет только низкая машинка.', star: [52, 1], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.BIG), B(M2.CARF)] });
@@ -1925,6 +2184,32 @@ L('auto2', { n: 'Почта по снегу', task: 'drop', basket: 92, zones: {
 L('auto2', { n: 'Ворота за сугробом', zones: {drop: [[55, 57]]}, tr: [['f', 10], ['h', 8, 1], ['n', 14], ['f', 8], ['c', 10, 3], ['o'], ['c', 6, 3], ['d'], ['c', 10, 3], ['f', 8], ['n', 14], ['f', 14]], hint: 'За сугробом пещера с воротами. Большие колёса и крюк с ящиком.', star: [40, 1.5], lim: 8, ref: { m: M2.HOOKB }, bad: [B(M2.HOOK), B(M2.BIG)] });
 L('auto2', { n: 'Перевал автопилота', tr: [['f', 12], ['W', 30, -8, 10, 8.5], ['f', 12], ['r', 5, 1.5], ['g', 7, -1], ['f', 8], ['k', 12, 7.2], ['f', 8], ['n', 12], ['c', 4, 3, 2.3], ['n', 12], ['c', 10, 2.3, 2.3], ['c', 4, 2.3, 3], ['f', 14]], hint: 'Трамплин в порывах, тонкий лёд, снег и низкий грот. Ничего лишнего.', star: [100, 1.5], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.HEAVY), B(M2.BIGF), B(M2.CAR)] });
 L('auto2', { n: 'Вершина автопилота', zones: {drop: [[100.5, 102.5]]}, tr: [['f', 10], ['n', 14], ['f', 8], ['k', 10, 8.5], ['f', 10], ['W', 30, -8, 10, 4], ['f', 12], ['r', 5, 1.5], ['g', 6, -1], ['f', 10], ['c', 10, 3], ['o'], ['c', 6, 3], ['d'], ['c', 10, 3], ['n', 12], ['f', 10]], hint: 'Экзамен: снег, тонкий лёд, трамплин в порывах и ворота с кнопкой.', star: [120, 1.5], lim: 8, ref: { m: M2.HOOKB }, bad: [B(M2.HEAVYH), B(M2.BIG), B(M2.HOOK)] });
+// ——— Автопилот 51–75: те же новинки на своих трассах ———
+L('auto2', { n: 'Подъёмник', tr: [['f', 14], ['e', 6, 3], ['f', 16], ['h', 8, 1], ['f', 12], ['e', 6, 3.5], ['f', 18], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Эта площадка ждёт внизу. Заедете на неё — поднимет.', star: [50, 1], lim: 6, ref: { m: M2.CAR } });
+L('auto2', { n: 'Лифт в пещеру', tr: [['f', 14], ['e', 6, 3], ['f', 4], ['c', 12, 2.2, 2.2], ['c', 8, 2.2, 3, 1], ['f', 10], ['e', 6, 3], ['f', 6], ['c', 14, 2.2], ['f', 14]], hint: 'Подъёмник везёт в низкую пещеру.', star: [50, 1], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.BOXGS), B(M2.PROP2)] });
+L('auto2', { n: 'Ящик на лифте', task: 'cargo', cargo: [2], tr: [['f', 14], ['b', 8, 0.3, 2], ['f', 8], ['e', 6, 3], ['f', 14], ['h', 8, 1], ['f', 10], ['e', 6, 3], ['f', 14], ['w', -2], ['f', 16]], hint: 'Ящик должен доехать.', star: [50, 1], lim: 8, ref: { m: M2.BOXGS }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Три лифта', tr: [['f', 14], ['e', 6, 2.5], ['f', 10], ['e', 6, 2.5], ['f', 12], ['b', 8, 0.4, 2], ['f', 8], ['e', 6, 3], ['f', 16], ['s', 10, -3], ['f', 12]], hint: 'Три подъёмника подряд.', star: [50, 1], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.PROP2)] });
+L('auto2', { n: 'Лифт и стена', tr: [['f', 14], ['e', 6, 3], ['f', 18], ['x', 2.5, 30], ['f', 12], ['e', 6, 3], ['f', 20], ['x', 2.5, 30], ['f', 16]], hint: 'Наверху — деревянные стены. Нужна тяжёлая машинка с разгона.', star: [50, 1.5], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Осыпь', tr: [['f', 16], ['s', 8, -1], ['f', 12], ['z', 10, 0.45, 6], ['f', 14], ['h', 8, 1], ['f', 10], ['z', 9, 0.45, 5], ['f', 16]], hint: 'Камни рушатся под колёсами. Нужна быстрая машинка.', star: [50, 0.5], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Лыжи', task: 'time', time: 40, tr: [['f', 10], ['n', 16], ['n', 12, 3.5], ['n', 16], ['n', 10, -3], ['n', 12, 4], ['n', 16], ['n', 14, -4], ['n', 12], ['f', 14]], hint: 'Глубокий снег и отсчёт времени. Колёса вязнут, лыжи — нет.', star: [50, 1], lim: 5, ref: { m: M2.SLEDF }, bad: [B(M2.BIG), B(M2.HEAVY), B(M2.SNOW)] });
+L('auto2', { n: 'Снежные горки', task: 'time', time: 45, tr: [['f', 10], ['n', 24, 5], ['n', 10], ['n', 14, -3], ['n', 24, 5], ['n', 12], ['n', 16, -5], ['n', 14], ['f', 12]], hint: 'Горки в глубоком снегу.', star: [60, 1], lim: 5, ref: { m: M2.SLEDF }, bad: [B(M2.BIG), B(M2.HEAVY), B(M2.SNOW)] });
+L('auto2', { n: 'Осыпь на спуске', tr: [['f', 14], ['h', 8, 1.5], ['f', 8], ['s', 10, 2], ['f', 8], ['z', 12, 0.45, 7], ['f', 10], ['b', 8, 0.4, 2], ['f', 10], ['z', 10, 0.4, 6], ['f', 14]], hint: 'Две осыпи, вторая рушится ещё быстрее.', star: [50, 1.4], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Сани и осыпь', task: 'time', time: 42, tr: [['f', 10], ['n', 16], ['n', 12, 3.5], ['n', 10], ['n', 10, -3], ['z', 8, 0.8, 4], ['n', 14], ['n', 12, 4], ['n', 10], ['n', 12, -4], ['z', 8, 0.8, 4], ['n', 12], ['f', 12]], hint: 'Снег и осыпи на время. Сани на лыжах успеют.', star: [50, 1], lim: 5, ref: { m: M2.SLEDF }, bad: [B(M2.BIG), B(M2.HEAVY), B(M2.CAR)] });
+L('auto2', { n: 'Канатная дорога', tr: [['f', 16], ['s', 8, 1], ['f', 14], ['q', 14, -2, 3.5], ['f', 16], ['h', 8, 1], ['f', 12]], hint: 'Крюк повыше зацепится за канат.', star: [50, 0.9], lim: 8, ref: { m: M2.HOOKC }, bad: [B(M2.CAR), B(M2.HOOK)] });
+L('auto2', { n: 'Высоко над пропастью', tr: [['f', 16], ['h', 8, 1], ['f', 14], ['q', 16, -2.5, 4.5], ['f', 14], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Канат высоко.', star: [50, 0.9], lim: 8, ref: { m: M2.HOOKC3 }, bad: [B(M2.HOOKC)] });
+L('auto2', { n: 'Канат за канатом', tr: [['f', 16], ['q', 14, -2, 3.5], ['f', 14], ['h', 6, 1], ['f', 10], ['q', 12, -2, 3.5], ['f', 18]], hint: 'Два каната.', star: [50, 1], lim: 8, ref: { m: M2.HOOKC }, bad: [B(M2.CAR), B(M2.HOOK)] });
+L('auto2', { n: 'Лифт и канат', tr: [['f', 14], ['e', 6, 3.5], ['f', 16], ['q', 14, -3, 3.5], ['f', 14], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Наверх на подъёмнике, вниз по канату.', star: [50, 4.1], lim: 8, ref: { m: M2.HOOKC }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Канат и осыпь', tr: [['f', 16], ['q', 14, -2.5, 3.5], ['f', 14], ['z', 10, 0.45, 6], ['f', 14], ['s', 8, -1], ['f', 12]], hint: 'После каната сразу осыпь — нужна скорость.', star: [50, 1.5], lim: 8, ref: { m: M2.HOOKCB }, bad: [B(M2.HOOKC), B(M2.BIG)] });
+L('auto2', { n: 'Озеро', tr: [['f', 16], ['s', 8, -1], ['f', 12], ['a', 20, 3], ['f', 14], ['h', 8, 1], ['f', 12]], hint: 'Поплавки держат на воде, колёса гребут.', star: [50, 3.4], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Глубокое озеро', tr: [['f', 14], ['h', 8, 1], ['f', 10], ['a', 28, 4], ['f', 14], ['b', 8, 0.4, 2], ['f', 12]], hint: 'Озеро длинное и глубокое.', star: [50, 4.4], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Ящик через озеро', task: 'cargo', cargo: [2], tr: [['f', 14], ['b', 8, 0.3, 2], ['f', 10], ['a', 22, 3], ['f', 14], ['w', -2], ['f', 16]], hint: 'Ящик должен доплыть.', star: [50, 2.8], lim: 10, ref: { m: M2.BOXGP }, bad: [B(M2.BOXGS), B(M2.FLOAT)] });
+L('auto2', { n: 'Озеро за озером', tr: [['f', 14], ['a', 18, 3], ['f', 8], ['b', 8, 0.4, 2], ['f', 8], ['a', 18, 3], ['f', 8], ['h', 8, 1.5], ['f', 14]], hint: 'Два озера подряд.', star: [50, 1], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR), B(M2.BIG)] });
+L('auto2', { n: 'Лифт над озером', tr: [['f', 14], ['a', 18, 3], ['f', 10], ['e', 6, 3], ['f', 14], ['s', 10, -3], ['f', 10], ['a', 16, 3], ['f', 14]], hint: 'Из озера — на подъёмник, и снова в озеро.', star: [50, 1], lim: 8, ref: { m: M2.FLOAT }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Лифт и осыпь', tr: [['f', 14], ['e', 6, 3], ['f', 16], ['z', 10, 0.45, 6], ['f', 12], ['h', 8, 1], ['f', 10], ['e', 6, 3], ['f', 16]], hint: 'Наверху осыпь.', star: [50, 4.5], lim: 6, ref: { m: M2.BIG }, bad: [B(M2.CAR)] });
+L('auto2', { n: 'Осыпь и озеро', tr: [['f', 16], ['s', 8, -1], ['f', 12], ['z', 10, 0.45, 6], ['f', 12], ['a', 20, 3], ['f', 14], ['b', 8, 0.4, 2], ['f', 10]], hint: 'Быстро по осыпи — и вплавь.', star: [50, 0.5], lim: 8, ref: { m: M2.FLOATB }, bad: [B(M2.FLOAT), B(M2.BIG)] });
+L('auto2', { n: 'Озеро и канат', tr: [['f', 14], ['a', 18, 3], ['f', 16], ['q', 14, -2, 3.5], ['f', 14], ['h', 8, 1], ['f', 10]], hint: 'Вплавь, потом по канату.', star: [50, 1.5], lim: 10, ref: { m: M2.FLOATCB }, bad: [B(M2.FLOAT), B(M2.HOOKC)] });
+L('auto2', { n: 'Снег и канат', task: 'time', time: 28, tr: [['f', 10], ['n', 16], ['n', 12, 3.5], ['n', 10], ['f', 10], ['q', 14, -2.5, 3.5], ['f', 10], ['n', 16], ['n', 12, 3], ['n', 10], ['f', 12]], hint: 'Сани на лыжах — с крюком.', star: [50, 1], lim: 8, ref: { m: M2.SLEDF2Q }, bad: [B(M2.SLEDF2), B(M2.HOOKCB)] });
+L('auto2', { n: 'Через перевал', tr: [['f', 12], ['e', 6, 3.5], ['f', 14], ['z', 10, 0.45, 6], ['f', 12], ['q', 14, -2.5, 3.5], ['f', 16], ['b', 8, 0.4, 2], ['f', 8], ['a', 20, 3], ['f', 12], ['e', 6, 3], ['f', 10]], hint: 'Экзамен: подъёмник, осыпь, канат и озеро — без вашей помощи.', star: [60, 1.5], lim: 10, ref: { m: M2.FLOATCB }, bad: [B(M2.HOOKCB), B(M2.FLOATC3), B(M2.FLOATB)] });
 
 /* ===== js/45-tracks.js ===== */
 // ===================== Песочница: готовые трассы и свои =====================
@@ -2052,6 +2337,9 @@ function sfx(name) {
   else if (name === 'crack') { tone(1800, 0.05, 'square', 0.05, 900); tone(1200, 0.08, 'triangle', 0.05, 500, 0.04); tone(700, 0.12, 'sawtooth', 0.04, 200, 0.09); }
   else if (name === 'click') { tone(900, 0.05, 'square', 0.06, 600); }
   else if (name === 'gate') { tone(110, 0.5, 'sawtooth', 0.04, 150, 0.08); }
+  else if (name === 'lift') { tone(90, 0.6, 'sawtooth', 0.035, 140, 0); tone(900, 0.04, 'square', 0.04, 600); }
+  else if (name === 'crumble') { tone(120, 0.16, 'square', 0.06, 50); tone(180, 0.12, 'sawtooth', 0.04, 70, 0.05); tone(90, 0.18, 'triangle', 0.05, 40, 0.1); }
+  else if (name === 'splash') { tone(600, 0.2, 'sine', 0.06, 150); tone(1200, 0.12, 'triangle', 0.03, 300, 0.04); tone(300, 0.25, 'sine', 0.05, 90, 0.08); }
   else if (name === 'crash') { tone(140, 0.18, 'square', 0.08, 70); tone(260, 0.1, 'sawtooth', 0.05, 120, 0.03); }
 }
 // мотор и ракета — постоянные голоса, громкость и высота меняются по ходу заезда
@@ -2091,6 +2379,7 @@ const PAINT = {
   weight: '#4A4F57', weightEdge: '#2F3338', rocket: '#E8743B', rocketEdge: '#B4541F', wing: '#8DB9D9', wingEdge: '#5D8DB0',
   crate: '#C99659', crateEdge: '#8F6534', glass: 'rgba(150,205,235,.55)', glassEdge: '#4E93BE', ball: '#F08A3E', ballEdge: '#A9551C',
   fan: '#5FA8D3', fanEdge: '#3C7EA6', prop: '#C5CAD1', propEdge: '#7D848E', umb: '#E86A6A', umbEdge: '#B44848', wood: '#C08A4E', woodEdge: '#8A5D2C',
+  ski: '#2F80C0', skiEdge: '#1E5A8C', buoy: '#E8743B', buoyEdge: '#B4541F', water: 'rgba(70,150,205,.42)', waterTop: 'rgba(40,120,180,.85)',
   ice: '#BFE3F5', iceEdge: '#7FBFE0', roof: '#8C7B66', star: '#F2B630', starEdge: '#C68E17', flag: '#D9443A', balloons: ['#E86A6A', '#5FA8D3', '#F2B630', '#7DBE7A']
 };
 // второй мир «Горы»: камень вместо травы, холодное небо, тёмные пещеры
@@ -2214,6 +2503,24 @@ function drawUmbrella(c, x, y) {
   c.closePath(); c.fillStyle = PAINT.umb; c.fill(); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.035; c.stroke();
   for (const dx of [-0.475, 0, 0.475]) { c.beginPath(); c.moveTo(x, y + 1.55); c.lineTo(x + dx, y + 0.86); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.02; c.stroke(); }
   disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// лыжа: стойка из узла, планка с загнутым носом (узел — в 0, 0)
+function drawSki(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(-0.28, -0.4); c.lineTo(0, 0); c.lineTo(0.32, -0.4); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.08; c.stroke();
+  c.beginPath(); c.moveTo(-0.74, -0.45); c.lineTo(0.82, -0.45); c.quadraticCurveTo(1.06, -0.45, 1.12, -0.22);
+  c.strokeStyle = PAINT.skiEdge; c.lineWidth = 0.16; c.stroke(); c.strokeStyle = PAINT.ski; c.lineWidth = 0.08; c.stroke();
+  disc(c, 0, 0, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
+  c.restore();
+}
+// поплавок: спасательный круг
+function drawFloat(c, x, y) {
+  const R = PHYS.floatR, r = R * 0.45;
+  for (let k = 0; k < 4; k++) {
+    c.beginPath(); c.arc(x, y, R, k * Math.PI / 2 + 0.4, (k + 1) * Math.PI / 2 + 0.4); c.arc(x, y, r, (k + 1) * Math.PI / 2 + 0.4, k * Math.PI / 2 + 0.4, true); c.closePath();
+    c.fillStyle = k % 2 ? '#FFFFFF' : PAINT.buoy; c.fill();
+  }
+  disc(c, x, y, R, null, PAINT.buoyEdge, 0.035); disc(c, x, y, r, null, PAINT.buoyEdge, 0.03);
 }
 // ящик на крюке (поменьше обычного груза)
 function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
@@ -2458,6 +2765,70 @@ function drawButton(c, x, y, on) {
   rrect(c, x - 1.1, y - 0.02, 2.2, 0.16, 0.05); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.04; c.stroke();
   rrect(c, x - 0.8, y + 0.1, 1.6, on ? 0.06 : 0.2, 0.06); c.fillStyle = on ? '#2F9E5A' : '#D9443A'; c.fill(); c.strokeStyle = on ? '#1F7A42' : '#A8322B'; c.stroke();
 }
+// подъёмник: стойки шахты, перекладина, тросы и площадка в чёрно-жёлтую полоску (y — верх площадки)
+function drawLift(c, L, y) {
+  const [x0, x1, y0, y1] = L, top = Math.max(y0, y1) + 2.6;
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.14;
+  for (const x of [x0 + 0.1, x1 - 0.1]) { c.beginPath(); c.moveTo(x, Math.min(y0, y1) - 2); c.lineTo(x, top); c.stroke(); }
+  c.lineWidth = 0.18; c.beginPath(); c.moveTo(x0 - 0.1, top); c.lineTo(x1 + 0.1, top); c.stroke();
+  c.lineWidth = 0.04; for (const x of [x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75]) { c.beginPath(); c.moveTo(x, top); c.lineTo(x, y); c.stroke(); disc(c, x, top, 0.12, PAINT.steel, PAINT.steelEdge, 0.03); }
+  c.beginPath(); c.rect(x0 + 0.05, y - 0.3, x1 - x0 - 0.1, 0.3); c.save(); c.clip();
+  c.fillStyle = '#2F3237'; c.fillRect(x0, y - 0.3, x1 - x0, 0.3);
+  c.fillStyle = PAINT.cab; for (let x = x0 - 0.3; x < x1; x += 0.6) { c.beginPath(); c.moveTo(x, y - 0.3); c.lineTo(x + 0.3, y - 0.3); c.lineTo(x + 0.6, y); c.lineTo(x + 0.3, y); c.closePath(); c.fill(); }
+  c.restore();
+  c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.04; c.strokeRect(x0 + 0.05, y - 0.3, x1 - x0 - 0.1, 0.3);
+  c.restore();
+}
+// осыпь: каменная плита; когда её коснулись, по ней идут трещины (k — доля времени до обвала)
+function drawScree(c, x, y, ang, hw, k) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -hw, -0.25, hw * 2, 0.5, 0.08); c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.06; c.stroke();
+  c.beginPath(); c.moveTo(-hw + 0.1, 0.22); c.lineTo(hw - 0.1, 0.22); c.strokeStyle = THEME_COL.snow || '#fff'; c.lineWidth = 0.08; c.stroke();
+  if (k > 0) {
+    const L = Math.min(1, k) * 0.45;
+    c.beginPath(); c.moveTo(-hw * 0.2, 0.25); c.lineTo(-hw * 0.2 + 0.12, 0.25 - L); c.lineTo(-hw * 0.2 - 0.05, 0.25 - L * 1.1);
+    c.moveTo(hw * 0.35, -0.25); c.lineTo(hw * 0.35 - 0.1, -0.25 + L);
+    c.strokeStyle = THEME_COL.rockEdge || '#555'; c.lineWidth = 0.05; c.stroke();
+  }
+  c.restore();
+}
+// канатная дорога: опоры, канат, каретка (tro — где она, hp — точка крюка)
+function drawCable(c, tr, cb, tro, hp) {
+  const [ax, ay, bx, by] = cb;
+  c.save(); c.lineCap = 'round';
+  for (const [x, y, dx] of [[ax, ay, -0.25], [bx, by, 0.25]]) {
+    const g = groundAt(tr, x) ?? y - 4;
+    c.beginPath(); c.moveTo(x + dx - 0.5, g); c.lineTo(x + dx, y + 0.5); c.lineTo(x + dx + 0.5, g);
+    c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.1; c.stroke();
+    c.beginPath(); c.moveTo(x + dx - 0.35, (g + y) / 2); c.lineTo(x + dx + 0.35, (g + y) / 2); c.lineWidth = 0.06; c.stroke();
+    disc(c, x, y + 0.05, 0.16, PAINT.steel, PAINT.steelEdge, 0.04);
+  }
+  c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.strokeStyle = THEME_DARK ? '#9AA3AE' : '#3A3F46'; c.lineWidth = 0.05; c.stroke();
+  if (tro) {
+    c.beginPath(); c.moveTo(tro.x, tro.y); c.lineTo(hp.x, hp.y); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.stroke();
+    rrect(c, tro.x - 0.28, tro.y - 0.08, 0.56, 0.22, 0.06); c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.03; c.stroke();
+    disc(c, tro.x - 0.15, tro.y + 0.02, 0.07, PAINT.steel, PAINT.steelEdge, 0.02); disc(c, tro.x + 0.15, tro.y + 0.02, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
+  }
+  c.restore();
+}
+// озеро: вода поверх дна (рисуется после машинки — она в воде), рябь на поверхности
+function drawLakes(c, tr, t) {
+  for (const [a, b, wy] of tr.lakes || []) {
+    let x0 = a, x1 = b;
+    while (x0 < b && (groundAt(tr, x0) ?? -99) >= wy) x0 += 0.05;
+    while (x1 > a && (groundAt(tr, x1) ?? -99) >= wy) x1 -= 0.05;
+    if (x1 <= x0) continue;
+    const n = Math.max(4, Math.ceil((x1 - x0) / 0.3)), wave = (x) => wy + 0.05 * Math.sin(x * 2.3 + (t || 0) * 2.2);
+    c.beginPath(); c.moveTo(x0, wy);
+    for (let k = 1; k < n; k++) { const x = x0 + (x1 - x0) * k / n; c.lineTo(x, wave(x)); }
+    c.lineTo(x1, wy);
+    for (let k = n; k >= 0; k--) { const x = x0 + (x1 - x0) * k / n; c.lineTo(x, Math.min(wy, groundAt(tr, x) ?? wy) - 0.05); }
+    c.closePath(); c.fillStyle = PAINT.water; c.fill();
+    c.beginPath(); c.moveTo(x0, wy); for (let k = 1; k <= n; k++) { const x = x0 + (x1 - x0) * k / n; c.lineTo(x, k === n ? wy : wave(x)); }
+    c.strokeStyle = PAINT.waterTop; c.lineWidth = 0.08; c.lineCap = 'round'; c.stroke();
+  }
+}
 // глубокий снег: белый пласт поверх дороги — рисуется после машинки, колёса в нём «тонут»
 function drawSnow(c, tr) {
   for (const [a, b] of tr.snow || []) {
@@ -2564,11 +2935,13 @@ function drawMachine(c, m, opts) {
   drawElems(c, el, opts);
   for (const q of m.parts) if (q.t === 'spring' && q.tw == null) drawSpring(c, q.a, q.b);   // пружины колёс прицепа рисуются у прицепа
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
+  for (const q of m.parts) if (q.t === 'ski') drawSki(c, q.p[0], q.p[1], 0);
+  for (const q of m.parts) if (q.t === 'float') drawFloat(c, q.p[0], q.p[1]);   // поплавок — поверх колеса, иначе его не видно
   drawBolts(c, el, hinges, true);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, rocket: 4, fan: 4, prop: 4, hook: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, rocket: 4, fan: 4, prop: 4, hook: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -2581,6 +2954,7 @@ function drawElems(c, el, opts) {
     else if (e.k === 'prop') drawProp(c, e.q.p[0], e.q.p[1], opts.fan, opts.t || 0);
     else if (e.k === 'hook') drawHook(c, e.q.p[0], e.q.p[1]);
     else if (e.k === 'umbrella') drawUmbrella(c, e.q.p[0], e.q.p[1]);
+    else if (e.k === 'float') drawFloat(c, e.q.p[0], e.q.p[1]);
   }
 }
 function drawBolts(c, el, hinges, all) {
@@ -2591,7 +2965,8 @@ function drawBolts(c, el, hinges, all) {
 }
 
 // --- машинка в заезде (по телам физики) ---
-function drawSim(c, S) {
+function drawSkis(c, S) { for (const w of S.skis) { const p = w.body.getPosition(); drawSki(c, p.x, p.y, w.body.getAngle()); } }
+function drawSim(c, S, o) {
   const t = S.t;
   // прицеп — позади машинки
   if (S.trl) for (const sec of S.trl.secs) {
@@ -2634,6 +3009,8 @@ function drawSim(c, S) {
     drawSpring(c, [A.x, A.y], [B.x, B.y]);
   }
   for (const w of S.wheels) { const p = w.body.getPosition(); drawWheel(c, p.x, p.y, w.r, w.body.getAngle(), w.motor); }
+  if (!o || !o.noSki) drawSkis(c, S);
+  for (const f of S.floats) { const p = f.body.getPosition(); c.save(); c.translate(p.x, p.y); c.rotate(f.body.getAngle()); drawFloat(c, f.q.p[0], f.q.p[1]); c.restore(); }
   if (S.hitch) { const p = S.hitch.body.getWorldPoint(S.hitch.lp); drawHitch(c, p.x, p.y); }
   // болты и шарниры — поверх
   for (const { body, draw } of S.bodies) {
@@ -2895,6 +3272,8 @@ function drawIcon(cv) {
   else if (t === 'prop') { c.save(); c.scale(1.4, 1.4); drawBeam(c, [0, -0.45], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
   else if (t === 'hook') { c.save(); c.translate(0, 0.5); drawBeam(c, [-0.7, 0.05], [0.7, 0.05]); drawDrop(c, 0, -0.6, 0); drawHook(c, 0, 0.05); c.restore(); }
   else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
+  else if (t === 'ski') { c.save(); c.translate(-0.12, 0.25); c.scale(0.85, 0.85); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
+  else if (t === 'float') { c.save(); c.scale(1.6, 1.6); drawFloat(c, 0, 0); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
@@ -3270,7 +3649,11 @@ function render(now) {
     for (const [x0, x1, y] of tr.thin) drawThin(c, x0, x1, y, 0);
     for (const [x, y] of tr.buttons) drawButton(c, x, y, false);
     for (const [x, y, h] of tr.gates) drawGate(c, x, y, h, 0);
+    for (const L of tr.lifts) drawLift(c, L, liftY(L, 0));
+    for (const [x0, x1, y, , n] of tr.scree) { const w = (x1 - x0) / n; for (let k = 0; k < n; k++) drawScree(c, x0 + (k + 0.5) * w, y - 0.25, 0, w / 2 - 0.02, 0); }
+    for (const cb of tr.cables) drawCable(c, tr, cb);
     drawSnow(c, tr);
+    drawLakes(c, tr, t);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
@@ -3329,8 +3712,13 @@ function render(now) {
   for (const d of S.shards) drawShard(c, d.body, d.hw);
   for (const bt of S.buttons) drawButton(c, bt.x, bt.y, bt.on);
   for (const g of S.gates) drawGate(c, g.x, g.y, g.h, g.rise);
-  drawSim(c, S);
+  for (const L of S.lifts) drawLift(c, L.L, L.body.getPosition().y + 0.15);
+  for (const sc of S.scree) { const p = sc.body.getPosition(); drawScree(c, p.x, p.y, sc.body.getAngle(), sc.hw, sc.touch === null ? 0 : (S.t - sc.touch) / sc.T); }
+  for (const cb of S.cables) drawCable(c, S.tr, cb.cb, cb.on && cb.on.tro.getPosition(), cb.on && cb.on.h.body.getWorldPoint(planck.Vec2(cb.on.h.q.p[0], cb.on.h.q.p[1])));
+  drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
+  drawSkis(c, S);
+  drawLakes(c, S.tr, S.t);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (G.party) drawParty(cam, now);
 }
@@ -3360,7 +3748,7 @@ function loop() {
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
-        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate') sfx(ev);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));

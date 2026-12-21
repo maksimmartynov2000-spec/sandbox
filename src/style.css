@@ -230,6 +230,7 @@ svg .f { fill: currentColor; stroke: none; }
 .pad.drop { background: #C99659; color: #fff; }
 .pad.pop { background: #E86A6A; color: #fff; }
 .pad.winch { background: #6E7F8F; color: #fff; }
+.pad.jet { background: #E88C3C; color: #fff; }
 .pad.gp svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: scale(.93); filter: brightness(.9); }
 .autolbl { margin: 0 auto; padding: 8px 16px; border-radius: 20px; background: var(--glass); font-size: 15px; color: var(--muted); }

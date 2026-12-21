@@ -24,10 +24,17 @@
 //   ['o']             кнопка на земле: её нажимает сброшенный ящик (или ящик из стопки); карандаш не двигается
 //   ['d', h]          ворота: открывает кнопка с тем же номером (первая — первые). Под пещерой — до потолка, иначе высотой h; карандаш не двигается
 //   ['n', L, dh]      глубокий снег: L метров (подъём или спуск на dh), колёса вязнут — маленькие сильнее
+// Второй мир, уровни 51–75:
+//   ['e', L, dh, P, s] подъёмник: шахта шириной L, дальше земля выше на dh. Площадка ходит вверх-вниз: P — период (стоит внизу 0,3P,
+//                     едет вверх 0,2P, стоит вверху 0,3P, едет вниз 0,2P; s — сдвиг, с). P = 0 — по вызову: поднимается, когда на площадке кабина
+//   ['z', L, T, n]    осыпь: мост над пропастью из n каменных плит; плита обваливается через T секунд после того, как её коснулись
+//   ['q', L, dh, h]   канатная дорога над пропастью шириной L (дальше земля выше на dh): канат от 3 м до пропасти до 3 м после неё,
+//                     на высоте h над землёй (по умолчанию 3,5); крюк, который подъехал под канат, цепляется и едет по нему
+//   ['a', L, D]       горное озеро длиной L и глубиной D: берег вниз за 2 м, дно, пологий выход на берег за 6 м; вода на 0,25 м ниже берега
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
-  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [];
+  const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -60,11 +67,20 @@ function buildTrack(ops) {
     else if (c === 'd') { const ry = roofAt({ roofs }, x); gates.push([r3(x), r3(y), r3(ry !== null ? ry - y : (a || 4))]); }
     else if (c === 'n') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); snow.push([r3(x0), r3(x)]); }
     else if (c === 'i') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); ice.push([r3(x0), r3(x)]); }
-    else if (c === 'g' || c === 'k') {
+    else if (c === 'a') {
+      const x0 = x, y0 = y;
+      curve(2, (t) => -b * (1 - Math.cos(Math.PI * t)) / 2); pt(x + a - 8, y); curve(6, (t) => b * (1 - Math.cos(Math.PI * t)) / 2);
+      lakes.push([r3(x0), r3(x), r3(y0 - 0.25)]);
+    }
+    else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q') {
+      const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
+      if (c === 'e') lifts.push([r3(x), r3(x + a), r3(y), r3(y + dy), n || 0, op[4] || 0]);
+      if (c === 'z') scree.push([r3(x), r3(x + a), r3(y), b, n || Math.max(2, Math.round(a / 1.5))]);
+      if (c === 'q') { const h = n || 3.5; cables.push([r3(x - 3), r3(y + h), r3(x + a + 3), r3(y + dy + h)]); }
       cur.push([r3(x), r3(y - PIT)]);
       segs.push(cur); tops.push(top);
-      x += a; y += c === 'k' ? 0 : (b || 0);
+      x += a; y += dy;
       cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]];
     }
   }
@@ -74,7 +90,7 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, endX, x0: -14, lo, hi, killY: lo - 8 };
+  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -90,6 +106,20 @@ function windAt(tr, x, y, t) {
   for (const [a, b, wx, wy, top, P, s] of tr.winds || []) if (x >= a && x <= b) { const k = (y == null ? 1 : clamp((top - y) / 2, 0, 1)) * gustK(P, s, t); fx += wx * k; fy += wy * k; }
   return [fx, fy];
 }
+// подъёмник [x0, x1, y0, y1, P, s]: где верх площадки в момент t (по расписанию; у подъёмника по вызову — внизу)
+function liftY(L, t) {
+  const [, , y0, y1, P, s] = L;
+  if (!P || t == null) return y0;
+  const ph = ((((t - (s || 0)) % P) + P) % P) / P, e = (u) => (1 - Math.cos(Math.PI * u)) / 2;
+  if (ph < 0.3) return y0;
+  if (ph < 0.5) return y0 + (y1 - y0) * e((ph - 0.3) / 0.2);
+  if (ph < 0.8) return y1;
+  return y1 + (y0 - y1) * e((ph - 0.8) / 0.2);
+}
+// вода в точке x: уровень воды (или null)
+function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
+// канат [ax, ay, bx, by]: высота в точке x
+const cableY = (cb, x) => cb[1] + (cb[3] - cb[1]) * (x - cb[0]) / (cb[2] - cb[0]);
 // в снегу ли точка x
 function onSnow(tr, x) { for (const [a, b] of tr.snow || []) if (x >= a && x <= b) return true; return false; }
 // на льду ли точка x

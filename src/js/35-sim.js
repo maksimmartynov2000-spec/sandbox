@@ -41,6 +41,8 @@ function machineGeom(m) {
       el.push({ k: 'prop', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.12, 0.55, 0.05, 0], d: PHYS.fanD } });
     } else if (q.t === 'hook') {
       el.push({ k: 'hook', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] - 0.1, 0.08, 0.16, 0], d: 1 } });
+    } else if (q.t === 'float') {
+      el.push({ k: 'float', q, nodes: [nkey(q.p[0], q.p[1])], f: { circle: [q.p[0], q.p[1], PHYS.floatR], d: PHYS.floatD } });
     } else if (q.t === 'umbrella') {
       el.push({ k: 'umbrella', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.9, 0.9, 0.08, 0], d: PHYS.umbD } });
     }
@@ -53,11 +55,11 @@ function simCreate(lv, m, mode) {
   const world = new pl.World({ gravity: pl.Vec2(0, -PHYS.g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {} };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
-  const ground = world.createBody();
+  const ground = world.createBody(); S.ground = ground;
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
   // потолки тоннелей — толстые плиты над дорогой
   for (const [x0, x1, y0, y1] of tr.roofs) ground.createFixture(pl.Polygon([pl.Vec2(x0, y0), pl.Vec2(x1, y1), pl.Vec2(x1, y1 + ROOF_T), pl.Vec2(x0, y0 + ROOF_T)]), { friction: 0.4, userData: 'roof' });
@@ -104,6 +106,31 @@ function simCreate(lv, m, mode) {
     S.gates.push({ body: b, x, y, h, open: false, rise: 0 });
   }
   for (const [x, y] of tr.buttons) S.buttons.push({ x, y, on: false, t: 0 });
+  // подъёмники: площадка во всю ширину шахты, ходит по расписанию или по вызову
+  for (const L of tr.lifts) {
+    const [x0, x1, y0, y1, P] = L, hw = (x1 - x0) / 2 - 0.05, y = liftY(L, 0);
+    const b = world.createKinematicBody({ position: pl.Vec2((x0 + x1) / 2, y - 0.15) });
+    b.createFixture(pl.Box(hw, 0.15), { friction: 0.9, userData: 'lift' });
+    S.lifts.push({ body: b, L, x0, x1, y0, y1, P, y, st: 'down', t: 0, on: 0 });
+  }
+  // осыпь: каменные плиты; плита обваливается через T секунд после первого касания
+  for (const [x0, x1, y, T, n] of tr.scree) {
+    const w = (x1 - x0) / n;
+    for (let k = 0; k < n; k++) {
+      const b = world.createBody({ position: pl.Vec2(x0 + (k + 0.5) * w, y - 0.25) });
+      b.createFixture(pl.Box(w / 2 - 0.02, 0.25), { density: 2, friction: 0.8, userData: 'scree', filterCategoryBits: 0x0020, filterMaskBits: 0xFFDF });   // плиты друг за друга не цепляются
+      S.scree.push({ body: b, x: x0 + (k + 0.5) * w, y, hw: w / 2 - 0.02, T, touch: null, fall: false });
+    }
+  }
+  if (S.scree.length) world.on('begin-contact', (ct) => {
+    for (const [f, o] of [[ct.getFixtureA(), ct.getFixtureB()], [ct.getFixtureB(), ct.getFixtureA()]]) {
+      if (f.getUserData() !== 'scree') continue;
+      const u = o.getUserData(); if (u === 'ground' || u === 'scree' || u === 'debris') continue;
+      const sc = S.scree.find((x) => x.body === f.getBody()); if (sc && sc.touch === null) sc.touch = S.t;
+    }
+  });
+  // канатные дороги: крюк цепляется к канату (каретка едет по канату)
+  for (const cb of tr.cables) S.cables.push({ cb, on: null });
   // корзина: стенки ловят только сброшенные ящики, машинка проезжает мимо (корзина стоит в стороне от дороги)
   if (lv.basket != null) {
     const gy = groundAt(tr, lv.basket) || 0, b = world.createBody({ position: pl.Vec2(lv.basket, gy) });
@@ -114,6 +141,22 @@ function simCreate(lv, m, mode) {
   world.on('begin-contact', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
     if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) S.cargoHit = true;
+  });
+  // лыжи: по снегу, льду и тонкому льду почти без трения, по камню — туго
+  if (m.parts.some((q) => q.t === 'ski')) world.on('pre-solve', (ct) => {
+    const fa = ct.getFixtureA(), fb = ct.getFixtureB(), a = fa.getUserData(), b = fb.getUserData();
+    if (a !== 'ski' && b !== 'ski') return;
+    const o = a === 'ski' ? b : a;
+    const wm = ct.getWorldManifold(null), x = wm && wm.points && wm.points.length ? wm.points[0].x : fa.getBody().getPosition().x;
+    ct.setFriction(S.braking ? 1 : o === 'thin' || o === 'scree' || ((o === 'ground') && (onSnow(tr, x) || onIce(tr, x))) ? PHYS.skiIce : PHYS.skiFr);
+  });
+  // стенки шахты подъёмника гладкие: колёса не карабкаются по ним, пока площадка едет
+  if (tr.lifts.length) world.on('pre-solve', (ct) => {
+    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
+    if (a !== 'ground' && b !== 'ground') return;
+    const wm = ct.getWorldManifold(null); if (!wm || !wm.points || !wm.points.length) return;
+    const p = wm.points[0];
+    for (const [x0, x1, y0, y1] of tr.lifts) if ((Math.abs(p.x - x1) < 0.12 && p.y < y1 - 0.08) || (Math.abs(p.x - x0) < 0.12 && p.y < y0 - 0.08)) { ct.setFriction(0); return; }
   });
   // лёд: на нём почти нет трения
   if (tr.ice.length) world.on('pre-solve', (ct) => {
@@ -159,8 +202,9 @@ function simCreate(lv, m, mode) {
     const body = world.createDynamicBody({ position: W(0, 0), angularDamping: 0.05 });
     const draw = [];
     for (const e of list) {
-      const [cx, cy, hx, hy, a] = e.f.box;
-      body.createFixture(pl.Box(hx, hy, pl.Vec2(cx, cy), a), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF));
+      if (e.f.circle) { const [cx, cy, r] = e.f.circle; S.floatFx.add(body.createFixture(pl.Circle(pl.Vec2(cx, cy), r), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF))); }
+      else { const [cx, cy, hx, hy, a] = e.f.box; body.createFixture(pl.Box(hx, hy, pl.Vec2(cx, cy), a), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF)); }
+      if (e.k === 'float') S.floats.push({ body, q: e.q });
       draw.push(e);
       if (e.k === 'cab') S.cab = body;
       if (e.k === 'rocket') S.rockets.push({ body, q: e.q, fuel: PHYS.rocketFuel, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]) });
@@ -171,7 +215,7 @@ function simCreate(lv, m, mode) {
       if (e.k === 'hook') S.hooks.push({ body, q: e.q });
     }
     compBody.set(r, body);
-    S.bodies.push({ body, draw, area: list.reduce((a, e) => a + 4 * e.f.box[2] * e.f.box[3], 0) });
+    S.bodies.push({ body, draw, area: list.reduce((a, e) => a + (e.f.circle ? Math.PI * e.f.circle[2] ** 2 : 4 * e.f.box[2] * e.f.box[3]), 0) });
   }
   const nodeBodies = (k) => {
     const list = byNode.get(k) || [];
@@ -198,6 +242,20 @@ function simCreate(lv, m, mode) {
     if (host) w.joint = world.createJoint(pl.RevoluteJoint({ enableMotor: false, maxMotorTorque: P.torque, motorSpeed: 0 }, host, body, W(q.p[0], q.p[1])));
     wheelAt.set(k, w);
     S.wheels.push(w);
+  }
+  // лыжи: отдельная планка на оси в своём узле, качается вслед за склоном (±0,35 рад); только на пружине — подвеска, как у колеса
+  for (const q of m.parts) {
+    if (q.t !== 'ski') continue;
+    const k = nkey(q.p[0], q.p[1]);
+    const body = world.createDynamicBody({ position: W(q.p[0], q.p[1]), angularDamping: 2 });
+    // полоз — ряд маленьких кругов (гладко проходит стыки плит и изломы склона), нос загнут вверх
+    for (let k = 0; k < 6; k++) body.createFixture(pl.Circle(pl.Vec2(-0.68 + k * 0.3, -0.43), 0.08), Object.assign({ density: PHYS.skiD * 3, friction: PHYS.skiFr, restitution: 0.02, userData: 'ski' }, MF));
+    body.createFixture(pl.Circle(pl.Vec2(0.98, -0.33), 0.08), Object.assign({ density: PHYS.skiD, friction: PHYS.skiFr, userData: 'ski' }, MF));
+    const w = { body, q, r: 0.5, motor: false, joint: null, P: PHYS.wheel, k, ski: true };
+    const host = nodeBodies(k)[0];
+    if (host) w.joint = world.createJoint(pl.RevoluteJoint({ enableLimit: true, lowerAngle: -0.35, upperAngle: 0.35 }, host, body, W(q.p[0], q.p[1])));
+    wheelAt.set(k, w);
+    S.skis.push(w);
   }
   // пружины: колесо только на пружине — подвеска (ходит вдоль пружины), иначе — мягкая связь
   const endOf = (p) => { const k = nkey(p[0], p[1]); const b = nodeBodies(k)[0]; if (b) return { body: b }; const w = wheelAt.get(k); return w ? { body: w.body, wheel: w } : null; };
@@ -306,6 +364,7 @@ function simCreate(lv, m, mode) {
     const gy = groundAt(tr, lv.star[0]);
     S.star = { x: lv.star[0], y: (gy === null ? 0 : gy) + lv.star[1] };
   }
+  S.mass = S.bodies.reduce((a, b) => a + b.body.getMass(), 0) + S.wheels.concat(S.skis).reduce((a, w) => a + w.body.getMass(), 0);
   S.zone = lv.zone || null;
   S.cabLP = pl.Vec2(m.cab[0] + 0.5, m.cab[1] + 0.5);
   S.cabPos = () => S.cab.getWorldPoint(S.cabLP);
@@ -428,7 +487,20 @@ function simStep(S, inp) {
     const vx = w.body.getLinearVelocity().x, k = Math.pow(w.r, -PHYS.snowP);
     w.body.applyForceToCenter(pl.Vec2(-k * (PHYS.snowF0 * clamp(vx / 0.25, -1, 1) + PHYS.snowK * vx), 0), true);
   }
+  // лыжи в снегу и на льду: лёгкое сопротивление (иначе с вентилятором разгоняются без предела)
+  for (const w of S.skis) {
+    const p = w.body.getPosition();
+    if (!onSnow(S.tr, p.x) && !onIce(S.tr, p.x)) continue;
+    const g = groundAt(S.tr, p.x); if (g === null || p.y - 0.5 - g > 0.15) continue;
+    w.body.applyForceToCenter(pl.Vec2(-PHYS.skiK * w.body.getLinearVelocity().x, 0), true);
+  }
   for (const th of S.thin) th.J = 0;
+  if (S.lifts.length) liftStep(S);
+  if (S.tr.lakes.length) waterStep(S, gas);
+  for (const c of S.cables) if (c.on) {   // каретка на канате: трение
+    const v = c.on.tro.getLinearVelocity();
+    c.on.tro.applyForceToCenter(pl.Vec2(-v.x * PHYS.cableDrag * S.mass, -v.y * PHYS.cableDrag * S.mass), true);
+  }
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir, 0), true);
@@ -436,6 +508,11 @@ function simStep(S, inp) {
   S.world.step(DT, 8, 3);
   S.t += DT;
   for (const h of S.hooks) if (!h.joint) { const v = h.crate.getLinearVelocity(); h.rest = Math.hypot(v.x, v.y) < 0.15 ? (h.rest || 0) + DT : 0; }
+  // осыпь: плиты, которых коснулись T секунд назад, падают
+  for (const sc of S.scree) if (!sc.fall && sc.touch !== null && S.t - sc.touch > sc.T) {
+    sc.fall = true; sc.body.setDynamic(); sc.body.setLinearVelocity(planck.Vec2(0, -0.5)); sc.body.setAngularVelocity((sc.x * 7) % 2 > 1 ? 0.8 : -0.8); S.events.push('crumble');
+  }
+  if (S.cables.length) cableStep(S);
   // сломанные стены — на доски
   for (const w of S.walls) if (w.broke && w.body) wallBreak(S, w);
   // тонкий лёд: средний вес за 0,25 с больше порога — трескается
@@ -464,6 +541,7 @@ function simStep(S, inp) {
   if (S.star && !S.picked && S.state !== 'fail' && simTouchesStar(S)) { S.picked = true; S.events.push('star'); }
 
   const c = S.cabPos();
+  if (S.tr.lakes.length) { const wy = waterAt(S.tr, c.x); S.wet = wy !== null && c.y < wy - 0.3 ? S.wet + DT : 0; }
   // стекло на прицепе бьётся от тряски платформы: скачки её вертикальной скорости за 3 шага в сумме больше PHYS.trailer.jolt.
   // Колёса прицепа на пружинах тряску гасят (так стекло считается по платформе, а не по случайным подскокам самого стекла)
   if (S.trl && S.lv.load === 'glass') for (const sec of S.trl.secs) {
@@ -485,6 +563,8 @@ function simStep(S, inp) {
     if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
+    else if (S.wet > PHYS.drownT) fail(S, 'Машинка утонула');
+    else if (S.lifts.length && inShaft(S)) fail(S, 'Машинка провалилась в шахту подъёмника');
     else if (lv.w === 2 && (!lv.task || lv.task === 'flag') && c.x > S.flagX + 8) fail(S, 'Пролетели флаг — надо приземлиться');
     else if (S.broke) fail(S, 'Стекло разбилось');
     else if (S.cargoHit) fail(S, lv.load === 'ball' ? 'Мяч упал на землю' : lv.load === 'glass' ? 'Стекло упало на землю' : 'Груз упал на землю');
@@ -495,6 +575,91 @@ function simStep(S, inp) {
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
+}
+// подъёмники: по расписанию — liftY; по вызову — ждёт внизу, пока на площадке кабина, едет вверх, ждёт, пока кабина уедет, и спускается
+function liftStep(S) {
+  const c = S.cabPos();
+  for (const L of S.lifts) {
+    let ny;
+    if (L.P) ny = liftY(L.L, S.t + DT);
+    else {
+      const D = Math.max(1.5, Math.abs(L.y1 - L.y0) / 1.8), onP = c.x > L.x0 + 0.2 && c.x < L.x1 - 0.2 && c.y > L.y - 0.3, e = (u) => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
+      L.t += DT;
+      if (L.st === 'down') { L.on = onP ? L.on + DT : 0; if (L.on > 0.5) { L.st = 'up'; L.t = 0; S.events.push('lift'); } ny = L.y0; }
+      else if (L.st === 'up') { ny = L.y0 + (L.y1 - L.y0) * e(L.t / D); if (L.t >= D) { L.st = 'top'; L.t = 0; L.on = 0; } }
+      else if (L.st === 'top') { ny = L.y1; L.on = onP ? 0 : L.on + DT; if (L.on > 1) { L.st = 'back'; L.t = 0; } }
+      else { ny = L.y1 + (L.y0 - L.y1) * e(L.t / D); if (L.t >= D) { L.st = 'down'; L.t = 0; L.on = 0; } }
+    }
+    L.body.setLinearVelocity(planck.Vec2(0, (ny - (L.body.getPosition().y + 0.15)) / DT));
+    L.y = ny;
+  }
+}
+// вода: выталкивает погружённую часть каждой детали (поплавок — сильнее), тормозит; колёса с мотором гребут
+function subPoly(pts, wy) {   // часть выпуклого многоугольника ниже уровня воды: площадь и центр
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], ia = a.y <= wy, ib = b.y <= wy;
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (wy - a.y) / (b.y - a.y); out.push({ x: a.x + (b.x - a.x) * t, y: wy }); }
+  }
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0; i < out.length; i++) { const a = out[i], b = out[(i + 1) % out.length], cr = a.x * b.y - b.x * a.y; A += cr; cx += (a.x + b.x) * cr; cy += (a.y + b.y) * cr; }
+  if (Math.abs(A) < 1e-9) return null;
+  return { A: Math.abs(A) / 2, x: cx / (3 * A), y: cy / (3 * A) };
+}
+function waterStep(S, gas) {
+  const pl = planck;
+  for (let b = S.world.getBodyList(); b; b = b.getNext()) {
+    if (!b.isDynamic()) continue;
+    let sub = 0;
+    for (let f = b.getFixtureList(); f; f = f.getNext()) {
+      const sh = f.getShape(), xf = b.getTransform(), pts = [];
+      if (sh.getType() === 'circle') { const c = pl.Transform.mul(xf, sh.getCenter()), r = sh.getRadius(); for (let k = 0; k < 12; k++) pts.push({ x: c.x + r * Math.cos(k * Math.PI / 6), y: c.y + r * Math.sin(k * Math.PI / 6) }); }
+      else if (sh.getType() === 'polygon') for (const v of sh.m_vertices) { const p = pl.Transform.mul(xf, v); pts.push({ x: p.x, y: p.y }); }
+      else continue;
+      const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, wy = waterAt(S.tr, mx);
+      if (wy === null || Math.min(...pts.map((p) => p.y)) >= wy) continue;
+      const P = subPoly(pts, wy); if (!P) continue;
+      const at = pl.Vec2(P.x, P.y), v = b.getLinearVelocityFromWorldPoint(at), rho = PHYS.water * (S.floatFx.has(f) ? PHYS.floatK : 1);
+      b.applyForce(pl.Vec2(-PHYS.waterDrag * P.A * v.x, PHYS.g * rho * P.A - PHYS.waterDrag * P.A * v.y), at, true);
+      sub += P.A;
+    }
+    if (sub > 0.05 && !S.splash && (S.bodies.some((x) => x.body === b) || S.wheels.some((x) => x.body === b))) { S.splash = true; S.events.push('splash'); }
+    const w = S.wheels.find((x) => x.body === b);
+    if (w && w.motor && gas && sub > 0) b.applyForceToCenter(pl.Vec2(PHYS.paddle * Math.sign(gas) * (gas < 0 ? 0.6 : 1) * Math.min(1, sub / (Math.PI * w.r * w.r)), 0), true);
+  }
+}
+// канатная дорога: крюк, подъехавший под канат (канат над ним не выше PHYS.cableBand), цепляется — каретка едет по канату; в конце отпускает
+function cableStep(S) {
+  const pl = planck;
+  for (const c of S.cables) {
+    const [ax, ay, bx, by] = c.cb;
+    if (c.on) {
+      const p = c.on.tro.getPosition();
+      if (p.x > bx - 0.3 || p.x < ax + 0.2) { S.world.destroyBody(c.on.tro); c.last = p.clone(); c.on = null; c.done = true; S.events.push('click'); }
+      continue;
+    }
+    if (c.done) continue;
+    for (const h of S.hooks) {
+      const hp = h.body.getWorldPoint(pl.Vec2(h.q.p[0], h.q.p[1]));
+      if (hp.x < ax + 0.5 || hp.x > bx - 1.5) continue;
+      const d = cableY(c.cb, hp.x) - hp.y;
+      if (d < -0.1 || d > PHYS.cableBand) continue;
+      const dir = pl.Vec2(bx - ax, by - ay); dir.normalize();
+      const tro = S.world.createDynamicBody({ position: pl.Vec2(hp.x, cableY(c.cb, hp.x)) });
+      tro.createFixture(pl.Circle(0.15), { density: 1, filterGroupIndex: -1, filterMaskBits: 0, userData: 'trolley' });
+      S.world.createJoint(pl.PrismaticJoint({}, S.ground, tro, tro.getPosition(), dir));
+      S.world.createJoint(pl.RevoluteJoint({ collideConnected: false }, tro, h.body, hp));
+      c.on = { tro, h };
+      S.events.push('click');
+      break;
+    }
+  }
+}
+// колесо или кабина в шахте подъёмника под площадкой
+function inShaft(S) {
+  const pts = S.wheels.concat(S.skis).map((w) => w.body.getPosition()).concat([S.cabPos()]);
+  return S.lifts.some((L) => pts.some((p) => p.x > L.x0 && p.x < L.x1 && p.y < L.body.getPosition().y - 0.3));
 }
 function nearGround(S, c) { const g = groundAt(S.tr, c.x); return g !== null && c.y - g < 3; }
 // шар лопнул: больше не тянет
@@ -552,7 +717,8 @@ function dropLost(S) {
   if (S.hooks.some((h) => h.joint)) return false;
   return S.hooks.every((h) => h.crate.getPosition().y < S.tr.killY || (h.rest > 0.6 && !inBasket(S, h.crate)));
 }
-// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x), ref.wait — где ждать порыва или затишья
+// управление эталона: ref.gad, ref.fan — где держать (отрезки x), ref.drop, ref.pop — где нажать (x), ref.wait — где ждать порыва или затишья,
+// ref.lift — где ждать площадку подъёмника
 function refCtl(ref) {
   const st = { d: 0, p: 0 };
   return (S) => {
@@ -571,6 +737,15 @@ function refCtl(ref) {
       let okw = true;
       for (let dt = 0; dt <= need + 1e-6; dt += 0.25) { const f = Math.abs(windAt(S.tr, xw, null, S.t + dt)[0]) > 0.01 ? 1 : 0; if (f !== (want || 0)) { okw = false; break; } }
       if (okw) { st['w' + i] = 1; return; }
+      o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
+    });
+    // подъёмник: ref.lift — [x0, x1, i, need]: на x0…x1 стоять, пока i-я площадка не будет внизу ещё need секунд подряд
+    (ref && ref.lift || []).forEach(([a, b, li, need], i) => {
+      const L = S.lifts[li];
+      if (!L || st['l' + i] || x < a || x > b) return;
+      let okl = true;
+      for (let dt = 0; dt <= need + 1e-6; dt += 0.1) if (liftY(L.L, S.t + dt) > L.y0 + 0.02) { okl = false; break; }
+      if (okl) { st['l' + i] = 1; return; }
       o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
     });
     return o;

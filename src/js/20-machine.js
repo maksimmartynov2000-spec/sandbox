@@ -46,7 +46,9 @@ function canPlace(m, part, grid, extra) {
   }
   if (!inNode(part.p)) return { ok: false, why: 'За пределами сетки' };
   if (part.t === 'motor') {
-    if (!slotAt(m, 'wheel', part.p)) return { ok: false, why: 'Мотор ставится на колесо' };
+    const w = slotAt(m, 'wheel', part.p);
+    if (!w) return { ok: false, why: 'Мотор ставится на колесо' };
+    if (w.t === 'ski') return { ok: false, why: 'Мотор не ставится на лыжу — только на колесо' };
     if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
     return { ok: true };
   }
@@ -121,6 +123,8 @@ function machineBox(m) {
     else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'ski') { add(q.p[0] - 0.8, q.p[1] - 0.51, 0); add(q.p[0] + 1.05, q.p[1], 0); }
+    else if (q.t === 'float') add(q.p[0], q.p[1], PHYS.floatR);
     else if (q.t === 'hitch') add(q.p[0], q.p[1], 0.16);
     else if (q.t === 'fan') add(q.p[0], q.p[1], 0.32);
     else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
@@ -149,7 +153,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }

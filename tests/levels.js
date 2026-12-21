@@ -260,11 +260,60 @@ if (!only.length) {
   const Sw1 = run(wn, WN, { winch: [[0, 99]] }), Sw2 = run(wn, WN, {}), Sw3 = run(Object.assign({}, wn, { mode: 'auto' }), WN);
   ok(Sw1.state === 'win' && Sw2.state !== 'win' && Sw3.state === 'win', 'лебёдка вытягивает на скалу: «Водитель» — кнопкой, в автопилоте — сама');
 }
+// четвёртый мир «Завод»: конвейеры, прессы, ворота с кнопкой, бункеры, лазеры, серво и датчики
+{
+  const lv4 = (o) => Object.assign({ w: 4, task: 'flag', lim: 99, W: 10, H: 5, cab: [3, 1] }, o), M4 = G.M4;
+  const run = (lv, m, ctl, T) => G.simRun(lv, m, lv.mode || 'drive', ctl ? G.refCtl(ctl) : null, T || 40);
+  const x0 = (tr, k) => G.buildTrack(tr.slice(0, k)).endX;
+  // лента навстречу: маленькие колёса не едут, большие едут; попутная — быстрее
+  const belt = (v) => lv4({ tr: [['f', 10], ['C', 24, v], ['f', 20]] });
+  ok(run(belt(-5), M4.CAR).t > 2 * run(belt(-5), M4.BIG).t, 'встречная лента: маленькие колёса еле ползут, большие едут');
+  ok(run(belt(3), M4.CAR).t < run(belt(0), M4.CAR).t - 1, 'попутная лента везёт быстрее');
+  // пресс: без ожидания бьёт, с ожиданием — проезд
+  const pr = lv4({ tr: [['f', 10], ['f', 16], ['X', 5, 0.6], ['f', 30]] }), xp = x0(pr.tr, 2);
+  const Sp = run(pr, M4.CAR);
+  ok(Sp.state === 'fail' && /Пресс/.test(Sp.why) && run(pr, M4.CAR, { hold: [[xp - 5, xp - 1.5, 'x', 0, 1.6, 2.1]] }).state === 'win', 'пресс бьёт по машинке, а дождавшись его подъёма, она проезжает');
+  ok(G.pressH([0, 0, 5, 0, 3.6], 1) < 0.01 && G.pressH([0, 0, 5, 0, 3.6], 4) > 3.4, 'пресс опускается до земли и поднимается');
+  // лазер: горит первую половину периода
+  const lz = lv4({ tr: [['f', 10], ['f', 16], ['Z', 4, 0], ['f', 30]] }), xl = x0(lz.tr, 2);
+  const Sl = run(lz, M4.CAR, { hold: [[xl - 7, xl - 3, 'z', 0, 2, 2.4]] });
+  ok(Sl.state === 'win' && G.laserOn(G.buildTrack(lz.tr).lasers[0], 1) && !G.laserOn(G.buildTrack(lz.tr).lasers[0], 3), 'лазер горит полпериода; дождавшись, машинка проезжает');
+  // ворота с кнопкой: стрела на серво достаёт, без серво — стоит, высокая мачта не лезет в низкий проезд
+  const gt = lv4({ tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 12], ['c', 8, 2.3], ['f', 20]] }), xg = x0(gt.tr, 2);
+  const Sg1 = run(gt, M4.ARM, { servo: [[xg - 12, xg - 4]] }), Sg2 = run(gt, M4.ARM), Sg3 = run(gt, M4.MAST);
+  ok(Sg1.state === 'win' && Sg2.state !== 'win' && Sg3.state !== 'win', 'ворота открывает кнопка: стрела на серво дотягивается, без серво — нет, высокая мачта не проходит под балками');
+  // бункер: самосвал опрокидывает кузов над решёткой; крюк сбрасывает ящик
+  const hp = lv4({ task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['J', 3], ['f', 40]] }), xh = x0(hp.tr, 2);
+  const cab = [3, 1], DM = G.mkM(cab, 'b 0 0 3 0; b 3 0 4 0; w 0 0; w 4 0; m 0 0; m 4 0; b 0 0 0 1; b 4 0 4 1; p 0 1; p 1 1; a 0 1 0');
+  ok(run(hp, DM, { servo: [[xh + 2, xh + 6]] }).state === 'win' && run(hp, DM).state !== 'win', 'самосвал: кузов на серво высыпает ящик в бункер');
+  const hk = lv4({ task: 'dump', tr: hp.tr });
+  let hwin = false;
+  for (let d = xh - 5; d <= xh + 1 && !hwin; d += 1) hwin = run(hk, M4.HOOK, { drop: [d] }).state === 'win';
+  ok(hwin && run(hk, M4.HOOK).state !== 'win', 'крюк: сброшенный ящик проваливается сквозь решётку бункера');
+  // по ящику в каждый бункер (fill)
+  const two = lv4({ task: 'dump', fill: 1, mode: 'auto', tr: [['f', 10], ['f', 13], ['m', 2], ['f', 3], ['J', 3], ['f', 20], ['m', 2, 1], ['J', 3], ['f', 40]] });
+  const Sf1 = run(two, M4.HOOKM);
+  ok(Sf1.state === 'fail' && /каждом бункере/.test(Sf1.why) && run(two, M4.HOOK2M).state === 'win', 'два бункера: по ящику в каждый — один ящик на оба не годится');
+  // датчики в автопилоте
+  const au = (tr, o) => lv4(Object.assign({ mode: 'auto', tr }, o));
+  ok(run(au(hp.tr, { task: 'dump', cargo: [1] }), M4.DUMPC).state === 'win' && run(au(hp.tr, { task: 'dump', cargo: [1] }), M4.DUMP).state !== 'win', 'датчик обрыва над бункером опрокидывает кузов');
+  const gm = au([['f', 10], ['f', 10], ['m', 6], ['f', 10], ['B', 2.6], ['f', 30]]);
+  ok(run(gm, M4.ARMM).state === 'win' && run(gm, M4.ARM).state !== 'win', 'датчик метки поднимает стрелу');
+  const gp = au([['f', 10], ['f', 20], ['g', 5, 0], ['f', 30]]);
+  ok(run(gp, M4.ROCKUC).state === 'win' && run(gp, M4.ROCKU).state !== 'win', 'датчик обрыва впереди включает ракеты над ямой');
+  const jp = au([['f', 10], ['f', 20], ['r', 4, 1.5], ['g', 10, -1.5], ['f', 36]]);
+  ok(run(jp, M4.ROCKFA).state === 'win' && run(jp, M4.ROCKF).state !== 'win', 'датчик полёта включает ракету вперёд');
+  // трасса песочницы «Цех»
+  const fc = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 4 }, { tr: G.TRACKS.find((t) => t.id === 'factory').tr }), ft = G.buildTrack(fc.tr);
+  const fx = (i) => x0(fc.tr, i), Bx = ft.wgates[0][0], Px = ft.presses[0][0], Zx = ft.lasers[0][0];
+  const fctl = { servo: [[Bx - 12, Bx - 4]], hold: [[Px - 8, Px - 2, 'x', 0, 1.6, 2.1], [Zx - 7, Zx - 3, 'z', 0, 2, 2.4]] };
+  ok(fx && run(fc, M4.ARMB, fctl, 90).state === 'win' && run(fc, M4.ARMB, null, 90).state !== 'win', 'песочница: «Цех» — стрела у ворот, пресс и лазер надо переждать');
+}
 
 console.log('Уровни');
-for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3']) {
+for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace(/[23]$/, ''), total = 100;
+  const list = G.LEVELS[key], mode = key.replace(/[234]$/, ''), total = 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {

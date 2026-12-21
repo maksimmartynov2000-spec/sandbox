@@ -102,7 +102,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!', dump: 'Высыпано!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -150,7 +150,7 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - 0.5 * cam.s;
@@ -181,6 +181,8 @@ function drawScene(cam, t) {
       }
       c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
     }
+  } else if (w4) {
+    drawHall(c, cam, base);
   } else if (w2) {
     // горы: два ряда острых вершин, у дальних — снег
     for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
@@ -224,6 +226,7 @@ function drawScene(cam, t) {
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w });
   drawMoonStatic(c, tr, t);
+  drawFactoryStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
@@ -258,6 +261,7 @@ function render(now) {
     drawSnow(c, tr);
     drawLakes(c, tr, t);
     drawMoonBuild(c, tr, t);
+    drawFactoryBuild(c, tr, t);
     drawShade(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
@@ -287,7 +291,7 @@ function render(now) {
       });
       c.globalAlpha = boardA;
     }
-    drawMachine(c, G.m);
+    drawMachine(c, G.m, { guide: true });
     c.globalAlpha = 1;
     // подсветка: начало балки, перетаскивание
     if (G.pend) disc(c, G.pend[0], G.pend[1], 0.24, null, '#2F9E5A', 0.07);
@@ -325,6 +329,7 @@ function render(now) {
   for (const a of S.anchors) drawAnchor(c, S.tr, a.x, a.y, a.h, a.used);
   for (const a of S.avs) drawAvSign(c, S.tr, a.x0);
   drawMoonRun(c, S);
+  drawFactoryRun(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
   drawSim(c, S, { noSki: true });
@@ -447,7 +452,11 @@ function tapAt(p) {
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (PARTS[t].dir) { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
+    if (PARTS[t].dir) {
+      same.d = ((same.d || 0) + 1) % (PARTS[t].dirs || 4); sfx('turn');
+      if (t === 'servo') toast(same.d ? 'Серво: поворот по часовой стрелке' : 'Серво: поворот против часовой стрелки', 1800);
+      if (t === 'sensor') toast('Датчик: ' + SENSOR_KINDS[same.d] + ' — ' + SENSOR_ABOUT[same.d], 2400);
+    }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
   }

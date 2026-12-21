@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-21·4b2e0b98">
-<meta name="app-version" content="14">
+<meta name="app-build" content="2026-12-22·7ed30186">
+<meta name="app-version" content="15">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -260,6 +260,7 @@ svg .f { fill: currentColor; stroke: none; }
 .pad.pop { background: #E86A6A; color: #fff; }
 .pad.winch { background: #6E7F8F; color: #fff; }
 .pad.jet { background: #E88C3C; color: #fff; }
+.pad.servo { background: #4A5A6E; color: #fff; }
 .pad.gp svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: scale(.93); filter: brightness(.9); }
 .autolbl { margin: 0 auto; padding: 8px 16px; border-radius: 20px; background: var(--glass); font-size: 15px; color: var(--muted); }
@@ -438,10 +439,14 @@ const PARTS = {
   jet: { name: 'Двигатель', kind: 'node', slot: 'gad', dir: true, about: 'Реактивный двигатель: толкает машинку в свою сторону, пока включён. Топливо берёт из баков — без бака не работает. Нажмите на поставленный ещё раз — повернётся.' },
   tank: { name: 'Бак', kind: 'node', slot: 'gad', about: 'Топливо для двигателей — на 4 секунды работы одного двигателя (двух сразу — на 2). Все баки общие для всех двигателей. Канистры на трассе доливают топливо.' },
   leg: { name: 'Нога', kind: 'node', slot: 'wheel', about: 'Посадочная нога: мягко пружинит при посадке и не катится — машинка стоит там, где села. Мотор на ногу не ставится.' },
+  servo: { name: 'Серво', kind: 'node', slot: 'hinge', dir: true, dirs: 2, about: 'Шарнир с мотором: пока включён, поворачивает детали в узле на четверть оборота, выключили — возвращает обратно. Так поднимают стрелу и опрокидывают кузов. Нажмите на поставленный ещё раз — будет крутить в другую сторону.' },
+  sensor: { name: 'Датчик', kind: 'node', slot: 'gad', dir: true, dirs: 4, about: 'Пока датчик сработал, работают серво, ракеты, а крюк сбрасывает ящик. Четыре вида — нажмите на поставленный ещё раз: «стена» (препятствие впереди), «обрыв» (нет пола впереди), «полёт» (колёса не касаются земли), «метка» (жёлтая полоса на полу).' },
   hitch: { name: 'Сцепка', kind: 'node', slot: 'tow', about: 'Крюк для прицепа: ставится сзади на балку или раму, прицеп цепляется к нему и поворачивается вокруг него. Одна на машинку.' }
 };
 const PART_IDS = Object.keys(PARTS);
 const ROCKET_DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // куда толкает: вперёд, вверх, назад, вниз
+const SENSOR_KINDS = ['стена', 'обрыв', 'полёт', 'метка'];   // датчик: d — вид
+const SENSOR_ABOUT = ['срабатывает, когда впереди стена или препятствие', 'срабатывает, когда впереди нет пола', 'срабатывает, когда колёса не касаются земли', 'срабатывает над жёлтой меткой на полу'];
 
 // физика деталей (метры, кг, ньютоны): одна клетка сетки — 1 м
 const PHYS = {
@@ -467,6 +472,8 @@ const PHYS = {
   thinT: 0.25, thinFr: 0.5,         // тонкий лёд: толщина плиты, трение
   snowF0: 14, snowK: 6, snowP: 1.6, // снег: сопротивление колесу (Н, при радиусе 1 м; меньше колесо — больше в r^-snowP раз) и вязкость (Н на м/с)
   gateV: 2.5,                      // ворота поднимаются (м/с)
+  wgateV: 10,                      // ворота Завода (с кнопкой) поднимаются быстро (м/с)
+  btnDX: 4,                       // кнопка ворот Завода висит над дорогой за столько метров до ворот
   windBalloon: 0.6,                // ветер и восходящий поток: шар ловит их, как столько м² деталей
   skiD: 1, skiFr: 0.25, skiIce: 0.03, skiK: 1, // лыжа: плотность, трение по камню и по снегу (льду), сопротивление снега (Н на м/с)
   floatR: 0.42, floatD: 0.15,      // поплавок: радиус, плотность
@@ -482,6 +489,9 @@ const PHYS = {
   legD: 5, legFr: 1.6, legHz: 3, legDamp: 0.9, legL: 0.95, legIn: 0.2, legT: 0.3,   // нога: плотность подошвы, трение, пружина, длина, ход
   dustFr: 0.18, metR: 0.32, metD: 0.6,         // лунная пыль: трение; метеорит: радиус
   crashDv: 4.2,                    // Луна: удар сильнее (скачок скорости машинки, м/с) — разбилась
+  servoA: 1.57, servoW: 2.4, servoT: 160,   // серво: поворот (рад), скорость (рад/с), сила (Н·м)
+  sensorD: 0.6, sensorL: 1.4, cliffL: 2.2, airT: 0.12, sensorHold: 0.6,   // датчик: плотность; луч «стены» (м от датчика); «обрыв» — луч вниз в 0,8 м впереди длиной cliffL; «полёт» — столько секунд без касания
+  pressDown: 0.45, pressHold: 0.6, pressUp: 1.1,   // пресс: опускается, стоит внизу, поднимается (с), остальное время периода — наверху
   winchR: 10, winchA: 15, winchV: 2.2, winchD: 2, winchUp: 0.45   // лебёдка: достаёт до якоря на столько м; тянет с ускорением (м/с²) до скорости winchV; плотность барабана
 };
 
@@ -543,7 +553,7 @@ function canPlace(m, part, grid, extra) {
   }
   if (part.t === 'hitch' && m.parts.some((q) => q.t === 'hitch')) return { ok: false, why: 'Сцепка уже есть — она одна на машинку' };
   if (slotAt(m, P.slot, part.p)) {
-    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Шарнир здесь уже есть', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
+    const why = { wheel: 'Здесь уже есть колесо', hinge: 'Здесь уже есть шарнир или серво', gad: 'Узел занят', tow: 'Сцепка здесь уже есть' }[P.slot];
     return { ok: false, why };
   }
   return { ok: true };
@@ -619,6 +629,8 @@ function machineBox(m) {
     else if (q.t === 'winch') add(q.p[0], q.p[1], 0.28);
     else if (q.t === 'jet') add(q.p[0], q.p[1], 0.42);
     else if (q.t === 'tank') add(q.p[0], q.p[1], 0.3);
+    else if (q.t === 'sensor') add(q.p[0], q.p[1], 0.22);
+    else if (q.t === 'servo') add(q.p[0], q.p[1], 0.24);
     else if (q.t === 'leg') { add(q.p[0] - 0.36, q.p[1] - PHYS.legL - 0.08, 0); add(q.p[0] + 0.36, q.p[1], 0); }
     else if (q.t === 'prop') { add(q.p[0] - 0.55, q.p[1], 0); add(q.p[0] + 0.55, q.p[1] + 0.2, 0); }
     else if (q.t === 'hook') { add(q.p[0], q.p[1], 0.1); add(q.p[0] - 0.32, q.p[1] - 0.93, 0); add(q.p[0] + 0.32, q.p[1] - 0.93, 0); }   // ящик висит под крюком
@@ -646,7 +658,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
+      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'sensor' ? 0.2 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }
@@ -749,11 +761,23 @@ function levelGrid(lv) { return { W: lv.W, H: lv.H, cab: lv.cab, trl: lv.trailer
 //   ['Q', L, P, s, n] лунотрясение: мост из n плит над пропастью шириной L; первые QUAKE_T секунд из каждых P (сдвиг s) плиты трясутся
 //   ['D', T, h]       шлюз: дверь высотой h (по умолчанию 4) в этой точке, перед ней площадка-кнопка (3 м); постояли на ней — дверь
 //                     открывается на T секунд, потом закрывается; карандаш не двигается
+// Четвёртый мир «Завод»:
+//   ['C', L, v]       конвейер: L метров ровной ленты, лента едет со скоростью v м/с (меньше 0 — навстречу)
+//   ['X', P, s, H]    пресс над дорогой в этой точке (ширина PRESS_W): каждые P секунд (сдвиг s) опускается до земли, стоит и поднимается
+//                     на высоту H (по умолчанию 3,6); опускается на машинку — проигрыш; карандаш не двигается
+//   ['B', hb, h]      ворота с кнопкой: кнопка висит над дорогой на высоте hb за PHYS.btnDX м до ворот (дотянуться стрелой), ворота высотой h (под потолком — до потолка)
+//                     Коснулись кнопки деталью машинки — ворота быстро поднимаются; карандаш не двигается
+//   ['J', w, d]       бункер: яма шириной w (по умолчанию 3) и глубиной d (по умолчанию 2,5) под решёткой. Машинка едет по решётке,
+//                     груз проваливается сквозь неё (задание 'dump' — высыпать груз в бункер)
+//   ['Z', P, s, h]    лазер в этой точке: луч от земли до высоты h (по умолчанию 4) горит первые P/2 секунд каждого периода P (сдвиг s);
+//                     задел машинкой или грузом, пока горит, — проигрыш; карандаш не двигается
+//   ['m', L, dx]      жёлтая метка на полу длиной L, начинается через dx м (по умолчанию 0; можно и над бункером) — для датчика «метка»; карандаш не двигается
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
   const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [],
-    pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [];
+    pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [],
+    belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -803,7 +827,19 @@ function buildTrack(ops) {
     else if (c === 'R') { const x0 = x; pt(x + a, y); rails.push([r3(x0), r3(x), r3(y), b]); }
     else if (c === 'u') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); dust.push([r3(x0), r3(x)]); }
     else if (c === 'D') doors.push([r3(x), r3(y), a, b || 4]);
+    else if (c === 'C') { const x0 = x; pt(x + a, y); belts.push([r3(x0), r3(x), r3(y), b]); }
+    else if (c === 'X') presses.push([r3(x), r3(y), a, b || 0, n || 3.6]);
+    else if (c === 'B') { const ry = roofAt({ roofs }, x + 0.25); wgates.push([r3(x), r3(y), r3(ry !== null ? ry - y : (b || 4)), a]); }
+    else if (c === 'Z') lasers.push([r3(x), r3(y), a, b || 0, n || 4]);
+    else if (c === 'm') marks.push([r3(x + (b || 0)), r3(x + (b || 0) + a)]);
     else if (c === 'A') anchors.push([r3(x + (b || 0)), r3(y + (a || 0.6)), a || 0.6]);
+    else if (c === 'J') {   // бункер: яма под решёткой
+      const w = a || 3, d = b || 2.5;
+      hoppers.push([r3(x), r3(x + w), r3(y), d]);
+      cur.push([r3(x), r3(y - PIT)]); segs.push(cur); tops.push(top);
+      x += w;
+      cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]];
+    }
     else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q' || c === 'p' || c === 'Q') {
       const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
@@ -826,7 +862,7 @@ function buildTrack(ops) {
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   for (const k of cans.concat(gems)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
   return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
-    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, endX, x0: -14, lo, hi, killY: lo - 8 };
+    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, belts, presses, wgates, hoppers, lasers, marks, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -867,6 +903,19 @@ function ferryX(F, t) {
 }
 // лунотрясение [x0, x1, y, P, s, n]: трясёт ли в момент t
 function quakeOn(Q, t) { const ph = ((((t - Q[4]) % Q[3]) + Q[3]) % Q[3]); return ph < QUAKE_T; }
+// пресс [x, y, P, s, H]: на какой высоте над землёй его низ в момент t
+const PRESS_W = 1.6;
+function pressH(Pr, t) {
+  const [, , P, s, H] = Pr, ph = ((((t - s) % P) + P) % P), a = PHYS.pressDown, b = a + PHYS.pressHold, c = b + PHYS.pressUp;
+  if (ph < a) return H * (1 - (ph / a) ** 2);
+  if (ph < b) return 0;
+  if (ph < c) return H * (ph - b) / PHYS.pressUp;
+  return H;
+}
+// лазер [x, y, P, s, h]: горит ли в момент t (первую половину периода)
+function laserOn(Z, t) { const ph = ((((t - Z[3]) % Z[2]) + Z[2]) % Z[2]); return ph < Z[2] / 2; }
+// на конвейере ли точка x: [x0, x1, y, v] или null
+function beltAt(tr, x) { for (const b of tr.belts || []) if (x >= b[0] && x <= b[1]) return b; return null; }
 // вода в точке x: уровень воды (или null)
 function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
 // течение реки в точке x (м/с)
@@ -945,6 +994,8 @@ function machineGeom(m) {
       el.push({ k: 'jet', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.4, 0.2, Math.atan2(dv[1], dv[0])], d: PHYS.jetD } });
     } else if (q.t === 'tank') {
       el.push({ k: 'tank', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.24, 0.3, 0], d: PHYS.tankD } });
+    } else if (q.t === 'sensor') {
+      el.push({ k: 'sensor', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.18, 0.18, 0], d: PHYS.sensorD } });
     } else if (q.t === 'winch') {
       el.push({ k: 'winch', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.26, 0.26, 0], d: PHYS.winchD } });
     } else if (q.t === 'umbrella') {
@@ -961,7 +1012,8 @@ function simCreate(lv, m, mode) {
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
     fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {},
-    g, tq: lv.w === 3 ? PHYS.moonTq : 1, jets: [], legs: [], fuel: 0, hitMax: 0 };
+    g, tq: lv.w === 3 ? PHYS.moonTq : 1, jets: [], legs: [], fuel: 0, hitMax: 0,
+    servos: [], sensors: [], sense: false, senseT: 0, presses: [], wgates: [], lasers: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
 
   // земля
@@ -1069,6 +1121,29 @@ function simCreate(lv, m, mode) {
     return { body: b, x, y, T, h, st: 'shut', t: 0, rise: 0, on: 0 };
   });
   S.mets = tr.mets.map(([x0, x1, P, s0, y]) => ({ x0, x1, P, s: s0, y, n: -1 }));
+  // Завод: прессы, ворота с кнопкой на стене, бункеры под решёткой, лазеры, конвейеры
+  S.presses = tr.presses.map((Pr) => {
+    const h = pressH(Pr, 0), b = world.createKinematicBody({ position: pl.Vec2(Pr[0] + PRESS_W / 2, Pr[1] + h + 0.5) });
+    b.createFixture(pl.Box(PRESS_W / 2, 0.5), { friction: 0.6, userData: 'press' });
+    return { Pr, body: b, h };
+  });
+  S.wgates = tr.wgates.map(([x, y, h, hb]) => {
+    const b = world.createKinematicBody({ position: pl.Vec2(x + 0.25, y + h / 2) });
+    b.createFixture(pl.Box(0.25, h / 2), { friction: 0, userData: 'gate' });   // гладкие: поднимаясь, не тянут за собой стрелу
+    return { body: b, x, y, h, hb, open: false, rise: 0 };
+  });
+  for (const [x0, x1, y, d] of tr.hoppers) {   // решётка держит машинку, груз (категория 0x0040) проваливается сквозь неё в бункер
+    ground.createFixture(pl.Box((x1 - x0) / 2, 0.06, pl.Vec2((x0 + x1) / 2, y - 0.06), 0), { friction: PHYS.groundFr, userData: 'grate', filterMaskBits: 0xFFAF });
+    ground.createFixture(pl.Box((x1 - x0) / 2, 0.15, pl.Vec2((x0 + x1) / 2, y - d - 0.15), 0), { friction: 0.8, userData: 'hopper' });
+  }
+  S.lasers = tr.lasers.map((Z) => ({ Z, on: false }));
+  if (tr.belts.length) world.on('pre-solve', (ct) => {   // лента конвейера: поверхность земли едет со скоростью ленты
+    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
+    if (a !== 'ground' && b !== 'ground') return;
+    const wm = ct.getWorldManifold(null); if (!wm || !wm.points || !wm.points.length) return;
+    const p = wm.points[0], bt = beltAt(tr, p.x);
+    if (bt && Math.abs(p.y - bt[2]) < 0.15) ct.setTangentSpeed(a === 'ground' ? bt[3] : -bt[3]);
+  });
   // лунная пыль: скользко
   if (tr.dust.length) world.on('pre-solve', (ct) => {
     const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
@@ -1084,8 +1159,11 @@ function simCreate(lv, m, mode) {
   }
   // груз не должен касаться земли
   world.on('begin-contact', (ct) => {
-    const a = ct.getFixtureA().getUserData(), b = ct.getFixtureB().getUserData();
-    if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) S.cargoHit = true;
+    const fa = ct.getFixtureA(), fb = ct.getFixtureB(), a = fa.getUserData(), b = fb.getUserData();
+    if ((a === 'cargo' && b === 'ground') || (a === 'ground' && b === 'cargo')) {
+      const x = (a === 'cargo' ? fa : fb).getBody().getPosition().x;
+      if (!tr.hoppers.some(([x0, x1]) => x > x0 - 0.5 && x < x1 + 0.5)) S.cargoHit = true;   // стенки бункера — не земля
+    }
   });
   // лыжи: по снегу, льду и тонкому льду почти без трения, по камню — туго
   if (m.parts.some((q) => q.t === 'ski')) world.on('pre-solve', (ct) => {
@@ -1132,8 +1210,8 @@ function simCreate(lv, m, mode) {
   const MF = { filterGroupIndex: -1 }; // детали машинки друг с другом не сталкиваются
 
   const el = machineGeom(m);
-  const hinges = new Set(m.parts.filter((q) => q.t === 'hinge').map((q) => nkey(q.p[0], q.p[1])));
-  S.hingeSet = hinges;
+  const hinges = new Set(m.parts.filter((q) => q.t === 'hinge' || q.t === 'servo').map((q) => nkey(q.p[0], q.p[1])));
+  S.hingeSet = new Set(m.parts.filter((q) => q.t === 'hinge').map((q) => nkey(q.p[0], q.p[1])));
   // объединяем жёсткие элементы через общие узлы (кроме узлов с шарниром)
   const par = el.map((_, i) => i);
   const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
@@ -1160,6 +1238,7 @@ function simCreate(lv, m, mode) {
       if (e.k === 'hook') S.hooks.push({ body, q: e.q });
       if (e.k === 'jet') S.jets.push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]) });
       if (e.k === 'tank') S.fuel += PHYS.tankFuel;
+      if (e.k === 'sensor') S.sensors.push({ body, q: e.q, lp: pl.Vec2(e.q.p[0], e.q.p[1]), on: false, air: 0 });
       if (e.k === 'winch') S.winches.push({ body, q: e.q, lp: pl.Vec2(e.q.p[0], e.q.p[1]), a: null, L: 0, on: false });
     }
     compBody.set(r, body);
@@ -1171,11 +1250,16 @@ function simCreate(lv, m, mode) {
     for (const i of list) { const b = compBody.get(find(i)); if (!out.includes(b)) out.push(b); }
     return out;
   };
-  // шарниры
+  // шарниры и серво: серво крутит детали узла относительно той, где кабина (d: 0 — против часовой стрелки, 1 — по часовой)
+  const cabBody = S.cab;
   for (const k of hinges) {
     const bs = nodeBodies(k);
     const [i, j] = unkey(k);
-    for (let n = 1; n < bs.length; n++) world.createJoint(pl.RevoluteJoint({ collideConnected: false }, bs[0], bs[n], W(i, j)));
+    const sv = m.parts.find((q) => q.t === 'servo' && nkey(q.p[0], q.p[1]) === k);
+    if (!sv) { for (let n = 1; n < bs.length; n++) world.createJoint(pl.RevoluteJoint({ collideConnected: false }, bs[0], bs[n], W(i, j))); continue; }
+    const A = bs.includes(cabBody) ? cabBody : bs[0], sg = sv.d ? -1 : 1, joints = [];
+    for (const B of bs) if (B !== A) joints.push(world.createJoint(pl.RevoluteJoint({ collideConnected: false, enableLimit: true, lowerAngle: sg > 0 ? -0.02 : -PHYS.servoA, upperAngle: sg > 0 ? PHYS.servoA : 0.02, enableMotor: true, maxMotorTorque: PHYS.servoT, motorSpeed: 0 }, A, B, W(i, j))));
+    S.servos.push({ q: sv, sg, joints, host: A, lp: A.getLocalPoint(W(i, j)), on: false });
   }
   // колёса
   const wheelAt = new Map();
@@ -1295,8 +1379,8 @@ function simCreate(lv, m, mode) {
       // груз на платформе
       for (const cxk of trailerCargoX(tg, tspec.cargo || 0)) {
         const b = world.createDynamicBody({ position: pl.Vec2(cxk, tg.by + TRL.bedT + (lv.load === 'ball' ? BALL_R : 0.38) + 0.02) });
-        if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
-        else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+        if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo', filterCategoryBits: 0x0040 });
+        else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo', filterCategoryBits: 0x0040 });
         if (lv.load === 'glass') { S.glass.set(b, PHYS.glassDv); if (!sec.glass) sec.glass = b; }   // на прицепе стекло бьётся ещё и от тряски платформы (ниже, в simStep)
         S.crates.push(b);
       }
@@ -1312,8 +1396,8 @@ function simCreate(lv, m, mode) {
     const gy = groundAt(tr, X0 + col + 0.5) || 0;
     const y = top === -Infinity ? gy - Y0 + 0.4 : top + 0.4;
     const b = world.createDynamicBody({ position: W(col + 0.5, y + 0.02) });
-    if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo' });
-    else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo' });
+    if (lv.load === 'ball') b.createFixture(pl.Circle(BALL_R), { density: 1, friction: 0.6, restitution: 0.15, userData: 'cargo', filterCategoryBits: 0x0040 });
+    else b.createFixture(pl.Box(0.38, 0.38), { density: 0.7, friction: 0.8, restitution: 0.02, userData: 'cargo', filterCategoryBits: 0x0040 });
     if (lv.load === 'glass') S.glass.set(b, PHYS.glassDv);
     S.crates.push(b);
   }
@@ -1457,9 +1541,13 @@ function simStep(S, inp) {
   if (S.state !== 'run') gas = 0; // после финиша газа нет, колёса тормозят (simBrake)
   const cx = S.cabPos().x;
   // штучки
-  let gad = false, fan = false, drop = false, pop = false, winch = false, jet = false;
+  let gad = false, fan = false, drop = false, pop = false, winch = false, jet = false, servo = false;
+  // датчики: пока сработал хоть один — работают серво и ракеты, крюк сбрасывает ящик (по одному на каждое срабатывание)
+  const sense = S.sensors.length > 0 && S.state === 'run' && sensorStep(S);
+  const senseUp = sense && !S.sense; S.sense = sense;
   if (S.state === 'run') {
-    if (S.mode === 'auto') {
+    if (S.mode === 'auto' && S.lv.w === 4) { gad = sense; servo = sense; drop = senseUp; }
+    else if (S.mode === 'auto') {
       if (!S.zoneOn && (!S.zone || (cx >= S.zone[0] && cx <= S.zone[1]))) { S.zoneOn = true; if (S.rockets.length) S.events.push('zone'); }
       gad = S.zoneOn;
       const Z = S.lv.zones || {}, inZ = (z) => z && cx >= z[0] && cx <= z[1];
@@ -1469,17 +1557,25 @@ function simStep(S, inp) {
       // зона сброса и зона шаров срабатывают по разу, при въезде
       for (const k of ['drop', 'pop']) (Z[k] || []).forEach((z, i) => { if (inZ(z) && !S.zl[k + i]) { S.zl[k + i] = 1; if (k === 'drop') drop = true; else pop = true; } });
     } else {
-      gad = !!inp.gad; fan = !!inp.fan; winch = !!inp.winch; jet = !!inp.jet;
+      gad = !!inp.gad; fan = !!inp.fan; winch = !!inp.winch; jet = !!inp.jet; servo = !!inp.servo;
       drop = !!inp.drop && !S.inPrev.drop; pop = !!inp.pop && !S.inPrev.pop;   // по нажатию, а не пока держат
     }
+    if (sense) { gad = true; servo = true; } if (senseUp) drop = true;
+  }
+  S.servoOn = servo;
+  for (const sv of S.servos) {   // серво: к четверти оборота, пока включено, и обратно к нулю
+    sv.on = servo;
+    const tg = servo ? sv.sg * PHYS.servoA : 0;
+    for (const j of sv.joints) j.setMotorSpeed(clamp(7 * (tg - j.getJointAngle()), -PHYS.servoW, PHYS.servoW));
   }
   S.inPrev = { drop: !!inp.drop, pop: !!inp.pop };
   S.fanOn = fan; S.winchOn = winch; S.jetOn = jet && S.fuel > 0;
   if (drop) {
     const h = S.hooks.find((x) => x.joint);
     if (h) {   // отпущенный ящик ловит корзина (пока висит — проходит сквозь её стенки, как и машинка)
-      S.world.destroyJoint(h.joint); h.joint = null; S.events.push('drop');
-      h.crate.getFixtureList().setFilterData({ groupIndex: -1, categoryBits: 0x0011, maskBits: 0xFFFF });
+      S.world.destroyJoint(h.joint); h.joint = null; S.events.push('drop'); h.relT = S.t;
+      // корзина ловит (0x0010), решётка бункера пропускает (у неё в маске нет 0x0010 и 0x0040)
+      h.crate.getFixtureList().setFilterData({ groupIndex: -1, categoryBits: 0x0050, maskBits: 0xFFFF });
     }
   }
   if (pop && S.canPop) { const b = S.popOrder.find((x) => !x.popped && x.body); if (b) popBalloon(S, b); }
@@ -1606,7 +1702,8 @@ function simStep(S, inp) {
   if (S.rocks.length || S.mets.length) rockStep(S);
   if (S.geys.length) geyserStep(S);
   if (S.winches.length) winchStep(S, winch);
-  if (S.lv.w === 3) moonStep(S);
+  if (S.lv.w >= 3) moonStep(S);
+  if (S.presses.length || S.wgates.length || S.lasers.length) factoryStep(S);
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir * (S.lv.w === 3 ? 2.5 : 1), 0), true);   // на Луне колёса держат слабее
@@ -1679,6 +1776,11 @@ function simStep(S, inp) {
     else if (lv.task === 'target') win = S.targets.length > 0 && S.targets.every(targetDown);
     else if (lv.task === 'drop') win = dropIn(S) >= (lv.drops || 1);
     else if (lv.task === 'land') win = landed(S);
+    else if (lv.task === 'dump') {   // fill — в каждом бункере хотя бы по ящику
+      const all = dumpCrates(S);
+      win = all.length > 0 && all.every((b) => inHopper(S, b) && b.getLinearVelocity().length() < 0.3)
+        && (!lv.fill || S.tr.hoppers.every((h) => all.some((b) => { const x = b.getPosition().x; return x > h[0] && x < h[1]; })));
+    }
     else if (lv.task === 'collect') win = S.gems.every((k) => k.got) && c.x >= S.flagX && nearGround(S, c);
     else if (lv.task === 'tow') win = !!S.trl && S.trl.joint && trailerRear(S) >= S.flagX && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else win = c.x >= S.flagX && (S.lv.w < 2 || nearGround(S, c));   // во втором и третьем мире пролететь высоко над флагом мало — надо приземлиться
@@ -1687,6 +1789,12 @@ function simStep(S, inp) {
     else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
     else if (S.crash) fail(S, 'Слишком жёсткий удар — машинка разбилась');
     else if (S.metHit) fail(S, 'Метеорит попал в кабину');
+    else if (S.pressHit) fail(S, 'Пресс опустился на машинку');
+    else if (S.laserHit) fail(S, S.laserHit === 'cargo' ? 'Лазер задел груз' : 'Лазер задел машинку');
+    else if (lv.task === 'dump' && S.cargoHit) fail(S, 'Груз упал мимо бункера');
+    else if (lv.task === 'dump' && lv.fill && c.x > S.tr.hoppers[S.tr.hoppers.length - 1][1] + 12) fail(S, 'Не в каждом бункере есть ящик');
+    else if (lv.task === 'dump' && S.tr.hoppers.length && c.x > S.tr.hoppers[S.tr.hoppers.length - 1][1] + 8 && dumpCrates(S).some((b) => !inHopper(S, b) && b.getPosition().x > S.tr.hoppers[S.tr.hoppers.length - 1][1])) fail(S, 'Груз не попал в бункер');
+    else if (lv.task === 'dump' && S.hooks.some((h) => !h.joint && S.t - h.relT > 1 && !inHopper(S, h.crate) && h.crate.getLinearVelocity().length() < 0.3)) fail(S, 'Ящик упал мимо бункера');
     else if (S.doorHit) fail(S, 'Шлюз закрылся');
     else if (lv.task === 'collect' && c.x > S.flagX + 1 && !S.gems.every((k) => k.got)) fail(S, 'Собраны не все образцы');
     else if (lv.task === 'land' && c.x > S.tr.pads[lv.pad || 0][1] + 6) fail(S, 'Пролетели площадку');
@@ -1705,6 +1813,63 @@ function simStep(S, inp) {
     else if (S.mode === 'auto' && S.t - S.bestT > STUCK_T) fail(S, 'Машинка застряла');
     else if (S.mode === 'auto' && S.t > AUTO_LIMIT) fail(S, 'Время вышло');
   } else if ((S.state === 'win' || S.state === 'fail') && S.t - S.endT > 1.6) S.state = S.state === 'win' ? 'won' : 'failed';
+}
+// груз в бункере: ниже решётки, между стенками
+// груз задания «высыпать»: ящики в кузове и ящики на крюках
+function dumpCrates(S) { return S.crates.concat(S.hooks.map((h) => h.crate)); }
+function inHopper(S, b) { const p = b.getPosition(); return S.tr.hoppers.some(([x0, x1, y]) => p.x > x0 && p.x < x1 && p.y < y - 0.3); }
+// датчики: обновить каждый, вернуть — сработал ли хоть один
+function sensorStep(S) {
+  const pl = planck, w = S.world, solid = (f) => { const u = f.getUserData(); return u !== 'm' && u !== 'cargo' && u !== 'drop' && u !== 'trl' && u !== 'trolley' && u !== 'ski' && u !== 'debris' && u !== 'grate' && u !== 'basket'; };
+  // в полёте: ни одно колесо (лыжа, нога) не касается земли
+  const touch = S.wheels.concat(S.skis, S.legs).some((x) => { for (let e = x.body.getContactList(); e; e = e.next) if (e.contact.isTouching()) return true; return false; });
+  S.airT = touch ? 0 : (S.airT || 0) + DT;
+  let any = false;
+  for (const z of S.sensors) {
+    const p = z.body.getWorldPoint(z.lp), f = z.body.getWorldVector(pl.Vec2(1, 0)), k = z.q.d || 0;
+    let on = false;
+    const ray = (a, b, hitOn) => { let hit = false; w.rayCast(a, b, (fx, pt, n, fr) => { if (!solid(fx)) return -1; hit = true; return 0; }); return hitOn ? hit : !hit; };
+    if (k === 0) on = ray(p, pl.Vec2(p.x + f.x * PHYS.sensorL, p.y + f.y * PHYS.sensorL), true);
+    else if (k === 1) { const q = pl.Vec2(p.x + f.x * 0.8, p.y + f.y * 0.8); on = ray(q, pl.Vec2(q.x, q.y - PHYS.cliffL), false); }
+    else if (k === 2) on = S.airT > PHYS.airT;
+    else on = !!inSpan(S.tr.marks, p.x);
+    if (on) z.hold = S.t + PHYS.sensorHold; else if (S.t < (z.hold || 0)) on = true;   // сработал — держит ещё sensorHold секунд
+    z.on = on; if (on) any = true;
+  }
+  return any;
+}
+// Завод за шаг: прессы, ворота с кнопкой на стене, лазеры
+function factoryStep(S) {
+  const pl = planck;
+  // какая деталь машинки (или груз) задевает полосу x0…x1, y0…y1: проверяем точки полосы через 0,1 м
+  const hits = (x0, y0, x1, y1) => {
+    let r = null;
+    S.world.queryAABB(pl.AABB(pl.Vec2(x0, y0), pl.Vec2(x1, y1)), (f) => {
+      const u = f.getUserData(); if (u !== 'm' && u !== 'cargo' && u !== 'ski' && u !== 'trl') return true;   // прицеп — как машинка
+      const xf = f.getBody().getTransform();
+      for (let x = x0; x <= x1 + 1e-6; x += Math.max(0.05, Math.min(0.1, x1 - x0))) for (let y = y0; y <= y1 + 1e-6; y += Math.max(0.05, Math.min(0.1, y1 - y0))) if (f.getShape().testPoint(xf, pl.Vec2(x, y))) { r = u === 'cargo' ? 'cargo' : 'm'; return false; }
+      return true;
+    });
+    return r;
+  };
+  for (const P of S.presses) {
+    const [x, y] = P.Pr, h = pressH(P.Pr, S.t + DT);
+    if (h < P.h - 1e-4 && S.state === 'run' && hits(x + 0.1, y + h - 0.05, x + PRESS_W - 0.1, y + h + 0.1)) S.pressHit = true;   // опускается на машинку
+    if (h < P.h - 0.5 && P.h >= P.Pr[4] - 0.01 && Math.abs(S.cabPos().x - x) < 25) S.events.push('press');
+    P.h = h;
+    P.body.setLinearVelocity(pl.Vec2(0, (y + h + 0.5 - P.body.getPosition().y) / DT));
+  }
+  for (const g of S.wgates) {
+    if (!g.open && S.state === 'run' && touchesPoint(S, g.x - PHYS.btnDX, g.y + g.hb)) { g.open = true; S.events.push('click'); S.events.push('gate'); }
+    if (!g.open || g.rise >= g.h + 0.1) { g.body.setLinearVelocity(pl.Vec2(0, 0)); continue; }
+    g.rise += PHYS.wgateV * DT; g.body.setLinearVelocity(pl.Vec2(0, PHYS.wgateV));
+  }
+  for (const L of S.lasers) {
+    const [x, y, , , h] = L.Z, on = laserOn(L.Z, S.t);
+    if (on && !L.on && Math.abs(S.cabPos().x - x) < 25) S.events.push('laser');
+    L.on = on;
+    if (on && S.state === 'run' && !S.laserHit) { const r = hits(x - 0.04, y + 0.05, x + 0.04, y + h); if (r) S.laserHit = r; }
+  }
 }
 // подъёмники: по расписанию — liftY; по вызову — ждёт внизу, пока на площадке кабина, едет вверх, ждёт, пока кабина уедет, и спускается
 function liftStep(S) {
@@ -1939,7 +2104,9 @@ function refCtl(ref) {
   const st = { d: 0, p: 0 };
   return (S) => {
     const x = S.cabPos().x, inR = (r) => !!(r && r.some(([a, b]) => x >= a && x <= b));
-    const o = { gas: inR(ref && ref.stop) ? 0 : inR(ref && ref.slow) ? 0.3 : 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), winch: inR(ref && ref.winch), jet: inR(ref && ref.jet), drop: false, pop: false };
+    const o = { gas: inR(ref && ref.stop) ? 0 : inR(ref && ref.slow) ? 0.3 : 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), winch: inR(ref && ref.winch), jet: inR(ref && ref.jet), servo: inR(ref && ref.servo), drop: false, pop: false };
+    // ref.tip — где остановиться и держать «Серво» (опрокинуть кузов над бункером)
+    if (inR(ref && ref.tip)) { o.servo = true; o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0; }
     // ref.slow — отрезки, где эталон едет тихо (как игрок, который подгазовывает), ref.stop — где отпускает газ (на Луне — тормозит)
     // нажатие: одна позиция — один шаг «нажато», следующий — «отпущено»
     for (const [k, list] of [['d', 'drop'], ['p', 'pop']]) {
@@ -1967,7 +2134,7 @@ function refCtl(ref) {
     });
     // Луна: ref.hold — [x0, x1, вид, i, от, до]: на x0…x1 стоять, пока фаза i-го участка не попадёт в [от, до];
     // вид 'f' — парящая платформа (доля периода), 'q' — лунотрясение (секунды от начала толчков), 'm' — метеоритный дождь (секунды от метеорита),
-    // 'd' — шлюз (ждать, пока i-я дверь откроется; от и до не нужны)
+    // 'd' — шлюз (ждать, пока i-я дверь откроется; от и до не нужны), 'x' — пресс, 'z' — лазер (секунды от начала периода)
     (ref && ref.hold || []).forEach(([a, b, k, j, lo, hi], i) => {
       if (st['h' + i] || x < a || x > b) return;
       if (k === 'd') {   // шлюз: стоять на площадке, пока дверь не поднимется
@@ -1975,9 +2142,9 @@ function refCtl(ref) {
         if (!D || D.st === 'open') { st['h' + i] = 1; return; }
         o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0; return;
       }
-      const L = k === 'f' ? S.tr.ferries[j] : k === 'q' ? S.tr.quakes[j] : S.tr.mets[j];
+      const L = k === 'f' ? S.tr.ferries[j] : k === 'q' ? S.tr.quakes[j] : k === 'x' ? S.tr.presses[j] : k === 'z' ? S.tr.lasers[j] : S.tr.mets[j];
       if (!L) return;
-      const per = k === 'm' ? L[2] : L[3], sh = k === 'm' ? L[3] : L[4];
+      const per = k === 'm' || k === 'x' || k === 'z' ? L[2] : L[3], sh = k === 'm' || k === 'x' || k === 'z' ? L[3] : L[4];
       let ph = ((((S.t - sh) % per) + per) % per);
       if (k === 'f') ph /= per;
       if (lo <= hi ? ph >= lo && ph <= hi : ph >= lo || ph <= hi) { st['h' + i] = 1; return; }   // от > до — через конец периода
@@ -2029,8 +2196,8 @@ function simRun(lv, m, mode, ctl, maxT) {
 // mkM([кабина i, j], 'b 0 0 2 0; w 0 0; m 0 0; …'):
 //   b — балка, s — пружина (две точки); w — колесо, W — большое колесо, m — мотор, h — шарнир, g — гиря,
 //   r i j d — ракета (d: 0 вперёд, 1 вверх, 2 назад, 3 вниз), o — шар, k — крыло, c — сцепка (одна точка); p — пластина (клетка);
-//   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт, L — лыжа, P — поплавок, X — лебёдка, j i j d — двигатель, t — бак, l — нога; S k — пружина на колесо прицепа номер k.
-const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella', L: 'ski', P: 'float', X: 'winch', j: 'jet', t: 'tank', l: 'leg' };
+//   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт, L — лыжа, P — поплавок, X — лебёдка, j i j d — двигатель, t — бак, l — нога, a i j d — серво (d: 0 против часовой, 1 по часовой), e i j d — датчик (d: 0 стена, 1 обрыв, 2 полёт, 3 метка); S k — пружина на колесо прицепа номер k.
+const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella', L: 'ski', P: 'float', X: 'winch', j: 'jet', t: 'tank', l: 'leg', a: 'servo', e: 'sensor' };
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {
@@ -2048,7 +2215,7 @@ function mkM(cab, spec) {
 
 /* ===== js/40-levels.js ===== */
 // ===================== Уровни =====================
-// Три мира по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js). Уровень:
+// Четыре мира по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js), «Завод» (LEVELS.drive4, LEVELS.auto4 — в 44-levels4.js). Уровень:
 //   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень) | 'drop' (сбросить ящик в корзину, мир 2)
 //     | 'time' (доехать до флага за time секунд) | 'tow' (довезти прицеп за флаг; time — ещё и успеть), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
@@ -2075,15 +2242,21 @@ const W3_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'w
 const W3_UNLOCK = [[6, ['jet', 'tank']], [11, ['leg']], [66, ['hitch']]];
 function partsFor3(n) { const out = W3_BASE.slice(0, 3); for (const [k, ids] of W3_UNLOCK) if (n >= k) out.push(...ids); return out.concat(W3_BASE.slice(3)); }
 function newAt3(n) { const u = W3_UNLOCK.find(([k]) => k === n); return u ? u[1][0] : null; }
+// четвёртый мир «Завод»: серво с первого уровня, в «Автопилоте» — ещё датчики (вместо цветных зон); крыла, шаров и воздушных деталей нет
+const W4_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight', 'rocket', 'hook'];
+const W4_UNLOCK = { drive: [[1, ['servo']], [66, ['hitch']]], auto: [[1, ['sensor', 'servo']], [66, ['hitch']]] };
+function partsFor4(n, mode) { const out = W4_BASE.slice(0, 3); for (const [k, ids] of W4_UNLOCK[mode]) if (n >= k) out.push(...ids); return out.concat(W4_BASE.slice(3)); }
+function newAt4(n, mode) { const u = W4_UNLOCK[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
 // миры: ключ ряда уровней — режим (первый мир) или режим + номер мира (второй, третий)
 const WORLDS = [
   { w: 1, name: 'Мастерская', sub: 'Горки, ямы, тоннели, лёд и прицепы' },
   { w: 2, name: 'Горы', sub: 'Пещеры, ветер, снег, тонкий лёд, ворота, винты и крюки' },
-  { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' }
+  { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' },
+  { w: 4, name: 'Завод', sub: 'Серво, датчики, конвейеры, прессы, лазеры и бункеры' }
 ];
 const wkey = (mode, w) => (w > 1 ? mode + w : mode);
-const keyWorld = (key) => (/[23]$/.test(key) ? +key.slice(-1) : 1);
-const keyMode = (key) => key.replace(/[23]$/, '');
+const keyWorld = (key) => (/[234]$/.test(key) ? +key.slice(-1) : 1);
+const keyMode = (key) => key.replace(/[234]$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -2121,13 +2294,13 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
-const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [] };
+const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [] };
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || (w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.parts = o.parts || (w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   LEVELS[key].push(lv);
 }
 
@@ -2973,6 +3146,267 @@ L('auto3', { n: 'Ночь и тяжесть', tr: [['f', 16], ['N', 30], ['H', 3
 L('auto3', { n: 'Пыль у шлюза', tr: [['f', 16], ['u', 12, 4], ['f', 10], ['D', 3], ['f', 10], ['u', 10, -4], ['f', 30]], hint: 'После пыли — шлюз.', star: [41.4, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR), B(M3.SUSB)] });
 L('auto3', { n: 'На обратную сторону', tr: [['f', 16], ['Q', 10, 6, 3], ['f', 12], ['D', 3], ['f', 12], ['w', -16], ['f', 16], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 30]], zones: {'jet':[[70, 78], [78, 79]] }, hint: 'Финальный экзамен: лунотрясение, шлюз, кратер и тяжёлая аномалия.', star: [46.2, 2], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUS), B(M3.SUSB)] });
 
+/* ===== js/43-m4.js ===== */
+// Эталонные машинки четвёртого мира «Завод» (уровни — в 44-levels4.js).
+// Запись — mkM (38-mk.js): a i j d — серво (d: 0 против часовой, 1 по часовой), e i j d — датчик (d: 0 стена, 1 обрыв, 2 полёт, 3 метка).
+const M4 = (() => {
+  const CARS = 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0', BIGS = 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0';
+  const SUSL = 'b 0 1 3 1; b 3 1 4 1; s 0 0 0 1; s 4 0 4 1; w 0 0; w 4 0; m 0 0; m 4 0';
+  const SUSB = 'b 0 1 3 1; b 3 1 4 1; s 0 0 0 1; s 4 0 4 1; W 0 0; W 4 0; m 0 0; m 4 0';
+  // стрела: серво на передней стойке, стрела лежит назад; по часовой встаёт вертикально и дотягивается до кнопки ворот (кабина в 0 0)
+  const ARM = 'b 0 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; b 3 0 4 1; a 4 1 1; b 4 1 2 1';
+  const ARMB = 'b 0 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; b 3 0 4 1; a 4 1 1; b 4 1 2 1';
+  // самосвал: кузов из двух пластин на серво сзади, против часовой опрокидывается назад (кабина в 3 1, груз в столбце 1)
+  const DUMP = 'b 0 0 3 0; b 3 0 4 0; w 0 0; w 4 0; m 0 0; m 4 0; b 0 0 0 1; b 4 0 4 1; p 0 1; p 1 1; a 0 1 0';
+  const DUMPB = 'b 0 0 3 0; b 3 0 4 0; W 0 0; W 4 0; m 0 0; m 4 0; b 0 0 0 1; b 4 0 4 1; p 0 1; p 1 1; a 0 1 0';
+  return {
+    CAR: mkM([1, 0], CARS),
+    BIG: mkM([1, 0], BIGS),
+    SUS: mkM([1, 1], SUSL),
+    SUSB: mkM([1, 1], SUSB),
+    MAST: mkM([1, 0], CARS + '; b 3 0 3 3'),                        // высокая неподвижная мачта: до кнопки достаёт, в низкий проезд не лезет
+    ARM: mkM([0, 0], ARM),
+    ARMB: mkM([0, 0], ARMB),
+    ARMM: mkM([0, 0], ARM + '; e 3 0 3'),                           // автопилот: стрела встаёт над меткой
+    ARMBM: mkM([0, 0], ARMB + '; e 3 0 3'),
+    DUMP: mkM([3, 1], DUMP),
+    DUMPB: mkM([3, 1], DUMPB),
+    DUMPC: mkM([3, 1], DUMP + '; e 0 0 1'),                          // автопилот: кузов опрокидывается над краем бункера (датчик обрыва сзади)
+    DUMPM: mkM([3, 1], DUMP + '; e 0 0 3'),                          // …или над меткой
+    DUMPBC: mkM([3, 1], DUMPB + '; e 0 0 1'),
+    DUMPBM: mkM([3, 1], DUMPB + '; e 0 0 3'),
+    ROCKU: mkM([1, 0], BIGS + '; r 0 0 1; r 3 0 1'),                  // ракеты вверх
+    ROCKF: mkM([1, 0], BIGS + '; r 1 0 0'),                           // ракета вперёд
+    ROCKUC: mkM([1, 0], BIGS + '; r 0 0 1; r 3 0 1; b 3 0 3 1; e 3 1 1'), // автопилот: ракеты вверх у края пропасти
+    ROCKFA: mkM([1, 0], BIGS + '; r 1 0 0; e 3 0 2'),                 // ракета вперёд в полёте
+    HOOK: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2'),
+    HOOK2: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2; b 0 1 0 2; q 0 2'),
+    HOOKB: mkM([1, 1], SUSB + '; b 4 1 4 2; q 4 2'),
+    HOOKM: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2; e 4 1 3'),         // автопилот: сброс над меткой
+    HOOKBM: mkM([1, 1], SUSB + '; b 4 1 4 2; q 4 2; e 4 1 3'),
+    HOOK2M: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2; b 0 1 0 2; q 0 2; e 4 1 3'),   // каждая метка — один ящик, сначала передний
+    BOX: mkM([1, 1], SUSL + '; p 2 1; b 2 2 2 3; b 3 2 3 3'),
+    BOXB: mkM([1, 1], SUSB + '; p 2 1; b 2 2 2 3; b 3 2 3 3'),
+    LBOX: mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; w 0 0; w 3 0; m 0 0; m 3 0'),   // кузов без подвески
+    ARMH: mkM([0, 0], ARM + '; c 0 0'),
+    ARMHM: mkM([0, 0], ARM + '; c 0 0; e 3 0 3'),
+    DUMPH: mkM([3, 1], DUMP + '; c 0 0'),
+    CARH: mkM([1, 0], CARS + '; c 0 0'),
+    BIGH: mkM([1, 0], BIGS + '; c 0 0'),
+  };
+})();
+
+/* ===== js/44-levels4.js ===== */
+// ===================== Уровни четвёртого мира «Завод» =====================
+// Записи сделаны генератором по эталонам (окна кнопок, ожидания и метки подобраны симуляцией), проверяются tests/levels.js.
+// Поля — как в 40-levels.js. «Водитель»: ref.servo — где держать «Серво», ref.drop — где нажать «Сброс», ref.gad — «Ракеты»,
+// ref.hold — где ждать пресс ('x'), лазер ('z') или платформу ('f'), ref.lift — подъёмник. fill — в каждый бункер хотя бы по ящику.
+// «Автопилот» ничего не жмёт: детали включают датчики (метки ['m'] на трассе), а прессы и лазеры машинка проходит в своём ритме.
+
+// --- «Водитель» ---
+L('drive4', { n: 'Самосвал', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['J', 3], ['f', 50]], hint: 'Довезите ящик до бункера и опрокиньте кузов: держите кнопку «Серво», когда кузов над решёткой. Серво поворачивает детали в своём узле, отпустили — возвращает.', star: [22.9, 2], lim: 11, ref: { m: M4.DUMP, servo: [[44, 46]] }, bad: [B(M4.DUMP), B(M4.CAR)] });
+L('drive4', { n: 'Бункер за горкой', task: 'dump', cargo: [1], tr: [['f', 10], ['h', 10, 0.8], ['f', 14], ['J', 3], ['f', 46]], hint: 'Кузов опрокидывается назад, а ящик падает позади кабины. Подгадайте, где нажать.', star: [23.7, 2.1], lim: 11, ref: { m: M4.DUMP, servo: [[45, 47]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Два ящика', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['f', 20], ['b', 10, 0.2, 3], ['f', 10], ['J', 4], ['f', 46]], hint: 'Оба ящика должны оказаться в бункере. Опрокидывайте на ходу — так ящики не застрянут.', star: [31.5, 2], lim: 11, ref: { m: M4.DUMP, servo: [[62, 64]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Кочки', task: 'dump', cargo: [1], tr: [['f', 10], ['b', 14, 0.4, 4], ['f', 14], ['J', 3], ['f', 46]], hint: 'На кочках ящик подпрыгивает — не гоните.', star: [27.3, 2], lim: 11, ref: { m: M4.DUMP, servo: [[50, 52]], slow: [[20, 36]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Два бункера', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['f', 18], ['J', 3], ['f', 16], ['J', 3], ['f', 40]], hint: 'Ящиков два, бункеров два. Можно высыпать оба в один — или по одному в каждый.', star: [20.6, 2], lim: 11, ref: { m: M4.DUMP, servo: [[40, 42]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Конвейер', tr: [['f', 10], ['f', 10], ['C', 24, 3], ['f', 10], ['C', 20, 3], ['f', 30]], hint: 'Лента везёт вперёд — машинка едет быстрее. Только «Газ» не отпускайте: на ленте колёса без мотора буксуют.', star: [45.1, 1], lim: 6, ref: { m: M4.CAR } });
+L('drive4', { n: 'Лента навстречу', tr: [['f', 10], ['f', 10], ['C', 24, -5.5], ['f', 10], ['C', 22, -5.5], ['f', 30]], hint: 'Лента едет навстречу. Маленькие колёса не успевают за ней — нужны большие.', star: [51, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Конвейер к бункеру', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 8], ['C', 20, 3], ['f', 6], ['J', 3], ['f', 46]], hint: 'Лента разгоняет — бункер подъедет быстрее, чем кажется.', star: [23.4, 2], lim: 11, ref: { m: M4.DUMP, servo: [[52, 54]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Ленты туда и обратно', tr: [['f', 10], ['C', 16, 3], ['f', 6], ['C', 20, -5.5], ['f', 6], ['C', 16, 3], ['f', 6], ['C', 18, -5.5], ['f', 24]], hint: 'Попутные и встречные ленты вперемешку.', star: [59.3, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Лента в гору', tr: [['f', 10], ['f', 8], ['h', 8, 1.2], ['f', 4], ['C', 26, -5.5], ['f', 6], ['h', 10, 1.5], ['C', 20, -5.5], ['f', 30]], hint: 'Горки и встречные ленты.', star: [59.8, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Ворота с кнопкой', tr: [['f', 10], ['f', 24], ['B', 2.6], ['f', 56]], hint: 'Ворота открывает красная кнопка над дорогой. До неё не достать — поднимите стрелу: держите «Серво», и стрела встанет.', star: [41.1, 1], lim: 8, ref: { m: M4.ARM, servo: [[34, 38]] }, bad: [B(M4.ARM), B(M4.CAR)] });
+L('drive4', { n: 'Низкий проезд', tr: [['f', 10], ['f', 10], ['c', 10, 2.3], ['f', 12], ['B', 2.6], ['f', 50]], hint: 'Высокая мачта не пролезет под балками. Стрелу поднимайте уже после них.', star: [42, 1], lim: 8, ref: { m: M4.ARM, servo: [[44, 48]] }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('drive4', { n: 'Высокая кнопка', tr: [['f', 10], ['f', 26], ['B', 3.1], ['f', 54]], hint: 'Кнопка висит выше. Стрела длиннее — дотянется.', star: [39.6, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[36, 40]] }, bad: [B(M4.ARM)] });
+L('drive4', { n: 'Двое ворот', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 18], ['c', 8, 2.3], ['f', 14], ['B', 2.6], ['f', 34]], hint: 'После первых ворот опустите стрелу — дальше низкий проезд.', star: [46.8, 1], lim: 8, ref: { m: M4.ARM, servo: [[35, 39], [72, 76]] }, bad: [B(M4.MAST), { m: M4.ARM, servo: [[32, 141]] }] });
+L('drive4', { n: 'Ворота за лентой', tr: [['f', 10], ['f', 8], ['C', 20, -4], ['f', 14], ['B', 2.6], ['f', 50]], hint: 'Встречная лента и ворота.', star: [42, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[50, 54]] }, bad: [B(M4.ARM), B(M4.BIG)] });
+L('drive4', { n: 'Пресс', tr: [['f', 10], ['f', 26], ['X', 5, 2], ['f', 64]], hint: 'Пресс бьёт по дороге. Остановитесь перед ним и проезжайте, когда он пошёл вверх.', star: [44.8, 1], lim: 6, ref: { m: M4.CAR, hold: [[43, 46.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Два пресса', tr: [['f', 10], ['f', 24], ['X', 5, 0.6], ['f', 20], ['X', 4.5, 1.9], ['f', 46]], hint: 'У прессов разный ритм — у каждого ждите свой момент.', star: [50.5, 1], lim: 6, ref: { m: M4.CAR, hold: [[41, 44.5, 'x', 0, 1.6, 2.1], [61, 64.5, 'x', 1, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Пресс и бункер', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['X', 5, 0.6], ['f', 18], ['J', 3], ['f', 44]], hint: 'Сначала пресс, потом бункер.', star: [33, 2], lim: 11, ref: { m: M4.DUMP, hold: [[38, 42, 'x', 0, 1.6, 2.1]], servo: [[62, 64]] }, bad: [B(M4.DUMP), { m: M4.DUMP, servo: [[62, 161]] }] });
+L('drive4', { n: 'Пресс на ленте', tr: [['f', 10], ['f', 12], ['C', 24, 3], ['X', 5, 3, 3.6], ['f', 10], ['f', 44]], hint: 'Пресс прямо над лентой. На ленте вперёд не остановиться без «Назад».', star: [52.6, 1], lim: 6, ref: { m: M4.CAR, hold: [[52, 56.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Три пресса', tr: [['f', 10], ['f', 20], ['X', 5, 0.6], ['f', 16], ['X', 5, 2.6], ['f', 16], ['X', 5, 4.6], ['f', 30]], hint: 'Три пресса подряд.', star: [54.7, 1], lim: 6, ref: { m: M4.CAR, hold: [[37, 40.5, 'x', 0, 1.6, 2.1], [53, 56.5, 'x', 1, 1.6, 2.1], [69, 72.5, 'x', 2, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Цех', tr: [['f', 10], ['f', 10], ['C', 18, -4.5], ['f', 10], ['X', 5, 1.2], ['f', 16], ['B', 2.6], ['f', 40]], hint: 'Встречная лента, пресс и ворота.', star: [43.2, 1.5], lim: 8, ref: { m: M4.ARMB, hold: [[55, 58.5, 'x', 0, 1.6, 2.1]], servo: [[62, 66]] }, bad: [B(M4.ARM), B(M4.ARMB)] });
+L('drive4', { n: 'Ящик под прессом', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 14], ['C', 16, 3], ['f', 6], ['X', 5, 0.6], ['f', 14], ['J', 3], ['f', 40]], hint: 'Лента, пресс и бункер.', star: [33.7, 2], lim: 11, ref: { m: M4.DUMP, hold: [[52, 56, 'x', 0, 1.6, 2.1]], servo: [[72, 74]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Ворота и пресс', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 14], ['X', 5, 2], ['f', 16], ['c', 8, 2.3], ['f', 30]], hint: 'После ворот стрелу опустите: под прессом и в проезде она мешает.', star: [44.4, 1], lim: 8, ref: { m: M4.ARM, servo: [[30, 34]], hold: [[51, 54.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.MAST), B(M4.CAR)] });
+L('drive4', { n: 'Ленты и бункеры', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['C', 16, 3], ['f', 8], ['J', 3], ['f', 8], ['C', 16, -4.5], ['f', 8], ['J', 3], ['f', 34]], hint: 'Встречная лента — тяжёлому самосвалу нужны большие колёса.', star: [24.5, 2.5], lim: 11, ref: { m: M4.DUMPB, servo: [[44, 46]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Смена в цеху', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 8], ['C', 16, 3], ['f', 6], ['X', 5, 0.6], ['f', 12], ['b', 8, 0.2, 2], ['f', 8], ['J', 3.5], ['f', 34]], hint: 'Экзамен: лента, пресс, кочки и бункер.', star: [38.6, 2], lim: 11, ref: { m: M4.DUMP, hold: [[44, 50, 'x', 0, 1.6, 2.1]], servo: [[80, 82]] }, bad: [B(M4.DUMP), { m: M4.DUMP, servo: [[80, 179]] }] });
+L('drive4', { n: 'Лазер', tr: [['f', 10], ['f', 26], ['Z', 4, 0], ['f', 64]], hint: 'Красный луч горит, потом гаснет. Остановитесь и проезжайте, когда он погас. Задели горящий луч — проигрыш.', star: [44.6, 1], lim: 6, ref: { m: M4.CAR, hold: [[43, 46.5, 'z', 0, 2, 2.4]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Два лазера', tr: [['f', 10], ['f', 22], ['Z', 4, 0], ['f', 20], ['Z', 5, 1], ['f', 50]], hint: 'Каждый лазер мигает по-своему.', star: [40.3, 1], lim: 6, ref: { m: M4.CAR, hold: [[39, 42.5, 'z', 0, 2, 2.4], [59, 62.5, 'z', 1, 2.5, 2.9]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Лазер и ящик', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 20], ['h', 8, 0.8], ['f', 10], ['Z', 4, 0], ['f', 52]], hint: 'Ящик тоже не должен попасть под луч.', star: [47.1, 1.8], lim: 11, ref: { m: M4.BOX, hold: [[54, 58, 'z', 0, 2, 2.4]] }, bad: [B(M4.BOX)] });
+L('drive4', { n: 'Лазер за лентой', tr: [['f', 10], ['f', 10], ['C', 30, 3], ['f', 8], ['Z', 5, 0], ['f', 44]], hint: 'Лазер сразу за лентой. Лента везёт быстро — тормозить начинайте заранее.', star: [61.1, 1], lim: 6, ref: { m: M4.CAR, hold: [[58, 68, 'z', 0, 2.5, 2.9]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Лазер и пресс', tr: [['f', 10], ['f', 20], ['Z', 4, 1], ['f', 18], ['X', 5, 2], ['f', 50]], hint: 'Сначала дождитесь, когда погаснет луч, потом — когда поднимется пресс.', star: [51.1, 1], lim: 6, ref: { m: M4.CAR, hold: [[37, 40.5, 'z', 0, 2, 2.4], [55, 58.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Масло', tr: [['f', 10], ['f', 10], ['i', 20], ['i', 10, 2], ['f', 10], ['i', 16], ['i', 10, 2], ['f', 30]], hint: 'Чёрные лужи — масло: колёса на нём буксуют. Разгонитесь до лужи и не отпускайте газ.', star: [53.2, 1.6], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Масляная горка', tr: [['f', 10], ['f', 16], ['i', 14, 4], ['f', 16], ['b', 10, 0.4, 3], ['f', 40]], hint: 'На масляную горку колёса не затащат. Ракета вперёд — затащит.', star: [51.9, 1.5], lim: 7, ref: { m: M4.ROCKF, gad: [[39, 41]] }, bad: [B(M4.BIG)] });
+L('drive4', { n: 'Масло перед прессом', tr: [['f', 10], ['f', 14], ['i', 14], ['f', 4], ['X', 5, 3], ['f', 60]], hint: 'На масле тормозить трудно: сбросьте скорость заранее.', star: [48.2, 1], lim: 6, ref: { m: M4.CAR, hold: [[36, 52.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Скользкий спуск', tr: [['f', 10], ['s', 6, 3], ['f', 8], ['i', 14, -3], ['f', 18], ['B', 2.6], ['f', 40]], hint: 'Масло на спуске, внизу ворота. Стрелу поднимайте внизу.', star: [39.3, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[54, 58]] }, bad: [B(M4.ARM), B(M4.BIG)] });
+L('drive4', { n: 'Масло и ящик', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 10], ['i', 18], ['s', 6, 1], ['f', 10], ['i', 14, 2.5], ['f', 40]], hint: 'С ящиком на масляную горку — нужны большие колёса.', star: [49.5, 2.6], lim: 11, ref: { m: M4.BOXB }, bad: [B(M4.BOX)] });
+L('drive4', { n: 'Подъёмник', tr: [['f', 10], ['f', 14], ['e', 6, 3, 9, 3], ['f', 20], ['h', 8, 1], ['f', 14], ['e', 6, 3.5, 10, 7], ['f', 30]], hint: 'Площадка ходит вверх-вниз. Остановитесь у шахты, дождитесь площадку внизу и заезжайте на неё.', star: [40, 1.4], lim: 6, ref: { m: M4.CAR, lift: [[32.5, 35.5, 0, 2.4], [80.5, 83.5, 1, 2.4]] }, bad: [B(M4.CAR), B(M4.BIG)] });
+L('drive4', { n: 'Подъёмник с ящиком', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 16], ['e', 6, 3, 9, 7], ['f', 20], ['b', 10, 0.3, 3], ['f', 14], ['e', 6, 3, 10, 10], ['f', 24]], hint: 'Ящик — в кузове с бортами. На площадку заезжайте тихо.', star: [43.5, 4.9], lim: 11, ref: { m: M4.BOX, lift: [[34.5, 37.5, 0, 2.4], [84.5, 87.5, 1, 2.4]] }, bad: [B(M4.BOX)] });
+L('drive4', { n: 'Кран-платформа', tr: [['f', 10], ['f', 16], ['p', 10, 8, 0], ['f', 30], ['h', 8, 1], ['f', 30]], hint: 'Платформа возит через яму. Дождитесь её у края, заезжайте не спеша и стойте, пока она везёт.', star: [40.9, 1.2], lim: 6, ref: { m: M4.CAR, hold: [[32.5, 37.5, 'f', 0, 0.9, 0.1]], slow: [[37.5, 49]] }, bad: [B(M4.CAR), B(M4.SUS)] });
+L('drive4', { n: 'Подъёмник и пресс', tr: [['f', 10], ['f', 14], ['e', 6, 3, 9, 3], ['f', 16], ['X', 5, 4], ['f', 44]], hint: 'Наверху — пресс.', star: [33, 1], lim: 6, ref: { m: M4.CAR, lift: [[32.5, 35.5, 0, 2.4]], hold: [[53, 56.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Платформа и лазер', tr: [['f', 10], ['f', 16], ['p', 10, 8, 0], ['f', 16], ['Z', 4, 0], ['f', 52]], hint: 'Платформа, потом лазер.', star: [44.9, 1.2], lim: 6, ref: { m: M4.CAR, hold: [[32.5, 37.5, 'f', 0, 0.9, 0.1], [59, 62.5, 'z', 0, 2, 2.4]], slow: [[37.5, 49]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Крюк над бункером', task: 'dump', tr: [['f', 10], ['f', 28], ['J', 3], ['f', 50]], hint: 'Крюк держит ящик. «Сброс» отпускает его — ящик летит вперёд и проваливается сквозь решётку бункера.', star: [20.8, 2], lim: 10, ref: { m: M4.HOOK, drop: [46] }, bad: [B(M4.CAR), { m: M4.HOOK, drop: [41] }] });
+L('drive4', { n: 'Два крюка', task: 'dump', fill: 1, tr: [['f', 10], ['f', 20], ['J', 3], ['f', 20], ['J', 3], ['f', 40]], hint: 'Два ящика — по одному в каждый бункер. «Сброс» отпускает сначала передний.', star: [29.3, 1.9], lim: 12, ref: { m: M4.HOOK2, drop: [38, 63] }, bad: [{ m: M4.HOOK2, drop: [38] }] });
+L('drive4', { n: 'Бункер за лентой', task: 'dump', tr: [['f', 10], ['f', 10], ['C', 20, 3], ['f', 8], ['J', 3], ['f', 50]], hint: 'После ленты машинка едет быстро — ящик полетит дальше.', star: [25.1, 2], lim: 10, ref: { m: M4.HOOK, drop: [57] }, bad: [{ m: M4.HOOK, drop: [48] }] });
+L('drive4', { n: 'Бункер за прессом', task: 'dump', tr: [['f', 10], ['f', 20], ['X', 5, 1.2], ['f', 12], ['J', 3], ['f', 50]], hint: 'Пресс и сразу бункер: после пресса разгоняйтесь и сбрасывайте.', star: [29.5, 2], lim: 10, ref: { m: M4.HOOK, hold: [[36, 40, 'x', 0, 1.6, 2.1]], drop: [51] }, bad: [{ m: M4.HOOK, drop: [51] }] });
+L('drive4', { n: 'Крюк и лазер', task: 'dump', tr: [['f', 10], ['f', 22], ['Z', 4, 1], ['f', 12], ['J', 3], ['f', 50]], hint: 'Ящик на крюке висит впереди — под луч он попадёт первым.', star: [27.8, 2], lim: 10, ref: { m: M4.HOOK, hold: [[37, 41.5, 'z', 0, 2, 2.4]], drop: [53] }, bad: [{ m: M4.HOOK, drop: [53] }] });
+L('drive4', { n: 'Ленты и лазеры', tr: [['f', 10], ['C', 16, 3], ['f', 6], ['Z', 4, 3], ['f', 8], ['C', 18, -4.5], ['f', 8], ['Z', 5, 5], ['f', 30]], hint: 'Встречная лента — нужны большие колёса.', star: [57.4, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[36, 41, 'z', 0, 2, 2.4], [69, 74, 'z', 1, 2.5, 2.9]] }, bad: [B(M4.CAR), B(M4.BIG)] });
+L('drive4', { n: 'Ворота и лазер', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 14], ['Z', 4, 0], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'После ворот опустите стрелу: впереди лазер и низкий проезд.', star: [46.6, 1], lim: 8, ref: { m: M4.ARM, servo: [[30, 34]], hold: [[49, 53, 'z', 0, 2, 2.4]] }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('drive4', { n: 'Масло и самосвал', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 14], ['i', 16], ['f', 10], ['J', 3.5], ['f', 46]], hint: 'После масла — бункер.', star: [31.1, 2], lim: 11, ref: { m: M4.DUMP, servo: [[62, 64]] }, bad: [B(M4.DUMP)] });
+L('drive4', { n: 'Пресс, лазер, бункер', task: 'dump', tr: [['f', 10], ['f', 16], ['X', 5, 0.6], ['f', 16], ['Z', 4, 1.6], ['f', 12], ['J', 3], ['f', 40]], hint: 'Пресс, лазер — и ящик в бункер.', star: [34.4, 2], lim: 10, ref: { m: M4.HOOK, hold: [[32, 36, 'x', 0, 1.6, 2.1], [47, 51.5, 'z', 0, 2, 2.4]], drop: [62] }, bad: [{ m: M4.HOOK, drop: [62] }] });
+L('drive4', { n: 'Ночная смена', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 0.6], ['f', 12], ['i', 12], ['f', 8], ['Z', 4, 2.6], ['f', 10], ['J', 3], ['f', 30]], hint: 'Экзамен: лента, пресс, масло, лазер — и ящик с крюка в бункер.', star: [37.2, 2], lim: 10, ref: { m: M4.HOOK, hold: [[36, 40, 'x', 0, 1.6, 2.1], [67, 71.5, 'z', 0, 2, 2.4]], drop: [81] }, bad: [{ m: M4.HOOK, drop: [81] }] });
+L('drive4', { n: 'Стекло', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 16, 0.6, 5], ['f', 12], ['b', 14, 0.6, 5], ['f', 40]], hint: 'Стекло бьётся от сильного толчка. Подвеска смягчает кочки.', star: [47.7, 1.9], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.LBOX)] });
+L('drive4', { n: 'Стекло и пресс', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 12, 0.35, 3], ['f', 14], ['X', 5, 0.6], ['f', 50]], hint: 'Перед прессом тормозите мягко — стекло не любит рывков.', star: [51.6, 1.9], lim: 11, ref: { m: M4.BOX, hold: [[55, 60.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.BOX), B(M4.LBOX)] });
+L('drive4', { n: 'Стекло на ленте', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['C', 20, 3], ['f', 8], ['b', 16, 0.7, 6], ['f', 8], ['C', 20, -5], ['f', 30]], hint: 'Встречная лента: с грузом нужны большие колёса.', star: [61.4, 2.5], lim: 11, ref: { m: M4.BOXB }, bad: [B(M4.LBOX)] });
+L('drive4', { n: 'Стекло и лазер', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 16], ['b', 12, 0.35, 3], ['f', 14], ['Z', 4, 1], ['f', 50]], hint: 'Стекло высоко — луч заденет и его.', star: [49.5, 2.1], lim: 11, ref: { m: M4.BOX, hold: [[56, 61, 'z', 0, 2, 2.4]] }, bad: [B(M4.BOX), B(M4.LBOX)] });
+L('drive4', { n: 'Стекло на подъёмнике', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 16, 0.7, 6], ['f', 10], ['e', 6, 3, 9, 3], ['f', 30], ['f', 14]], hint: 'Кочки и подъёмник.', star: [48.1, 1.8], lim: 11, ref: { m: M4.BOX, lift: [[58.5, 61.5, 0, 2.4]] }, bad: [B(M4.LBOX)] });
+L('drive4', { n: 'На время', task: 'time', time: 14, tr: [['f', 10], ['C', 30, 3], ['f', 10], ['C', 30, 3], ['f', 30]], hint: 'Успейте к флагу за отведённое время. Ленты помогают — большие колёса ещё быстрее.', star: [48.1, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS)] });
+L('drive4', { n: 'Пресс на время', task: 'time', time: 16, tr: [['f', 10], ['f', 20], ['X', 4, 0.6], ['f', 20], ['X', 4, 2.6], ['f', 40]], hint: 'Ждать долго нельзя: проскакивайте под прессами.', star: [38.7, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[37, 40.5, 'x', 0, 1.6, 2.1], [57, 60.5, 'x', 1, 1.6, 2.1]] }, bad: [B(M4.BIG), { m: M4.SUS, hold: [[37, 40.5, 'x', 0, 1.6, 2.1], [57, 60.5, 'x', 1, 1.6, 2.1]] }] });
+L('drive4', { n: 'Самосвал на время', task: 'dump', time: 8, cargo: [1], tr: [['f', 10], ['C', 24, 3], ['f', 10], ['J', 3.5], ['f', 46]], hint: 'Ящик — в бункер, и быстро.', star: [23.5, 2.5], lim: 11, ref: { m: M4.DUMPB, servo: [[51, 53]] }, bad: [{ m: M4.DUMP, servo: [[51, 53]] }] });
+L('drive4', { n: 'Лазеры на время', task: 'time', time: 22, tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 20], ['Z', 4, 1], ['f', 20], ['Z', 4, 2], ['f', 26]], hint: 'Три лазера, мало времени.', star: [51.1, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[33, 39, 'z', 0, 2, 2.4], [53, 59, 'z', 1, 2, 2.4], [73, 79, 'z', 2, 2, 2.4]] }, bad: [B(M4.BIG), { m: M4.SUS, hold: [[33, 39, 'z', 0, 2, 2.4], [53, 59, 'z', 1, 2, 2.4], [73, 79, 'z', 2, 2, 2.4]] }] });
+L('drive4', { n: 'Крюк на время', task: 'dump', time: 7, tr: [['f', 10], ['C', 20, 3], ['f', 10], ['J', 3], ['f', 14], ['C', 20, 3], ['f', 30]], hint: 'Сбросьте ящик и не теряйте время.', star: [18.3, 2.5], lim: 10, ref: { m: M4.HOOKB, drop: [46] }, bad: [{ m: M4.HOOK, drop: [46] }] });
+L('drive4', { n: 'Ворота подряд', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 8], ['B', 2.6], ['f', 56]], hint: 'Двое ворот рядом — стрелу держите поднятой.', star: [42.7, 1], lim: 8, ref: { m: M4.ARM, servo: [[35, 41]] }, bad: [{ m: M4.ARM, servo: [[28, 40]] }, B(M4.CAR)] });
+L('drive4', { n: 'Кнопки на разной высоте', tr: [['f', 10], ['f', 20], ['B', 2.4], ['f', 16], ['c', 8, 2.3], ['f', 14], ['B', 3.1], ['f', 36]], hint: 'Первая кнопка ниже, вторая выше.', star: [45.2, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[41, 45], [68, 72]] }, bad: [B(M4.ARM), B(M4.MAST)] });
+L('drive4', { n: 'Стрела и пресс', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 16], ['X', 5, 0.6], ['f', 14], ['c', 8, 2.3], ['f', 34]], hint: 'Стрела поднята — под пресс не суйтесь, опустите её после ворот.', star: [53.5, 1], lim: 8, ref: { m: M4.ARM, servo: [[30, 34]], hold: [[52, 56.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.MAST), { m: M4.ARM, servo: [['?2', [-14, 0], [4, 6, 10]]] }] });
+L('drive4', { n: 'Ворота за лазером', tr: [['f', 10], ['f', 20], ['Z', 4, 1], ['f', 14], ['B', 2.6], ['f', 14], ['c', 8, 2.3], ['f', 30]], hint: 'Стрелу поднимайте после лазера: высокая стрела под лучом — проигрыш.', star: [40.3, 1], lim: 8, ref: { m: M4.ARM, hold: [[35, 39, 'z', 0, 2, 2.4]], servo: [[44, 48]] }, bad: [B(M4.MAST), { m: M4.ARM, servo: [[32, 52]] }] });
+L('drive4', { n: 'Двое ворот на ленте', tr: [['f', 10], ['C', 20, -3.5], ['f', 10], ['B', 2.6], ['f', 8], ['C', 16, -3.5], ['f', 8], ['B', 2.6], ['f', 30]], hint: 'Встречные ленты и двое ворот.', star: [41.3, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[40, 44], [71, 75]] }, bad: [B(M4.ARM), B(M4.BIG)] });
+L('drive4', { n: 'Вагонетка', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 16], ['h', 10, 1.2], ['f', 14], ['C', 20, 3], ['f', 40]], hint: 'Новая деталь — сцепка. Поставьте её сзади, и вагонетка поедет за машинкой.', star: [46.1, 1.3], lim: 7, ref: { m: M4.CARH }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Вагонетка под прессом', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['X', 5.5, 5], ['f', 20], ['f', 46]], hint: 'Пресс бьёт и по вагонетке — проезжайте целиком, пока он наверху.', star: [38.9, 1.5], lim: 7, ref: { m: M4.BIGH, hold: [[36, 40.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.BIGH)] });
+L('drive4', { n: 'Вагонетка и лазер', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['Z', 8, 2], ['f', 20], ['f', 46]], hint: 'Пока луч не горит, должны проехать и машинка, и вагонетка.', star: [40.1, 1.5], lim: 7, ref: { m: M4.BIGH, hold: [[32, 38.5, 'z', 0, 4, 4.4]] }, bad: [B(M4.BIGH)] });
+L('drive4', { n: 'Вагонетка на ленте', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 10], ['f', 10], ['C', 24, -4], ['f', 10], ['h', 10, 3], ['f', 40]], hint: 'Тяжёлая вагонетка и встречная лента.', star: [46.7, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('drive4', { n: 'Вагонетка и ворота', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 20], ['c', 8, 2.3], ['f', 40]], hint: 'Стрела и сцепка на одной машинке.', star: [45, 1], lim: 9, ref: { m: M4.ARMH, servo: [[30, 34]] }, bad: [B(M4.CARH), B(M4.ARM)] });
+L('drive4', { n: 'Лента, пресс, лазер', tr: [['f', 10], ['C', 16, -4.5], ['f', 8], ['X', 5, 0.6], ['f', 16], ['Z', 4, 1.6], ['f', 40]], hint: 'Всё вместе.', star: [38.9, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[39, 44.5, 'x', 0, 1.6, 2.1], [51, 59, 'z', 0, 2, 2.4]] }, bad: [B(M4.CAR), B(M4.BIG)] });
+L('drive4', { n: 'Стекло в цеху', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['C', 16, 3], ['f', 8], ['X', 5, 0.6], ['f', 14], ['b', 10, 0.35, 3], ['f', 40]], hint: 'Пресс и кочки со стеклом.', star: [43.8, 1.9], lim: 11, ref: { m: M4.BOX, hold: [[38, 44.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.BOX), B(M4.LBOX)] });
+L('drive4', { n: 'Два бункера на ленте', task: 'dump', fill: 1, tr: [['f', 10], ['C', 18, 3], ['f', 8], ['J', 3], ['f', 18], ['J', 3], ['f', 40]], hint: 'Два крюка — два бункера.', star: [31.8, 1.9], lim: 12, ref: { m: M4.HOOK2, drop: [45, 67] }, bad: [{ m: M4.HOOK2, drop: [45] }] });
+L('drive4', { n: 'Масло и бункер', task: 'dump', tr: [['f', 10], ['f', 14], ['i', 18], ['f', 6], ['J', 3], ['f', 14], ['i', 12, 1.5], ['f', 30]], hint: 'Масло перед бункером: машинка скользит — сбрасывайте раньше.', star: [25.5, 2.5], lim: 10, ref: { m: M4.HOOKB, drop: [52] }, bad: [{ m: M4.HOOK, drop: [52] }] });
+L('drive4', { n: 'Склад', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['C', 14, 3], ['f', 8], ['X', 6, 2], ['f', 14], ['B', 2.6], ['f', 12], ['Z', 6, 3], ['f', 30]], hint: 'Экзамен: вагонетка через пресс, ворота и лазер.', star: [47.2, 1], lim: 9, ref: { m: M4.ARMH, hold: [[37, 42.5, 'x', 0, 1.6, 2.1], [62, 67, 'z', 0, 3, 3.4]], servo: [[46, 50]] }, bad: [B(M4.ARMH), B(M4.CARH)] });
+L('drive4', { n: 'Бункер на горке', task: 'dump', tr: [['f', 10], ['f', 14], ['h', 10, 1.2], ['f', 12], ['J', 3], ['f', 46]], hint: 'Бункер стоит на горке. Сбросьте ящик, когда уже заехали наверх.', star: [27.9, 2.5], lim: 10, ref: { m: M4.HOOKB, drop: [53] }, bad: [B(M4.CAR), { m: M4.HOOKB, drop: [34] }] });
+L('drive4', { n: 'Бункер за подъёмником', task: 'dump', tr: [['f', 10], ['f', 16], ['e', 6, 3, 9, 3], ['f', 14], ['J', 3], ['f', 40]], hint: 'Наверх — на подъёмнике, потом ящик в бункер.', star: [35.6, 2.6], lim: 10, ref: { m: M4.HOOK, lift: [[34.5, 37.5, 0, 2.4]], drop: [54] }, bad: [{ m: M4.HOOK, drop: [54] }] });
+L('drive4', { n: 'Самосвал и лазер', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 16], ['J', 3.5], ['f', 44]], hint: 'Луч заденет и ящик в кузове — ждите, пока погаснет.', star: [29.1, 2], lim: 11, ref: { m: M4.DUMP, hold: [[34, 39, 'z', 0, 2, 2.4]], servo: [[58, 60]] }, bad: [{ m: M4.DUMP, servo: [['?4', [-6, 8], [2, 4, 8, 99]]] }] });
+L('drive4', { n: 'Два бункера и пресс', task: 'dump', fill: 1, tr: [['f', 10], ['f', 16], ['J', 3], ['f', 12], ['X', 5, 0.6], ['f', 14], ['J', 3], ['f', 40]], hint: 'Первый ящик — до пресса, второй — после.', star: [40.8, 2], lim: 12, ref: { m: M4.HOOK2, hold: [[47, 51.5, 'x', 0, 1.6, 2.1]], drop: [34, 65] }, bad: [{ m: M4.HOOK2, drop: [34, 65] }] });
+L('drive4', { n: 'Самосвал против ленты', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 6], ['C', 20, -4], ['f', 10], ['J', 3.5], ['f', 46]], hint: 'Встречная лента. С грузом нужны большие колёса.', star: [34.3, 2.5], lim: 11, ref: { m: M4.DUMPB, servo: [[55, 57]] }, bad: [{ m: M4.DUMP, servo: [[55, 57]] }] });
+L('drive4', { n: 'Быстрый пресс', tr: [['f', 10], ['f', 24], ['X', 3.5, 0.6], ['f', 16], ['X', 3.5, 2.1], ['f', 40]], hint: 'Прессы бьют часто — окно короткое.', star: [42.5, 1], lim: 6, ref: { m: M4.CAR, hold: [[41, 44.5, 'x', 0, 1.6, 2.1], [57, 60.5, 'x', 1, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Лазер наверху', tr: [['f', 10], ['f', 14], ['e', 6, 3, 9, 3], ['f', 16], ['Z', 4, 4], ['f', 44]], hint: 'Подъёмник, а наверху — лазер.', star: [32.8, 1], lim: 6, ref: { m: M4.CAR, lift: [[32.5, 35.5, 0, 2.4]], hold: [[51, 55, 'z', 0, 2, 2.4]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Лазеры на ленте', tr: [['f', 10], ['C', 16, 3], ['f', 8], ['Z', 4, 1], ['f', 6], ['C', 16, 3], ['f', 8], ['Z', 5, 3], ['f', 30]], hint: 'Лента разгоняет — тормозите перед лучом заранее.', star: [49.6, 1], lim: 6, ref: { m: M4.CAR, hold: [[36, 43, 'z', 0, 2, 2.4], [66, 73, 'z', 1, 2.5, 2.9]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Пресс за платформой', tr: [['f', 10], ['f', 16], ['p', 10, 8, 0], ['f', 16], ['X', 5, 1], ['f', 44]], hint: 'Платформа через яму, потом пресс.', star: [42.2, 1.2], lim: 6, ref: { m: M4.CAR, hold: [[32.5, 37.5, 'f', 0, 0.9, 0.1], [59, 62.5, 'x', 0, 1.6, 2.1]], slow: [[37.5, 49]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Четыре пресса', tr: [['f', 10], ['f', 18], ['X', 5, 0.6], ['f', 14], ['X', 5, 2.1], ['f', 14], ['X', 5, 3.6], ['f', 14], ['X', 5, 5.1], ['f', 26]], hint: 'Четыре пресса, у каждого свой ритм.', star: [50, 1], lim: 6, ref: { m: M4.CAR, hold: [[35, 38.5, 'x', 0, 1.6, 2.1], [49, 52.5, 'x', 1, 1.6, 2.1], [63, 66.5, 'x', 2, 1.6, 2.1], [77, 80.5, 'x', 3, 1.6, 2.1]] }, bad: [B(M4.CAR)] });
+L('drive4', { n: 'Кнопка за тоннелем', tr: [['f', 10], ['f', 12], ['c', 10, 2.3], ['f', 14], ['B', 3], ['f', 46]], hint: 'Под балками стрелу не поднять, а кнопка высоко.', star: [40.4, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[45, 49]] }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('drive4', { n: 'Тоннель между воротами', tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 12], ['c', 10, 2.3], ['f', 12], ['B', 2.6], ['f', 36]], hint: 'Поднять, опустить, снова поднять.', star: [45.2, 1], lim: 8, ref: { m: M4.ARM, servo: [[30, 34], [64, 68]] }, bad: [{ m: M4.ARM, servo: [[28, 72]] }, B(M4.CAR)] });
+L('drive4', { n: 'Высокая кнопка на ленте', tr: [['f', 10], ['C', 20, 3], ['f', 10], ['B', 3], ['f', 46]], hint: 'Лента везёт к воротам — поднимайте стрелу вовремя.', star: [40.4, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[40, 44]] }, bad: [B(M4.ARM)] });
+L('drive4', { n: 'Ворота за маслом', tr: [['f', 10], ['f', 14], ['i', 12], ['i', 10, 1.5], ['f', 12], ['B', 2.6], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'Масляная горка, ворота и низкий проезд.', star: [47.5, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[56, 60]] }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('drive4', { n: 'Трое ворот', tr: [['f', 10], ['f', 18], ['B', 2.6], ['f', 10], ['B', 2.6], ['f', 12], ['c', 8, 2.3], ['f', 12], ['B', 2.6], ['f', 34]], hint: 'Двое ворот рядом, потом низкий проезд и ещё одни.', star: [46.8, 1], lim: 8, ref: { m: M4.ARM, servo: [[27, 41], [70, 74]] }, bad: [B(M4.MAST), { m: M4.ARM, servo: [['?2', [-14, 0], [4, 6, 10]]] }] });
+L('drive4', { n: 'Вагонетка на масле', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 14], ['i', 18], ['f', 10], ['h', 8, 3.5], ['f', 40]], hint: 'Масло и горка с вагонеткой.', star: [50.4, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('drive4', { n: 'Вагонетка и два пресса', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['X', 6, 4], ['f', 18], ['X', 6, 7], ['f', 40]], hint: 'Под каждым прессом — и машинка, и вагонетка.', star: [44.7, 1.5], lim: 7, ref: { m: M4.BIGH, hold: [[36, 40.5, 'x', 0, 1.6, 2.1], [54, 58.5, 'x', 1, 1.6, 2.1]] }, bad: [B(M4.BIGH)] });
+L('drive4', { n: 'Тяжёлая вагонетка', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 10], ['f', 14], ['h', 10, 3], ['f', 10], ['h', 10, 3], ['f', 40]], hint: 'Тяжёлую вагонетку в горку тянут только большие колёса.', star: [42.3, 2.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('drive4', { n: 'Вагонетка, лента и лазер', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['C', 20, 3], ['f', 10], ['Z', 8, 3], ['f', 40]], hint: 'Лента разгоняет, а луч должен пропустить и вагонетку.', star: [44.2, 1.5], lim: 7, ref: { m: M4.BIGH, hold: [[36, 48.5, 'z', 0, 4, 4.4]] }, bad: [B(M4.BIGH)] });
+L('drive4', { n: 'Вагонетка и двое ворот', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['B', 2.6], ['f', 20], ['c', 8, 2.3], ['f', 14], ['B', 2.6], ['f', 30]], hint: 'Стрелу — вверх, вниз и снова вверх.', star: [46.5, 1], lim: 9, ref: { m: M4.ARMH, servo: [[33, 37], [72, 76]] }, bad: [B(M4.CARH), { m: M4.ARMH, servo: [['?2', [-14, 0], [4, 6, 10]]] }] });
+L('drive4', { n: 'Лента, лазер, самосвал', task: 'dump', cargo: [1], tr: [['f', 10], ['C', 16, 3], ['f', 8], ['Z', 4, 0], ['f', 14], ['J', 3.5], ['f', 40]], hint: 'Ящик в кузове тоже боится луча.', star: [28.3, 2], lim: 11, ref: { m: M4.DUMP, hold: [[36, 43, 'z', 0, 2, 2.4]], servo: [[60, 62]] }, bad: [{ m: M4.DUMP, servo: [['?5', [-6, 8], [2, 4, 8, 99]]] }] });
+L('drive4', { n: 'Масло, ворота, пресс', tr: [['f', 10], ['f', 12], ['i', 14], ['f', 10], ['B', 2.6], ['f', 14], ['X', 5, 0.6], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'После ворот стрелу — вниз.', star: [49.6, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[44, 48]], hold: [[66, 70.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.MAST), { m: M4.ARMB, servo: [['?4', [-14, 0], [4, 6, 10]]] }] });
+L('drive4', { n: 'Крюк и лазер на время', task: 'dump', time: 9, tr: [['f', 10], ['C', 18, 3], ['f', 10], ['Z', 4, 3], ['f', 12], ['J', 3], ['f', 40]], hint: 'Лазер, ящик в бункер — и быстро.', star: [24.6, 2.4], lim: 10, ref: { m: M4.HOOKB, hold: [[43, 47.5, 'z', 0, 2, 2.4]], drop: [57] }, bad: [{ m: M4.HOOK, hold: [[43, 47.5, 'z', 0, 2, 2.4]], drop: [57] }] });
+L('drive4', { n: 'Цех на время', task: 'time', time: 22, tr: [['f', 10], ['C', 20, 3], ['f', 8], ['X', 4, 1.2], ['f', 16], ['Z', 4, 2.2], ['f', 12], ['C', 20, 3], ['f', 30]], hint: 'Пресс и лазер, а времени мало.', star: [53.5, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[43, 48.5, 'x', 0, 1.6, 2.1], [56, 63, 'z', 0, 2, 2.4]] }, bad: [B(M4.BIG), { m: M4.SUS, hold: [[43, 48.5, 'x', 0, 1.6, 2.1], [56, 63, 'z', 0, 2, 2.4]] }] });
+L('drive4', { n: 'Главный конвейер', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 16], ['e', 6, 3, 9, 3], ['f', 16], ['Z', 4, 4], ['f', 12], ['J', 3], ['f', 34]], hint: 'Финальный экзамен: лента, пресс, подъёмник, лазер — и ящик в бункер.', star: [57, 2], lim: 10, ref: { m: M4.HOOK, hold: [[34, 40.5, 'x', 0, 1.6, 2.1], [73, 77.5, 'z', 0, 2, 2.4]], lift: [[54.5, 57.5, 0, 2.4]], drop: [89] }, bad: [B(M4.CAR), { m: M4.HOOK, drop: [89] }] });
+
+// --- «Автопилот» ---
+L('auto4', { n: 'Датчик обрыва', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['J', 3], ['f', 50]], hint: 'Машинка едет сама, а детали включают датчики. Датчик обрыва сзади замечает решётку бункера — серво опрокидывает кузов.', star: [24.7, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Жёлтая метка', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 14], ['f', 5], ['m', 3], ['f', 3], ['J', 3], ['f', 46]], hint: 'Датчик метки срабатывает над жёлтой полосой на полу. Пока он горит — серво повёрнуто.', star: [23, 2], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMP), B(M4.CAR)] });
+L('auto4', { n: 'Самосвал за горкой', task: 'dump', cargo: [1], tr: [['f', 10], ['h', 10, 1.5], ['f', 9], ['m', 3], ['f', 5], ['J', 3], ['f', 46]], hint: 'На горке датчик обрыва сработал бы зря — здесь кузов опрокидывает метка.', star: [25.3, 2.1], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMPC)] });
+L('auto4', { n: 'Два ящика — один бункер', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['f', 20], ['J', 4], ['f', 46]], hint: 'Кузов опрокидывается на ходу — бункер широкий.', star: [22.5, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Ящик на кочках', task: 'dump', cargo: [1], tr: [['f', 10], ['b', 14, 0.2, 4], ['f', 14], ['J', 3], ['f', 46]], hint: 'Кочки, потом бункер.', star: [26, 2.1], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Встречная лента', tr: [['f', 10], ['f', 10], ['C', 24, -5.5], ['f', 10], ['C', 22, -5.5], ['f', 30]], hint: 'Автопилот газует всегда, но маленькие колёса лента не пускает.', star: [51, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('auto4', { n: 'Лента и горки', tr: [['f', 10], ['f', 8], ['h', 8, 1.2], ['f', 4], ['C', 26, -5], ['f', 6], ['h', 10, 1.5], ['C', 20, -5], ['f', 30]], hint: 'Горки и встречные ленты.', star: [59.2, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('auto4', { n: 'Самосвал на ленте', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 8], ['C', 20, 3], ['f', 6], ['J', 3.5], ['f', 46]], hint: 'Лента разгоняет — бункер подъедет быстро.', star: [28.1, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Ленты вперемешку', tr: [['f', 10], ['C', 16, 3], ['f', 6], ['C', 20, -5.5], ['f', 6], ['C', 16, 3], ['f', 6], ['C', 18, -5.5], ['f', 24]], hint: 'Попутные и встречные ленты.', star: [59.3, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('auto4', { n: 'Лента на время', task: 'time', time: 14, tr: [['f', 10], ['C', 30, 3], ['f', 10], ['C', 30, 3], ['f', 30]], hint: 'Успейте к флагу. Большие колёса быстрее.', star: [48.1, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS)] });
+L('auto4', { n: 'Метка у ворот', tr: [['f', 10], ['f', 12], ['m', 4], ['f', 12], ['B', 2.6], ['f', 56]], hint: 'Над жёлтой меткой датчик поднимает стрелу — она достаёт до кнопки ворот.', star: [41.1, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.ARM), B(M4.CAR)] });
+L('auto4', { n: 'Метка и низкий проезд', tr: [['f', 10], ['f', 10], ['c', 10, 2.3], ['f', 2], ['m', 4], ['f', 12], ['B', 2.6], ['f', 8], ['c', 8, 2.3], ['f', 40]], hint: 'Стрела стоит, только пока датчик над меткой. В проезде она опущена.', star: [45.1, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('auto4', { n: 'Кнопка повыше', tr: [['f', 10], ['f', 12], ['m', 4], ['f', 14], ['B', 3], ['f', 54]], hint: 'Кнопка выше — нужна длинная стрела.', star: [39.6, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM)] });
+L('auto4', { n: 'Две метки — двое ворот', tr: [['f', 10], ['f', 10], ['m', 4], ['f', 12], ['B', 2.6], ['f', 2], ['c', 6, 2.3], ['f', 4], ['m', 4], ['f', 12], ['B', 2.6], ['f', 34]], hint: 'Каждые ворота — своя метка.', star: [41.1, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.ARM), B(M4.MAST)] });
+L('auto4', { n: 'Метка за лентой', tr: [['f', 10], ['f', 8], ['C', 20, -6], ['f', 4], ['m', 4], ['f', 12], ['B', 2.6], ['f', 50]], hint: 'Встречная лента, потом ворота.', star: [41.2, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM)] });
+L('auto4', { n: 'Пресс без остановки', tr: [['f', 10], ['f', 26], ['X', 3.5, 2], ['f', 64]], hint: 'Автопилот не тормозит. Под пресс машинка проскочит, только если подъедет вовремя: подберите машинку по скорости.', star: [45.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Два пресса подряд', tr: [['f', 10], ['f', 24], ['X', 5, 1], ['f', 20], ['X', 4.5, 3], ['f', 46]], hint: 'Прессы с разным ритмом.', star: [45.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG), B(M4.SUS)] });
+L('auto4', { n: 'Самосвал под прессом', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['X', 5, 0], ['f', 18], ['J', 3], ['f', 44]], hint: 'Пресс, потом бункер.', star: [30.7, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMPBC), B(M4.DUMP)] });
+L('auto4', { n: 'Пресс над лентой', tr: [['f', 10], ['f', 12], ['C', 24, 3], ['X', 3.5, 2.5, 3.6], ['f', 10], ['f', 44]], hint: 'Пресс прямо над лентой.', star: [45.7, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Быстрые прессы', tr: [['f', 10], ['f', 26], ['X', 4, 0], ['f', 20], ['X', 4, 2], ['f', 40]], hint: 'Здесь нужна быстрая машинка.', star: [42.7, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR), B(M4.SUS)] });
+L('auto4', { n: 'Метка за лентой и бункер', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 6], ['C', 18, 3], ['f', 7], ['m', 3], ['f', 3], ['J', 3.5], ['f', 44]], hint: 'После ленты машинка едет быстро — метка лежит раньше бункера.', star: [28.3, 2], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Ракеты над ямой', tr: [['f', 10], ['f', 20], ['g', 4, 0], ['f', 20], ['g', 4, 0], ['f', 50]], hint: 'Датчик обрыва впереди видит яму — ракеты подбрасывают машинку.', star: [27.5, 1.5], lim: 10, ref: { m: M4.ROCKUC }, bad: [B(M4.ROCKU), B(M4.BIG)] });
+L('auto4', { n: 'Ракета в полёте', tr: [['f', 10], ['f', 20], ['r', 4, 1.5], ['g', 10, -1.5], ['f', 36]], hint: 'Датчик полёта включает ракету вперёд, как только колёса оторвались от земли.', star: [35.7, 1.5], lim: 8, ref: { m: M4.ROCKFA }, bad: [B(M4.ROCKF), B(M4.BIG)] });
+L('auto4', { n: 'Масляный цех', tr: [['f', 10], ['f', 10], ['i', 20], ['i', 10, 2], ['f', 10], ['i', 16], ['i', 10, 2], ['f', 30]], hint: 'Масло: колёса буксуют. Нужен разгон.', star: [53.2, 1.6], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
+L('auto4', { n: 'Первая смена автопилота', task: 'dump', cargo: [1], tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 12], ['b', 8, 0.2, 2], ['f', 8], ['J', 3.5], ['f', 34]], hint: 'Экзамен: лента, пресс, кочки и бункер — всё само.', star: [37.8, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP), B(M4.DUMPBC)] });
+L('auto4', { n: 'Лазер в ритм', tr: [['f', 10], ['f', 26], ['Z', 4, 0.5], ['f', 64]], hint: 'Луч горит половину времени. Автопилот не ждёт — подберите машинку, которая подъедет к лучу, когда он погас.', star: [45.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Два лазера в ритм', tr: [['f', 10], ['f', 22], ['Z', 4, 0], ['f', 20], ['Z', 5, 2], ['f', 50]], hint: 'Каждый лазер мигает по-своему.', star: [46.8, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Лазер и кузов', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 20], ['h', 8, 0.8], ['f', 10], ['Z', 4, 3], ['f', 52]], hint: 'Ящик в кузове тоже не должен попасть под луч.', star: [44.8, 1.7], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.BOXB)] });
+L('auto4', { n: 'Луч после ленты', tr: [['f', 10], ['f', 10], ['C', 30, 3], ['f', 8], ['Z', 5, 0.5], ['f', 44]], hint: 'Лента разгоняет обе машинки.', star: [46.7, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Луч и пресс', tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 18], ['X', 5, 1], ['f', 50]], hint: 'Сначала лазер, потом пресс — оба в ритм.', star: [45.1, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Ящик на масле', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 10], ['i', 18], ['s', 6, 1], ['f', 10], ['i', 14, 2.5], ['f', 40]], hint: 'С ящиком на масляную горку — нужны большие колёса.', star: [49.5, 2.6], lim: 11, ref: { m: M4.BOXB }, bad: [B(M4.BOX)] });
+L('auto4', { n: 'Бункер за маслом', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 14], ['i', 16], ['f', 10], ['J', 3.5], ['f', 46]], hint: 'После масла — бункер.', star: [31.2, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Самосвал за масляной горкой', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 6], ['i', 12, 2], ['f', 2], ['f', 8], ['m', 3], ['f', 4], ['J', 3.5], ['f', 44]], hint: 'Масляная горка, за ней бункер.', star: [27.7, 2.5], lim: 12, ref: { m: M4.DUMPBM }, bad: [B(M4.DUMPM)] });
+L('auto4', { n: 'Масло и ворота', tr: [['f', 10], ['f', 10], ['i', 12, 2.5], ['f', 2], ['f', 6], ['m', 4], ['f', 12], ['B', 2.6], ['f', 46]], hint: 'Масляная горка, а за ней ворота.', star: [41.5, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM)] });
+L('auto4', { n: 'Масло и пресс', tr: [['f', 10], ['f', 10], ['i', 12, 1.5], ['f', 16], ['X', 4, 1.5], ['f', 50]], hint: 'Масляная горка и пресс.', star: [42.7, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR), B(M4.BOXB)] });
+L('auto4', { n: 'Подъёмник по вызову', tr: [['f', 10], ['f', 14], ['e', 6, 3, 0, 0], ['f', 20], ['h', 8, 1], ['f', 14], ['e', 6, 3.5, 0, 0], ['f', 30]], hint: 'Площадка ждёт внизу и поднимает машинку, когда та на ней постояла.', star: [47.9, 1], lim: 6, ref: { m: M4.CAR } });
+L('auto4', { n: 'Подъёмник с кузовом', task: 'cargo', cargo: [2], tr: [['f', 10], ['f', 16], ['e', 6, 3, 0, 0], ['f', 20], ['b', 10, 0.3, 3], ['f', 14], ['e', 6, 3, 0, 0], ['f', 24]], hint: 'Ящик в кузове с бортами.', star: [45.7, 2], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.SUS)] });
+L('auto4', { n: 'Платформа по вызову', tr: [['f', 10], ['f', 16], ['p', 10, 0, 0], ['f', 30], ['h', 8, 1], ['f', 30]], hint: 'Платформа ждёт у края и везёт через яму.', star: [41, 1], lim: 6, ref: { m: M4.CAR } });
+L('auto4', { n: 'Подъёмник и луч', tr: [['f', 10], ['f', 14], ['e', 6, 3, 0, 0], ['f', 16], ['Z', 4, 0], ['f', 44]], hint: 'Наверху — лазер.', star: [40, 3.1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Платформа и пресс', tr: [['f', 10], ['f', 16], ['p', 10, 0, 0], ['f', 16], ['X', 4, 3], ['f', 44]], hint: 'Платформа, потом пресс.', star: [39.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Крюк над меткой', task: 'dump', tr: [['f', 10], ['f', 18], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 50]], hint: 'Датчик метки отпускает ящик с крюка — ящик летит вперёд и падает в бункер.', star: [19.7, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOK)] });
+L('auto4', { n: 'Две метки — два бункера', task: 'dump', fill: 1, tr: [['f', 10], ['f', 10], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 10], ['f', 10], ['m', 2, 1], ['J', 3], ['f', 40]], hint: 'Каждая метка — один ящик, сначала передний. Задний ящик висит дальше от датчика — его метка позже.', star: [27.6, 1.9], lim: 13, ref: { m: M4.HOOK2M }, bad: [B(M4.HOOKM), B(M4.HOOK2)] });
+L('auto4', { n: 'Крюк после ленты', task: 'dump', tr: [['f', 10], ['f', 10], ['C', 20, 3], ['f', 9], ['m', 2], ['f', 3], ['J', 3], ['f', 50]], hint: 'После ленты машинка быстрая — метка лежит раньше.', star: [23.2, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOK)] });
+L('auto4', { n: 'Крюк и пресс', task: 'dump', tr: [['f', 10], ['f', 20], ['X', 4, 0], ['f', 2], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 50]], hint: 'Пресс, потом бункер.', star: [21.3, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOKBM), B(M4.HOOK)] });
+L('auto4', { n: 'Крюк и луч', task: 'dump', tr: [['f', 10], ['f', 22], ['Z', 4, 0], ['f', 2], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 50]], hint: 'Ящик висит впереди — под луч он попадёт первым.', star: [22.1, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOKBM), B(M4.HOOK)] });
+L('auto4', { n: 'Ворота и луч', tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.6], ['f', 14], ['Z', 4, 2], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'Стрела по метке, потом лазер и низкий проезд.', star: [42.7, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARMBM)] });
+L('auto4', { n: 'Лента, пресс и луч', tr: [['f', 10], ['C', 16, 3], ['f', 8], ['X', 5, 1], ['f', 16], ['Z', 4, 4], ['f', 40]], hint: 'Всё в ритм.', star: [43.1, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR), B(M4.SUS)] });
+L('auto4', { n: 'Самосвал под лучом', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 16], ['J', 3.5], ['f', 44]], hint: 'Луч, потом бункер.', star: [32, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMPBC), B(M4.DUMP)] });
+L('auto4', { n: 'Крюк на масле', task: 'dump', tr: [['f', 10], ['f', 14], ['i', 18], ['f', 2], ['f', 6], ['m', 2], ['f', 4], ['J', 3], ['f', 14], ['i', 12, 1.5], ['f', 30]], hint: 'Масло перед бункером — машинка скользит, метка лежит раньше.', star: [25.9, 2.5], lim: 11, ref: { m: M4.HOOKBM }, bad: [B(M4.HOOKM), B(M4.HOOKB)] });
+L('auto4', { n: 'Ночная смена автопилота', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 12], ['i', 12], ['f', 8], ['Z', 4, 5], ['f', 2], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 30]], hint: 'Экзамен: лента, пресс, масло, лазер — и ящик в бункер.', star: [39.3, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOK), B(M4.HOOKBM)] });
+L('auto4', { n: 'Стекло без рывков', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 16, 0.6, 5], ['f', 12], ['b', 14, 0.6, 5], ['f', 40]], hint: 'Стекло бьётся от сильного толчка. Подвеска смягчает кочки.', star: [47.7, 1.9], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.LBOX)] });
+L('auto4', { n: 'Стекло под прессом', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 16, 0.6, 5], ['f', 14], ['X', 4, 0.5], ['f', 50]], hint: 'Кочки и пресс — машинка с подвеской и в ритм.', star: [46.5, 2.1], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.LBOX), B(M4.BOXB)] });
+L('auto4', { n: 'Стекло против ленты', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['C', 20, 3], ['f', 8], ['b', 16, 0.7, 6], ['f', 8], ['C', 20, -6], ['f', 30]], hint: 'Встречная лента и кочки.', star: [65.5, 2.4], lim: 11, ref: { m: M4.BOXB }, bad: [B(M4.LBOX), B(M4.BOX)] });
+L('auto4', { n: 'Стекло под лучом', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 16], ['b', 16, 0.6, 5], ['f', 14], ['Z', 4, 1], ['f', 50]], hint: 'Стекло высоко — луч заденет и его.', star: [47.6, 2.6], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.BOXB), B(M4.LBOX)] });
+L('auto4', { n: 'Стекло и подъёмник', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['f', 14], ['b', 16, 0.6, 5], ['f', 10], ['e', 6, 3, 0, 0], ['f', 30], ['f', 14]], hint: 'Кочки, потом подъёмник.', star: [47.6, 1.9], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.LBOX)] });
+L('auto4', { n: 'Скорее к флагу', task: 'time', time: 16, tr: [['f', 10], ['C', 30, 3], ['f', 10], ['i', 14], ['f', 6], ['C', 30, 3], ['f', 20]], hint: 'Успейте к флагу. Ленты и масло.', star: [53.5, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS)] });
+L('auto4', { n: 'Прессы и секундомер', task: 'time', time: 15, tr: [['f', 10], ['f', 20], ['X', 4, 0], ['f', 20], ['X', 4, 2], ['f', 40]], hint: 'Прессы в ритм и мало времени.', star: [39.7, 2.6], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS), B(M4.CAR)] });
+L('auto4', { n: 'Самосвал-спринтер', task: 'dump', time: 9, cargo: [1], tr: [['f', 10], ['C', 24, 3], ['f', 6], ['m', 3], ['f', 4], ['J', 3.5], ['f', 46]], hint: 'Ящик — в бункер, и быстро.', star: [24.5, 2.5], lim: 12, ref: { m: M4.DUMPBM }, bad: [B(M4.DUMPM)] });
+L('auto4', { n: 'Лучи и секундомер', task: 'time', time: 15, tr: [['f', 10], ['f', 20], ['Z', 4, 2], ['f', 20], ['Z', 4, 5], ['f', 20], ['Z', 4, 8], ['f', 26]], hint: 'Три лазера, мало времени.', star: [42.7, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS), B(M4.CAR)] });
+L('auto4', { n: 'Крюк-спринтер', task: 'dump', time: 8, tr: [['f', 10], ['C', 20, 3], ['f', 2], ['f', 6], ['m', 2], ['f', 4], ['J', 3], ['f', 14], ['C', 20, 3], ['f', 30]], hint: 'Ящик — в бункер, и быстро.', star: [19.8, 2.5], lim: 11, ref: { m: M4.HOOKBM }, bad: [B(M4.HOOKM)] });
+L('auto4', { n: 'Одна метка — двое ворот', tr: [['f', 10], ['f', 8], ['m', 16], ['f', 12], ['B', 2.6], ['f', 8], ['B', 2.6], ['f', 10], ['c', 8, 2.3], ['f', 38]], hint: 'Длинная метка держит стрелу поднятой у обоих ворот.', star: [42.7, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.ARM), B(M4.MAST)] });
+L('auto4', { n: 'Низкая и высокая кнопки', tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.4], ['f', 2], ['c', 12, 2.3], ['f', 0], ['m', 4], ['f', 14], ['B', 3], ['f', 36]], hint: 'Первая кнопка ниже, вторая выше.', star: [41.2, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM), B(M4.MAST)] });
+L('auto4', { n: 'Ворота, пресс, проезд', tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.6], ['f', 16], ['X', 4, 2], ['f', 14], ['c', 8, 2.3], ['f', 34]], hint: 'Стрела по метке, пресс в ритм, потом низкий проезд.', star: [46, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARMBM)] });
+L('auto4', { n: 'Луч, потом ворота', tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 4], ['m', 4], ['f', 10], ['B', 2.6], ['f', 14], ['c', 8, 2.3], ['f', 30]], hint: 'Стрелу — только после лазера: метка за лучом.', star: [43.5, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARMBM)] });
+L('auto4', { n: 'Ворота против лент', tr: [['f', 10], ['C', 20, -5], ['f', 0], ['m', 4], ['f', 10], ['B', 2.6], ['f', 8], ['C', 16, -5], ['f', 0], ['m', 4], ['f', 8], ['B', 2.6], ['f', 30]], hint: 'Встречные ленты и двое ворот.', star: [44.7, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM)] });
+L('auto4', { n: 'Вагонетка едет сама', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 16], ['h', 10, 1.2], ['f', 14], ['C', 20, 3], ['f', 40]], hint: 'Сцепка сзади — вагонетка поедет за машинкой.', star: [46.1, 1.3], lim: 7, ref: { m: M4.CARH }, bad: [B(M4.CAR)] });
+L('auto4', { n: 'Вагонетка в ритм пресса', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['X', 6, 1.5], ['f', 20], ['f', 46]], hint: 'Пресс бьёт и по вагонетке.', star: [43.2, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Вагонетка в ритм луча', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['Z', 8, 0], ['f', 20], ['f', 46]], hint: 'Пока луч не горит, должны проехать и машинка, и вагонетка.', star: [43.2, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Тяжёлая против ленты', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 10], ['f', 10], ['C', 24, -4], ['f', 10], ['h', 10, 3], ['f', 40]], hint: 'Тяжёлая вагонетка и встречная лента.', star: [46.7, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Вагонетка у ворот', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.6], ['f', 20], ['c', 8, 2.3], ['f', 40]], hint: 'Стрела, датчик и сцепка на одной машинке.', star: [45, 1], lim: 10, ref: { m: M4.ARMHM }, bad: [B(M4.CARH), B(M4.ARMH)] });
+L('auto4', { n: 'Пресс и луч против ленты', tr: [['f', 10], ['C', 16, -4.5], ['f', 8], ['X', 5, 0], ['f', 16], ['Z', 4, 3], ['f', 40]], hint: 'Встречная лента, пресс и лазер.', star: [35.2, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR), B(M4.SUS)] });
+L('auto4', { n: 'Стекло через цех', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 10], ['C', 16, 3], ['f', 8], ['X', 4, 0], ['f', 14], ['b', 16, 0.7, 6], ['f', 40]], hint: 'Лента, пресс и кочки со стеклом.', star: [55.2, 1.9], lim: 11, ref: { m: M4.BOX }, bad: [B(M4.LBOX), B(M4.BOXB)] });
+L('auto4', { n: 'Два бункера за лентой', task: 'dump', fill: 1, tr: [['f', 10], ['C', 18, 3], ['f', 2], ['f', 6], ['m', 2], ['f', 4], ['J', 3], ['f', 18], ['m', 2, 1], ['J', 3], ['f', 40]], hint: 'Каждая метка — один ящик.', star: [30.4, 1.9], lim: 13, ref: { m: M4.HOOK2M }, bad: [B(M4.HOOKM), B(M4.HOOK2)] });
+L('auto4', { n: 'Два ящика за лентой', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['C', 16, 3], ['f', 6], ['m', 3], ['f', 4], ['J', 4.5], ['f', 46]], hint: 'Кузов опрокидывается на ходу — бункер широкий.', star: [24.8, 2.5], lim: 12, ref: { m: M4.DUMPBM }, bad: [B(M4.DUMP)] });
+L('auto4', { n: 'Склад автопилота', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['C', 14, 3], ['f', 8], ['X', 6, 2], ['f', 4], ['m', 4], ['f', 10], ['B', 2.6], ['f', 12], ['Z', 7, 6], ['f', 30]], hint: 'Экзамен: вагонетка через пресс, ворота и лазер.', star: [43.9, 1], lim: 10, ref: { m: M4.ARMHM }, bad: [B(M4.ARMH), B(M4.CARH)] });
+L('auto4', { n: 'Метка на горке', task: 'dump', tr: [['f', 10], ['f', 14], ['h', 10, 1.2], ['f', 2], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 46]], hint: 'Бункер стоит за горкой — метка перед ним.', star: [23.9, 2.5], lim: 11, ref: { m: M4.HOOKBM }, bad: [B(M4.HOOKB), B(M4.CAR)] });
+L('auto4', { n: 'Наверх и в бункер', task: 'dump', tr: [['f', 10], ['f', 16], ['e', 6, 3, 0, 0], ['f', 2], ['f', 9], ['m', 2], ['f', 3], ['J', 3], ['f', 40]], hint: 'Подъёмник по вызову, потом бункер.', star: [27.7, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOK)] });
+L('auto4', { n: 'Кузов в ритм луча', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 20], ['Z', 4, 0], ['f', 16], ['J', 3.5], ['f', 44]], hint: 'Ящик в кузове тоже боится луча.', star: [32, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMPBC), B(M4.DUMP)] });
+L('auto4', { n: 'Два бункера, пресс между', task: 'dump', fill: 1, tr: [['f', 10], ['f', 6], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 12], ['X', 4, 1.5], ['f', 14], ['m', 2, 1], ['J', 3], ['f', 40]], hint: 'Первый ящик — до пресса, второй — после.', star: [28.4, 1.9], lim: 13, ref: { m: M4.HOOK2M }, bad: [B(M4.HOOKM), B(M4.HOOK2)] });
+L('auto4', { n: 'Кузов против ленты', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 6], ['C', 20, -4.5], ['f', 6], ['m', 3], ['f', 4], ['J', 3.5], ['f', 46]], hint: 'Встречная лента — с грузом нужны большие колёса.', star: [35.1, 2.5], lim: 12, ref: { m: M4.DUMPBM }, bad: [B(M4.DUMPM)] });
+L('auto4', { n: 'Частые прессы', tr: [['f', 10], ['f', 24], ['X', 3.5, 2.5], ['f', 16], ['X', 3.5, 4], ['f', 40]], hint: 'Прессы бьют часто.', star: [41.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Луч над подъёмником', tr: [['f', 10], ['f', 14], ['e', 6, 3, 0, 0], ['f', 16], ['Z', 4, 0], ['f', 44]], hint: 'Подъёмник по вызову, наверху — лазер.', star: [40, 3.1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Лучи над лентами', tr: [['f', 10], ['C', 16, 3], ['f', 8], ['Z', 4, 0], ['f', 6], ['C', 16, 3], ['f', 8], ['Z', 5, 2], ['f', 30]], hint: 'Ленты разгоняют обе машинки.', star: [44.6, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Пресс за платформой', tr: [['f', 10], ['f', 16], ['p', 10, 0, 0], ['f', 16], ['X', 4, 3], ['f', 44]], hint: 'Платформа по вызову, потом пресс.', star: [39.9, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Четыре пресса в ритм', tr: [['f', 10], ['f', 18], ['X', 5, 0], ['f', 14], ['X', 5, 1.5], ['f', 14], ['X', 5, 3], ['f', 14], ['X', 5, 4.5], ['f', 26]], hint: 'Четыре пресса.', star: [44.3, 1], lim: 6, ref: { m: M4.CAR }, bad: [B(M4.BIG)] });
+L('auto4', { n: 'Высокая кнопка за тоннелем', tr: [['f', 10], ['f', 12], ['c', 10, 2.3], ['f', 2], ['m', 4], ['f', 14], ['B', 3], ['f', 46]], hint: 'Под балками стрелу не поднять, а кнопка высоко.', star: [41.2, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.MAST), B(M4.ARMM)] });
+L('auto4', { n: 'Тоннель между метками', tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.6], ['f', 2], ['c', 10, 2.3], ['f', 4], ['m', 4], ['f', 10], ['B', 2.6], ['f', 36]], hint: 'Поднять, опустить, снова поднять.', star: [41.9, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('auto4', { n: 'Высокая кнопка за лентой', tr: [['f', 10], ['C', 20, -5.5], ['f', 0], ['m', 8], ['f', 14], ['B', 3], ['f', 46]], hint: 'Встречная лента, потом высокая кнопка.', star: [38.1, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.ARMM)] });
+L('auto4', { n: 'Ворота за масляной горкой', tr: [['f', 10], ['f', 14], ['i', 12], ['i', 10, 2.5], ['f', 2], ['f', 2], ['m', 4], ['f', 12], ['B', 2.6], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'Масляная горка, ворота и низкий проезд.', star: [50.5, 1.6], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.MAST), B(M4.ARMM)] });
+L('auto4', { n: 'Трое ворот по меткам', tr: [['f', 10], ['f', 6], ['m', 16], ['f', 12], ['B', 2.6], ['f', 10], ['B', 2.6], ['f', 2], ['c', 10, 2.3], ['f', 4], ['m', 6], ['f', 10], ['B', 2.6], ['f', 34]], hint: 'Двое ворот на одной длинной метке, потом низкий проезд и ещё одни.', star: [44.3, 1], lim: 9, ref: { m: M4.ARMM }, bad: [B(M4.MAST), B(M4.ARM)] });
+L('auto4', { n: 'Вагонетка по маслу', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 14], ['i', 18], ['f', 10], ['h', 8, 3.5], ['f', 40]], hint: 'Масло и горка с вагонеткой.', star: [50.4, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Вагонетка и прессы в ритм', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['X', 7, 0], ['f', 18], ['X', 7, 3], ['f', 40]], hint: 'Под каждым прессом — и машинка, и вагонетка.', star: [39.9, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Тяжёлая в две горки', task: 'tow', trailer: { cargo: 1, heavy: 1 }, tr: [['f', 10], ['f', 14], ['h', 10, 3], ['f', 10], ['h', 10, 3], ['f', 40]], hint: 'Тяжёлую вагонетку в горку тянут только большие колёса.', star: [42.3, 2.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Вагонетка, лента, луч', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['C', 20, 3], ['f', 10], ['Z', 8, 0], ['f', 40]], hint: 'Лента разгоняет, а луч должен пропустить и вагонетку.', star: [37.9, 1.5], lim: 7, ref: { m: M4.BIGH }, bad: [B(M4.CARH)] });
+L('auto4', { n: 'Вагонетка и две метки', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 8], ['m', 4], ['f', 12], ['B', 2.6], ['f', 2], ['c', 10, 2.3], ['f', 6], ['m', 4], ['f', 10], ['B', 2.6], ['f', 30]], hint: 'Стрела вверх, вниз и снова вверх.', star: [40.9, 1], lim: 10, ref: { m: M4.ARMHM }, bad: [B(M4.CARH), B(M4.ARMH)] });
+L('auto4', { n: 'Кузов, лента, луч', task: 'dump', cargo: [1], tr: [['f', 10], ['C', 16, 3], ['f', 8], ['Z', 4, 0], ['f', 2], ['f', 9], ['m', 3], ['f', 3], ['J', 3.5], ['f', 40]], hint: 'Ящик в кузове тоже боится луча.', star: [27.5, 2], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMPBM), B(M4.DUMP)] });
+L('auto4', { n: 'Масло, ворота и пресс', tr: [['f', 10], ['f', 12], ['i', 14], ['f', 2], ['m', 4], ['f', 8], ['B', 2.6], ['f', 14], ['X', 4, 2.5], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'После ворот стрела опускается сама.', star: [47.6, 1.5], lim: 9, ref: { m: M4.ARMBM }, bad: [B(M4.MAST), B(M4.ARMM)] });
+L('auto4', { n: 'Луч и крюк на время', task: 'dump', time: 9, tr: [['f', 10], ['C', 18, 3], ['f', 10], ['Z', 4, 2.5], ['f', 2], ['f', 6], ['m', 2], ['f', 4], ['J', 3], ['f', 40]], hint: 'Лазер, ящик в бункер — и быстро.', star: [22.5, 2.5], lim: 11, ref: { m: M4.HOOKBM }, bad: [B(M4.HOOKM)] });
+L('auto4', { n: 'Цех-спринтер', task: 'time', time: 16, tr: [['f', 10], ['C', 20, 3], ['f', 8], ['X', 4, 0], ['f', 16], ['Z', 4, 1], ['f', 12], ['C', 20, 3], ['f', 30]], hint: 'Пресс и лазер, а времени мало.', star: [51.9, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.SUS), B(M4.CAR)] });
+L('auto4', { n: 'На главный конвейер', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 16], ['e', 6, 3, 0, 0], ['f', 16], ['Z', 4, 3], ['f', 2], ['f', 7], ['m', 2], ['f', 3], ['J', 3], ['f', 34]], hint: 'Финальный экзамен: лента, пресс, подъёмник, лазер — и ящик в бункер.', star: [45.5, 2], lim: 11, ref: { m: M4.HOOKM }, bad: [B(M4.HOOK), B(M4.HOOKBM)] });
+
 /* ===== js/45-tracks.js ===== */
 // ===================== Песочница: готовые трассы и свои =====================
 const TRACKS = [
@@ -2988,7 +3422,9 @@ const TRACKS = [
   { id: 'snow', n: 'Снег и лёд', w: 2, tr: [['f', 10], ['n', 16], ['f', 8], ['k', 12, 9], ['f', 8], ['~', 20, -8, 0, 8, 0], ['n', 14], ['f', 8], ['c', 12, 2.6], ['f', 14]] },
   { id: 'lakepass', n: 'Озёрный перевал', w: 2, tr: [['f', 10], ['e', 6, 3, 8, 0], ['f', 12], ['q', 14, -2.5, 3.5], ['f', 16], ['a', 20, 2.5], ['f', 14]] },
   // третий мир: Луна (w: 3 — слабая тяжесть, жёсткий удар)
-  { id: 'moonbase', n: 'Лунная база', w: 3, tr: [['f', 10], ['D', 3], ['f', 12], ['u', 12, 4], ['f', 8], ['u', 10, -4], ['f', 10], ['b', 10, 0.5, 3], ['f', 10], ['r', 4, 1.2], ['g', 8, -1.2], ['f', 10], ['w', -6], ['f', 14]] }
+  { id: 'moonbase', n: 'Лунная база', w: 3, tr: [['f', 10], ['D', 3], ['f', 12], ['u', 12, 4], ['f', 8], ['u', 10, -4], ['f', 10], ['b', 10, 0.5, 3], ['f', 10], ['r', 4, 1.2], ['g', 8, -1.2], ['f', 10], ['w', -6], ['f', 14]] },
+  // четвёртый мир: Завод (w: 4 — цех, ленты, пресс, ворота с кнопкой, лазер, бункер)
+  { id: 'factory', n: 'Цех', w: 4, tr: [['f', 10], ['C', 14, 3], ['f', 14], ['X', 5, 0.6], ['f', 18], ['B', 2.6], ['f', 12], ['Z', 4, 1], ['f', 12], ['J', 3], ['f', 10], ['C', 14, -3], ['f', 14]] }
 ];
 const TRACK_LEN = 100;   // своя трасса: высота земли через каждый метр, null — пропасть
 function flatHeights() { return Array.from({ length: TRACK_LEN + 1 }, () => 0); }
@@ -3035,8 +3471,8 @@ function splashCtl(sc) { return (S) => { const x = S.cabPos().x; return { gas: 1
 /* ===== js/50-store.js ===== */
 // ===================== Хранение (только на этом устройстве) =====================
 // Ключи btk:… (на github.io у всех приложений владельца один адрес — ключи не должны пересекаться).
-//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир, …3 — третий)
-//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2, drive3, auto3)
+//   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир, …3 — третий, …4 — четвёртый)
+//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2, drive3, auto3, drive4, auto4)
 //   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (второй и третий мир)
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:theme, btk:sound
@@ -3047,7 +3483,7 @@ const store = {
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 
-const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3'];
+const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4'];
 function progGet() { const p = store.get('prog', null) || {}; for (const k of PROG_KEYS) if (!p[k] || typeof p[k] !== 'object') p[k] = {}; return p; }
 function starsOf(mode, i) { return progGet()[mode][i] || [0, 0, 0]; }
 // записать звёзды заезда (объединяя с прежними); вернуть, какие звёзды новые
@@ -3166,9 +3602,14 @@ const COL3 = {
   light: Object.assign({}, COL.light, { bg: '#1B1F2A', grid: '#3A4150', node: '#6E7787', board: 'rgba(255,255,255,.08)', boardLine: '#454D5C', ground: '#A9A8A4', groundTop: '#D9D8D3', groundDeep: '#8F8E8A', cave: '#2A2C31', hole: '#1B1F2A', far: '#7E7E80', far2: '#5F6066', rock: '#8C8B88', rockEdge: '#6B6A67', snow: '#E9E8E4', text: '#ECEEF1', sky: '#0E1118', star: 'rgba(255,255,255,.85)', dust: 'rgba(225,222,212,.75)' }),
   dark: Object.assign({}, COL.dark, { bg: '#0B0D12', grid: '#262B35', node: '#4A5260', board: 'rgba(255,255,255,.04)', boardLine: '#2C323C', ground: '#5E5E5D', groundTop: '#9A9994', groundDeep: '#4C4C4B', cave: '#141518', hole: '#0B0D12', far: '#3C3D40', far2: '#2C2D31', rock: '#555553', rockEdge: '#3E3E3D', snow: '#A8A7A2', sky: '#06070A', star: 'rgba(255,255,255,.7)', dust: 'rgba(160,158,150,.7)' })
 };
+// четвёртый мир «Завод»: цех — бетонный пол, стена с окнами, фермы под крышей
+const COL4 = {
+  light: Object.assign({}, COL.light, { bg: '#E6E3DC', ground: '#B3B1AC', groundTop: '#6F747B', groundDeep: '#A09E99', cave: '#5E5A55', far: '#D6D1C7', far2: '#C9C3B8', wall: '#D9D3C8', win: '#BFD6E6', truss: '#9AA1AA', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB' }),
+  dark: Object.assign({}, COL.dark, { bg: '#14171C', ground: '#3A3D42', groundTop: '#6A7079', groundDeep: '#2F3236', cave: '#0E1013', far: '#1D2128', far2: '#232831', wall: '#1E2229', win: '#2C4256', truss: '#3E4652', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
+};
 let THEME_COL = COL.light, THEME_DARK = false;
 // цвета под мир уровня
-function themeFor(w) { THEME_COL = (w === 3 ? COL3 : w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
+function themeFor(w) { THEME_COL = (w === 4 ? COL4 : w === 3 ? COL3 : w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
 
 function rrect(c, x, y, w, h, r) {
   c.beginPath();
@@ -3343,6 +3784,44 @@ function drawWinch(c, x, y, on, t) {
   for (let k = -0.2; k < 0.2; k += 0.08) { c.beginPath(); c.moveTo(x - 0.2, y + k + sh); c.lineTo(x + 0.2, y + k + sh + 0.04); c.stroke(); }
   c.restore();
   disc(c, x, y, 0.045, THEME_COL.hole);
+}
+// серво: шестерня в узле и стрелка — в какую сторону поворачивает (d: 0 против часовой, 1 по часовой)
+function drawServo(c, x, y, d, on) {
+  c.save(); c.translate(x, y);
+  c.beginPath();
+  for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, r = Math.floor((k + 1) / 2) % 2 ? 0.25 : 0.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  c.closePath(); c.fillStyle = '#4A5A6E'; c.fill(); c.strokeStyle = '#26303C'; c.lineWidth = 0.03; c.stroke();
+  disc(c, 0, 0, 0.13, on ? '#F2B630' : PAINT.steel, PAINT.steelEdge, 0.025);
+  disc(c, 0, 0, 0.045, PAINT.steelEdge);
+  // стрелка по дуге
+  const s = d ? -1 : 1, a0 = s > 0 ? -0.5 : 0.5 + Math.PI, a1 = a0 + s * 1.2, R = 0.36;
+  c.beginPath(); c.arc(0, 0, R, a0, a1, s < 0); c.strokeStyle = on ? '#F2B630' : 'rgba(242,182,48,.75)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
+  const ex = Math.cos(a1) * R, ey = Math.sin(a1) * R, tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
+  c.beginPath(); c.moveTo(ex + tx * 0.13, ey + ty * 0.13); c.lineTo(ex - ty * 0.09 - tx * 0.02, ey + tx * 0.09 - ty * 0.02); c.lineTo(ex + ty * 0.09 - tx * 0.02, ey - tx * 0.09 - ty * 0.02); c.closePath();
+  c.fillStyle = on ? '#F2B630' : 'rgba(242,182,48,.85)'; c.fill();
+  c.restore();
+}
+// датчик: коробка с линзой; значок вида (стена, обрыв, полёт, метка); сработал — линза зелёная и виден луч
+function drawSensor(c, x, y, d, on, guide) {
+  c.save(); c.translate(x, y);
+  if (d === 0 && (on || guide)) {   // луч вперёд
+    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(PHYS.sensorL, 0);
+    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
+  }
+  if (d === 1 && (on || guide)) {   // луч вниз впереди
+    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(0.8, -0.2); c.lineTo(0.8, -PHYS.cliffL);
+    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
+  }
+  rrect(c, -0.2, -0.17, 0.4, 0.34, 0.06); c.fillStyle = '#2B2E33'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.03; c.stroke();
+  disc(c, 0.03, 0, 0.12, on ? '#5AD06A' : '#3E7CC9', '#E8EEF4', 0.025);
+  c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 0.03; c.lineCap = 'round';
+  c.beginPath();
+  if (d === 0) { c.moveTo(0.08, -0.07); c.lineTo(0.08, 0.07); c.moveTo(-0.04, 0); c.lineTo(0.05, 0); }
+  else if (d === 1) { c.moveTo(-0.05, 0.04); c.lineTo(0.03, 0.04); c.lineTo(0.03, -0.07); c.moveTo(0, -0.04); c.lineTo(0.03, -0.07); c.lineTo(0.06, -0.04); }
+  else if (d === 2) { c.moveTo(0.03, -0.07); c.lineTo(0.03, 0.06); c.moveTo(0, 0.03); c.lineTo(0.03, 0.06); c.lineTo(0.06, 0.03); }
+  c.stroke();
+  if (d === 3) { c.fillStyle = '#F2B630'; c.fillRect(-0.05, -0.03, 0.16, 0.06); }
+  c.restore();
 }
 // якорь лебёдки: столбик с кольцом (x, y — кольцо, h — высота столбика)
 function drawAnchor(c, tr, x, y, h, used) {
@@ -3853,11 +4332,13 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'leg') drawLeg(c, q.p[0], q.p[1], 0, 0);
   for (const q of m.parts) if (q.t === 'float') drawFloat(c, q.p[0], q.p[1]);   // поплавок — поверх колеса, иначе его не видно
   for (const e of el) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);   // лебёдка — тоже поверх колеса
+  for (const e of el) if (e.k === 'sensor') drawSensor(c, e.q.p[0], e.q.p[1], e.q.d || 0, opts.sense, opts.guide);   // датчик — тоже
   drawBolts(c, el, hinges, true);
+  for (const q of m.parts) if (q.t === 'servo') drawServo(c, q.p[0], q.p[1], q.d || 0, false);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
 function drawElems(c, el, opts) {
-  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, tank: 3, rocket: 4, jet: 4, fan: 4, prop: 4, hook: 4, winch: 4, cab: 5 };
+  const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, tank: 3, rocket: 4, jet: 4, fan: 4, prop: 4, hook: 4, winch: 4, sensor: 4, cab: 5 };
   const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
@@ -3916,7 +4397,7 @@ function drawSim(c, S, o) {
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on) });
+    drawElems(c, draw, { fire, t, face, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on), sense: S.sense });
     c.restore();
   }
   for (const s of S.springs) {
@@ -3938,10 +4419,11 @@ function drawSim(c, S, o) {
   // лебёдка — поверх колёс (в узле колеса её иначе не видно)
   const won = S.winches.some((w) => w.a && w.on);
   for (const { body, draw } of S.bodies) {
-    if (!draw.some((e) => e.k === 'winch')) continue;
+    if (!draw.some((e) => e.k === 'winch' || e.k === 'sensor')) continue;
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
     for (const e of draw) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], won, t);
+    for (const e of draw) if (e.k === 'sensor') drawSensor(c, e.q.p[0], e.q.p[1], e.q.d || 0, S.sense, false);   // датчик — тоже поверх колеса
     c.restore();
   }
   // болты и шарниры — поверх
@@ -3951,6 +4433,7 @@ function drawSim(c, S, o) {
     drawBolts(c, draw, S.hingeSet);
     c.restore();
   }
+  for (const sv of S.servos) { const p = sv.host.getWorldPoint(sv.lp); drawServo(c, p.x, p.y, sv.q.d || 0, sv.on); }
 }
 
 /* ===== js/62-moon.js ===== */
@@ -4120,6 +4603,163 @@ function drawMoonRun(c, S) {
   for (const k of S.gems) if (!k.got) drawGem(c, k.x, k.y, S.t);
 }
 
+/* ===== js/63-factory.js ===== */
+// Завод (четвёртый мир): рисунок цеха и его участков — конвейеры, прессы, ворота с кнопкой, бункеры с решёткой,
+// лазеры, метки для датчиков; масло (лёд) — тёмные пятна.
+// В мастерской — по трассе (подвижное в начальном положении), в заезде — по состоянию S.
+
+// фон: стена цеха с окнами (медленнее камеры) и фермы под крышей
+function drawHall(c, cam, base) {
+  const s = cam.s * 0.6, k = 0.25;
+  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
+  // колонны и окна в два ряда
+  const step = 6;
+  const x0 = Math.floor((cam.ox * k) / (step * s)) - 1;
+  for (let n = x0; n < x0 + VW / (step * s) + 3; n++) {
+    const x = n * step * s - cam.ox * k;
+    c.fillStyle = THEME_COL.far2; c.fillRect(x - 0.35 * s, 0, 0.7 * s, base - 0.5 * s);
+    for (const [y, h] of [[base - 5.6 * s, 2.4 * s], [base - 9.4 * s, 2.4 * s]]) {
+      c.fillStyle = THEME_COL.win; c.fillRect(x + 0.9 * s, y, 4.2 * s, h);
+      c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.12 * s);
+      c.strokeRect(x + 0.9 * s, y, 4.2 * s, h);
+      c.beginPath(); for (const f of [1 / 3, 2 / 3]) { c.moveTo(x + (0.9 + 4.2 * f) * s, y); c.lineTo(x + (0.9 + 4.2 * f) * s, y + h); } c.moveTo(x + 0.9 * s, y + h / 2); c.lineTo(x + 5.1 * s, y + h / 2); c.stroke();
+    }
+  }
+  // фермы
+  const ty = Math.min(base - 12 * s, VH * 0.08);
+  c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.14 * s);
+  c.beginPath(); c.moveTo(0, ty); c.lineTo(VW, ty); c.moveTo(0, ty + 1.2 * s); c.lineTo(VW, ty + 1.2 * s);
+  const st = 1.5 * s, o = ((cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
+  for (let x = -o - 2 * st; x < VW + 2 * st; x += st) { c.moveTo(x, ty); c.lineTo(x + st, ty + 1.2 * s); c.moveTo(x + st, ty); c.lineTo(x, ty + 1.2 * s); }
+  c.stroke();
+  // полоса пола у стены
+  c.fillStyle = THEME_COL.far; c.fillRect(0, base - 0.5 * s, VW, VH);
+}
+
+// жёлто-чёрная полоса
+function hazard(c, x, y, w, h, st) {
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = '#F2B630'; c.fillRect(x, y, w, h);
+  c.fillStyle = '#2B2E33';
+  const d = st || 0.3;
+  for (let u = x - h - d; u < x + w + h; u += 2 * d) { c.beginPath(); c.moveTo(u, y); c.lineTo(u + d, y); c.lineTo(u + d + h, y + h); c.lineTo(u + h, y + h); c.closePath(); c.fill(); }
+  c.restore();
+}
+function label(c, x, y, txt, size, col) {
+  c.save(); c.translate(x, y); c.scale(1, -1);
+  c.fillStyle = col || (THEME_DARK ? '#E8EEF4' : '#2B2E33'); c.font = `bold ${size || 0.4}px system-ui, sans-serif`; c.textAlign = 'center'; c.fillText(txt, 0, 0); c.restore();
+}
+
+// неподвижное: метки, ленты конвейеров, бункеры с решёткой, станины прессов, излучатели лазеров
+function drawFactoryStatic(c, tr, t) {
+  if (!tr.belts) return;
+  // метки на полу для датчика
+  for (const [a, b] of tr.marks) {
+    const y = groundAt(tr, (a + b) / 2) ?? 0;
+    hazard(c, a, y - 0.02, b - a, 0.14, 0.25);
+    c.fillStyle = 'rgba(242,182,48,.12)'; c.fillRect(a, y + 0.12, b - a, 2.2);
+  }
+  // масло (лёд в цехе): чёрные блестящие лужи
+  // (сама корка льда рисуется в drawTrack, поверх — пятна)
+  for (const [a, b] of tr.ice || []) for (let x = a + 0.4; x < b - 0.3; x += 1.3) {
+    const y = groundAt(tr, x); if (y === null) continue;
+    c.beginPath(); c.ellipse(x, y + 0.04, 0.45 + 0.15 * Math.sin(x * 2.1), 0.07, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(20,22,26,.75)'; c.fill();
+    c.beginPath(); c.ellipse(x - 0.12, y + 0.07, 0.14, 0.025, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(160,190,230,.6)'; c.fill();
+  }
+  // конвейеры: лента, ролики, бегущие шевроны по ходу ленты
+  for (const [a, b, y, v] of tr.belts) {
+    c.fillStyle = '#3A3D42'; c.fillRect(a, y - 0.32, b - a, 0.32);
+    for (let x = a + 0.3; x < b - 0.1; x += 0.7) disc(c, x, y - 0.17, 0.12, PAINT.steel, PAINT.steelEdge, 0.03);
+    c.fillStyle = '#26282C'; c.fillRect(a, y - 0.06, b - a, 0.08);
+    const d = v >= 0 ? 1 : -1, sp = 0.9, off = ((t * v) % sp + sp) % sp;
+    c.save(); c.beginPath(); c.rect(a, y - 0.1, b - a, 0.6); c.clip();
+    for (let x = a - sp + off; x < b + sp; x += sp) {
+      c.beginPath(); c.moveTo(x - 0.12 * d, y + 0.02); c.lineTo(x + 0.06 * d, y + 0.02); c.lineTo(x + 0.2 * d, y + 0.02);
+      c.moveTo(x - 0.1 * d, y + 0.0); c.lineTo(x + 0.1 * d, y + 0.0);
+      c.strokeStyle = Math.abs(v) > 0.01 ? '#F2B630' : '#777'; c.lineWidth = 0.05; c.stroke();
+    }
+    c.restore();
+    // табличка со скоростью и стрелкой
+    const mx = (a + b) / 2;
+    c.beginPath(); c.moveTo(mx - 0.5 * d, y + 1.2); c.lineTo(mx + 0.4 * d, y + 1.2); c.moveTo(mx + 0.2 * d, y + 1.38); c.lineTo(mx + 0.45 * d, y + 1.2); c.lineTo(mx + 0.2 * d, y + 1.02);
+    c.strokeStyle = 'rgba(242,182,48,.85)'; c.lineWidth = 0.09; c.lineCap = 'round'; c.stroke();
+  }
+  // бункеры: стенки, дно, решётка сверху
+  for (const [x0, x1, y, d] of tr.hoppers) {
+    c.fillStyle = THEME_DARK ? '#22252A' : '#8C8A85'; c.fillRect(x0, y - d - 0.3, x1 - x0, d + 0.3);
+    c.fillStyle = THEME_DARK ? '#1A1C20' : '#6F6D68'; c.fillRect(x0 + 0.15, y - d, x1 - x0 - 0.3, d);
+    hazard(c, x0 - 0.15, y - d - 0.3, x1 - x0 + 0.3, 0.3, 0.3);
+    c.fillStyle = '#5C6470'; for (const x of [x0 - 0.15, x1]) c.fillRect(x, y - d - 0.3, 0.15, d + 0.3);
+    // решётка
+    c.fillStyle = '#7D848E'; c.fillRect(x0, y - 0.12, x1 - x0, 0.06);
+    c.strokeStyle = '#5C6470'; c.lineWidth = 0.05;
+    c.beginPath(); for (let x = x0 + 0.25; x < x1; x += 0.35) { c.moveTo(x, y - 0.12); c.lineTo(x, y); } c.stroke();
+    c.fillStyle = '#9AA1AA'; c.fillRect(x0, y - 0.03, x1 - x0, 0.05);
+  }
+  // станины прессов: две колонны и верхняя балка
+  for (const [x, y, , , H] of tr.presses) {
+    const top = y + H + 1.4;
+    c.fillStyle = '#5C6470';
+    c.fillRect(x - 0.35, y, 0.25, top - y); c.fillRect(x + PRESS_W + 0.1, y, 0.25, top - y);
+    c.fillRect(x - 0.45, top, PRESS_W + 0.9, 0.5);
+    hazard(c, x - 0.35, y, 0.25, 0.9, 0.2); hazard(c, x + PRESS_W + 0.1, y, 0.25, 0.9, 0.2);
+  }
+  // лазеры: излучатель на полу и приёмник сверху
+  for (const [x, y, , , h] of tr.lasers) {
+    c.fillStyle = '#2B2E33'; c.fillRect(x - 0.25, y - 0.05, 0.5, 0.25); c.fillRect(x - 0.25, y + h, 0.5, 0.25);
+    c.fillStyle = '#5C6470'; c.fillRect(x - 0.08, y + h + 0.25, 0.16, 30);
+  }
+}
+// пресс: шток от станины и плита с полосой
+function drawPress(c, Pr, h) {
+  const [x, y, , , H] = Pr, top = y + H + 1.4, b = y + h;
+  c.fillStyle = PAINT.steel; c.fillRect(x + PRESS_W / 2 - 0.15, b + 1, 0.3, top - b - 1);
+  rrect(c, x, b, PRESS_W, 1, 0.08); c.fillStyle = '#8C939C'; c.fill(); c.strokeStyle = '#4F545B'; c.lineWidth = 0.05; c.stroke();
+  hazard(c, x + 0.05, b + 0.04, PRESS_W - 0.1, 0.22, 0.2);
+}
+// ворота: рифлёная створка; кнопка висит на кронштейне за PHYS.btnDX до ворот
+function drawWGate(c, x, y, h, hb, rise, on, ceil) {
+  const b = y + rise;
+  c.fillStyle = '#AEB5BD'; c.fillRect(x, b, 0.5, h);
+  c.strokeStyle = '#5C6470'; c.lineWidth = 0.05; c.strokeRect(x, b, 0.5, h);
+  c.beginPath(); for (let k = 0.3; k < h; k += 0.3) { c.moveTo(x + 0.04, b + k); c.lineTo(x + 0.46, b + k); } c.strokeStyle = 'rgba(60,66,74,.45)'; c.lineWidth = 0.03; c.stroke();
+  hazard(c, x, b, 0.5, 0.25, 0.15);
+  // кронштейн и кнопка
+  const bx = x - PHYS.btnDX, by = y + hb, top = ceil ? y + h : y + Math.max(h, hb + 1.2) + 0.2;
+  c.strokeStyle = '#5C6470'; c.lineWidth = 0.1; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x + 0.25, top); c.lineTo(bx, top); c.lineTo(bx, by + 0.3); c.stroke();
+  if (!ceil) { c.beginPath(); c.moveTo(x + 0.25, y + h); c.lineTo(x + 0.25, top); c.stroke(); }
+  rrect(c, bx - 0.28, by + 0.12, 0.56, 0.24, 0.05); c.fillStyle = '#2B2E33'; c.fill();
+  c.beginPath(); c.ellipse(bx, by + 0.1, 0.24, 0.16, 0, Math.PI, 0); c.fillStyle = on ? '#5AD06A' : '#D9443A'; c.fill();
+  c.strokeStyle = on ? '#2F7A3A' : '#7A1F18'; c.lineWidth = 0.04; c.stroke();
+}
+// луч лазера: горит — яркий красный, погас — тонкий пунктир
+function drawLaser(c, Z, on, t) {
+  const [x, y, , , h] = Z;
+  if (on) {
+    c.strokeStyle = 'rgba(255,60,60,.35)'; c.lineWidth = 0.28; c.beginPath(); c.moveTo(x, y + 0.2); c.lineTo(x, y + h); c.stroke();
+    c.strokeStyle = 'rgba(255,90,90,.95)'; c.lineWidth = 0.07 + 0.02 * Math.sin(t * 40); c.stroke();
+  } else {
+    c.strokeStyle = 'rgba(255,90,90,.35)'; c.lineWidth = 0.03; c.setLineDash([0.12, 0.18]); c.beginPath(); c.moveTo(x, y + 0.2); c.lineTo(x, y + h); c.stroke(); c.setLineDash([]);
+  }
+  disc(c, x, y + 0.08, 0.1, on ? '#FF5A5A' : '#6B2A2A');
+}
+const gateCeil = (tr, x) => roofAt(tr, x + 0.25) !== null;
+// мастерская: прессы, ворота и лазеры в начальном положении
+function drawFactoryBuild(c, tr, t) {
+  if (!tr.belts) return;
+  for (const Pr of tr.presses) drawPress(c, Pr, pressH(Pr, 0));
+  for (const [x, y, h, hb] of tr.wgates) drawWGate(c, x, y, h, hb, 0, false, gateCeil(tr, x));
+  for (const Z of tr.lasers) drawLaser(c, Z, laserOn(Z, 0), t);
+}
+// заезд
+function drawFactoryRun(c, S) {
+  if (!S.presses) return;
+  for (const P of S.presses) drawPress(c, P.Pr, P.h);
+  for (const g of S.wgates) drawWGate(c, g.x, g.y, g.h, g.hb, g.rise, g.open, gateCeil(S.tr, g.x));
+  for (const L of S.lasers) drawLaser(c, L.Z, L.on, S.t);
+}
+
 /* ===== js/70-ui.js ===== */
 // ===================== Интерфейс =====================
 const $ = (s, el) => (el || document).querySelector(s);
@@ -4145,13 +4785,14 @@ const MODES = {
   drive: { name: 'Водитель' },
   auto: { name: 'Автопилот' }
 };
-const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг' };
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг', dump: 'Высыпать груз в бункер' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
 function taskTxt(lv) {
   if (lv.task === 'tow') {
     const n = (lv.trailer && lv.trailer.cargo) || 0, what = { glass: 'стеклом', ball: 'мячом' }[lv.load] || (n > 1 ? 'ящиками' : 'ящиком');
     return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? ' с ' + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
   }
+  if (lv.task === 'dump') { const n = (lv.cargo || []).length, b = buildTrack(lv.tr).hoppers.length; return lv.fill ? 'Сбросить по ящику в каждый бункер' + (lv.time ? ` за ${lv.time} с` : '') : (n > 1 ? `Высыпать все ${n} ящика` : 'Высыпать груз') + (b > 1 ? ' в бункеры' : ' в бункер') + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
@@ -4209,7 +4850,7 @@ function renderWorlds(mode) {
   const card = (W) => {
     const k = wkey(mode, W.w), n = LEVELS[k].length;
     return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
-      <span class="mc-ico">${W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
+      <span class="mc-ico">${W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
       <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
       <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
   };
@@ -4378,6 +5019,8 @@ function drawIcon(cv) {
   else if (t === 'tank') { c.save(); c.scale(1.5, 1.5); drawTank(c, 0, 0); c.restore(); }
   else if (t === 'leg') { c.save(); c.translate(0, 0.35); c.scale(1.2, 1.2); drawBeam(c, [-0.6, 0], [0.6, 0]); drawLeg(c, 0, 0, 0, 0); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
+  else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.7]); c.save(); c.translate(0, -0.35); c.scale(1.5, 1.5); drawServo(c, 0, 0, 1, false); c.restore(); }
+  else if (t === 'sensor') { c.save(); c.translate(-0.45, -0.1); c.scale(1.6, 1.6); drawSensor(c, 0, 0, 0, true); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);
@@ -4441,7 +5084,7 @@ function showInfo() {
   const lv = G.lv;
   const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
-    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : '')}</p>
+    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
@@ -4457,6 +5100,11 @@ function autoTxt(lv) {
     if (Z.pop) t += ' В розовой зоне лопается шар (в каждой — по одному).';
     if (G.parts && G.parts.includes('winch')) t += ' Лебёдка цепляется сама, как только якорь впереди ближе 10 м.';
   }
+  if (lv.w === 4) {
+    t = 'Автопилот: моторы крутят вперёд без остановки. Серво, ракеты и крюк слушаются датчиков: пока датчик сработал, серво повёрнуто и ракеты горят, при каждом срабатывании крюк сбрасывает ящик. Датчик «стена» видит препятствие впереди, «обрыв» — край пола, «полёт» — что колёса в воздухе, «метка» — жёлтую полосу на полу.';
+    if (!G.parts || !G.parts.includes('sensor')) t = 'Автопилот: моторы крутят вперёд без остановки.';
+    return t;
+  }
   if (lv.w === 3) {
     t += Z.jet ? ' Двигатели работают в оранжевых зонах, пока есть топливо.' : ' Двигатели работают всё время, пока есть топливо.';
     if (Z.drop) t += ' В коричневой зоне крюк сбрасывает ящик.';
@@ -4469,7 +5117,7 @@ function autoTxt(lv) {
 function runStart() {
   sfx('go');
   G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false }; G.resShown = false;
+  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
 }
@@ -4480,6 +5128,7 @@ const PADS = [
   { k: 'drop', t: ['hook'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
   { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' },
   { k: 'jet', t: ['jet'], n: 'Двигатели', svg: '<path d="M7 9h8a3 3 0 0 1 0 6H7z"/><path d="M7 10.5L3 9v6l4-1.5" class="f"/><path d="M18 12h3"/>' },
+  { k: 'servo', t: ['servo'], n: 'Серво', svg: '<circle cx="9" cy="15" r="3.2"/><path d="M9 15l9-9"/><path d="M14 18.5a6.5 6.5 0 0 0 1.5-9"/><path d="M13 5.5l2 2.5-3 .6"/>' },
   { k: 'winch', t: ['winch'], n: 'Лебёдка', svg: '<circle cx="8" cy="14" r="5"/><circle cx="8" cy="14" r="1.6" class="f"/><path d="M8 9L20 4M18 2.5l2 1.5-1.5 2"/>' }
 ];
 function bindPads() {
@@ -4512,7 +5161,7 @@ function keyInput() {
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
-  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']); G.inp.winch = !!(KEYS.v || KEYS['м']); G.inp.jet = !!(KEYS.e || KEYS['у']);
+  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']); G.inp.winch = !!(KEYS.v || KEYS['м']); G.inp.jet = !!(KEYS.e || KEYS['у']); G.inp.servo = !!(KEYS.q || KEYS['й']);
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
@@ -4644,7 +5293,7 @@ function camFly(now) {
 
 // ---------- финиш: конфетти и надпись ----------
 const PARTY_T = 2.6;
-const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!' };
+const PARTY_TXT = { flag: 'Финиш!', cargo: 'Доставлено!', target: 'Мишень сбита!', time: 'Успели!', tow: 'Прицеп доставлен!', dump: 'Высыпано!' };
 function partyStart(now) { G.party = { t0: now, ps: null }; G.dirty = true; }
 function drawParty(cam, now) {
   const P = G.party, t = (now - P.t0) / 1000;
@@ -4692,7 +5341,7 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - 0.5 * cam.s;
@@ -4723,6 +5372,8 @@ function drawScene(cam, t) {
       }
       c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
     }
+  } else if (w4) {
+    drawHall(c, cam, base);
   } else if (w2) {
     // горы: два ряда острых вершин, у дальних — снег
     for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
@@ -4766,6 +5417,7 @@ function drawScene(cam, t) {
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w });
   drawMoonStatic(c, tr, t);
+  drawFactoryStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
@@ -4800,6 +5452,7 @@ function render(now) {
     drawSnow(c, tr);
     drawLakes(c, tr, t);
     drawMoonBuild(c, tr, t);
+    drawFactoryBuild(c, tr, t);
     drawShade(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
@@ -4829,7 +5482,7 @@ function render(now) {
       });
       c.globalAlpha = boardA;
     }
-    drawMachine(c, G.m);
+    drawMachine(c, G.m, { guide: true });
     c.globalAlpha = 1;
     // подсветка: начало балки, перетаскивание
     if (G.pend) disc(c, G.pend[0], G.pend[1], 0.24, null, '#2F9E5A', 0.07);
@@ -4867,6 +5520,7 @@ function render(now) {
   for (const a of S.anchors) drawAnchor(c, S.tr, a.x, a.y, a.h, a.used);
   for (const a of S.avs) drawAvSign(c, S.tr, a.x0);
   drawMoonRun(c, S);
+  drawFactoryRun(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
   drawSim(c, S, { noSki: true });
@@ -4989,7 +5643,11 @@ function tapAt(p) {
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (PARTS[t].dir) { same.d = ((same.d || 0) + 1) % 4; sfx('turn'); }
+    if (PARTS[t].dir) {
+      same.d = ((same.d || 0) + 1) % (PARTS[t].dirs || 4); sfx('turn');
+      if (t === 'servo') toast(same.d ? 'Серво: поворот по часовой стрелке' : 'Серво: поворот против часовой стрелки', 1800);
+      if (t === 'sensor') toast('Датчик: ' + SENSOR_KINDS[same.d] + ' — ' + SENSOR_ABOUT[same.d], 2400);
+    }
     else { removePart(G.m, same); sfx('del'); }
     saved(); return;
   }

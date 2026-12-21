@@ -53,11 +53,23 @@
 //   ['Q', L, P, s, n] лунотрясение: мост из n плит над пропастью шириной L; первые QUAKE_T секунд из каждых P (сдвиг s) плиты трясутся
 //   ['D', T, h]       шлюз: дверь высотой h (по умолчанию 4) в этой точке, перед ней площадка-кнопка (3 м); постояли на ней — дверь
 //                     открывается на T секунд, потом закрывается; карандаш не двигается
+// Четвёртый мир «Завод»:
+//   ['C', L, v]       конвейер: L метров ровной ленты, лента едет со скоростью v м/с (меньше 0 — навстречу)
+//   ['X', P, s, H]    пресс над дорогой в этой точке (ширина PRESS_W): каждые P секунд (сдвиг s) опускается до земли, стоит и поднимается
+//                     на высоту H (по умолчанию 3,6); опускается на машинку — проигрыш; карандаш не двигается
+//   ['B', hb, h]      ворота с кнопкой: кнопка висит над дорогой на высоте hb за PHYS.btnDX м до ворот (дотянуться стрелой), ворота высотой h (под потолком — до потолка)
+//                     Коснулись кнопки деталью машинки — ворота быстро поднимаются; карандаш не двигается
+//   ['J', w, d]       бункер: яма шириной w (по умолчанию 3) и глубиной d (по умолчанию 2,5) под решёткой. Машинка едет по решётке,
+//                     груз проваливается сквозь неё (задание 'dump' — высыпать груз в бункер)
+//   ['Z', P, s, h]    лазер в этой точке: луч от земли до высоты h (по умолчанию 4) горит первые P/2 секунд каждого периода P (сдвиг s);
+//                     задел машинкой или грузом, пока горит, — проигрыш; карандаш не двигается
+//   ['m', L, dx]      жёлтая метка на полу длиной L, начинается через dx м (по умолчанию 0; можно и над бункером) — для датчика «метка»; карандаш не двигается
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
   const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [],
-    pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [];
+    pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [],
+    belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -107,7 +119,19 @@ function buildTrack(ops) {
     else if (c === 'R') { const x0 = x; pt(x + a, y); rails.push([r3(x0), r3(x), r3(y), b]); }
     else if (c === 'u') { const x0 = x; if (b) curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2); else pt(x + a, y); dust.push([r3(x0), r3(x)]); }
     else if (c === 'D') doors.push([r3(x), r3(y), a, b || 4]);
+    else if (c === 'C') { const x0 = x; pt(x + a, y); belts.push([r3(x0), r3(x), r3(y), b]); }
+    else if (c === 'X') presses.push([r3(x), r3(y), a, b || 0, n || 3.6]);
+    else if (c === 'B') { const ry = roofAt({ roofs }, x + 0.25); wgates.push([r3(x), r3(y), r3(ry !== null ? ry - y : (b || 4)), a]); }
+    else if (c === 'Z') lasers.push([r3(x), r3(y), a, b || 0, n || 4]);
+    else if (c === 'm') marks.push([r3(x + (b || 0)), r3(x + (b || 0) + a)]);
     else if (c === 'A') anchors.push([r3(x + (b || 0)), r3(y + (a || 0.6)), a || 0.6]);
+    else if (c === 'J') {   // бункер: яма под решёткой
+      const w = a || 3, d = b || 2.5;
+      hoppers.push([r3(x), r3(x + w), r3(y), d]);
+      cur.push([r3(x), r3(y - PIT)]); segs.push(cur); tops.push(top);
+      x += w;
+      cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]];
+    }
     else if (c === 'g' || c === 'k' || c === 'e' || c === 'z' || c === 'q' || c === 'p' || c === 'Q') {
       const dy = c === 'g' || c === 'e' || c === 'q' ? (b || 0) : 0;
       if (c === 'k') thin.push([r3(x), r3(x + a), r3(y), b]);
@@ -130,7 +154,7 @@ function buildTrack(ops) {
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   for (const k of cans.concat(gems)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
   return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
-    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, endX, x0: -14, lo, hi, killY: lo - 8 };
+    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, belts, presses, wgates, hoppers, lasers, marks, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }
@@ -171,6 +195,19 @@ function ferryX(F, t) {
 }
 // лунотрясение [x0, x1, y, P, s, n]: трясёт ли в момент t
 function quakeOn(Q, t) { const ph = ((((t - Q[4]) % Q[3]) + Q[3]) % Q[3]); return ph < QUAKE_T; }
+// пресс [x, y, P, s, H]: на какой высоте над землёй его низ в момент t
+const PRESS_W = 1.6;
+function pressH(Pr, t) {
+  const [, , P, s, H] = Pr, ph = ((((t - s) % P) + P) % P), a = PHYS.pressDown, b = a + PHYS.pressHold, c = b + PHYS.pressUp;
+  if (ph < a) return H * (1 - (ph / a) ** 2);
+  if (ph < b) return 0;
+  if (ph < c) return H * (ph - b) / PHYS.pressUp;
+  return H;
+}
+// лазер [x, y, P, s, h]: горит ли в момент t (первую половину периода)
+function laserOn(Z, t) { const ph = ((((t - Z[3]) % Z[2]) + Z[2]) % Z[2]); return ph < Z[2] / 2; }
+// на конвейере ли точка x: [x0, x1, y, v] или null
+function beltAt(tr, x) { for (const b of tr.belts || []) if (x >= b[0] && x <= b[1]) return b; return null; }
 // вода в точке x: уровень воды (или null)
 function waterAt(tr, x) { for (const [a, b, y] of tr.lakes || []) if (x >= a && x <= b) return y; return null; }
 // течение реки в точке x (м/с)

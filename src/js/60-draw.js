@@ -671,6 +671,7 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!partAt(m, 'motor', q.p));
   for (const q of m.parts) if (q.t === 'ski') drawSki(c, q.p[0], q.p[1], 0);
   for (const q of m.parts) if (q.t === 'float') drawFloat(c, q.p[0], q.p[1]);   // поплавок — поверх колеса, иначе его не видно
+  for (const e of el) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);   // лебёдка — тоже поверх колеса
   drawBolts(c, el, hinges, true);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
@@ -687,7 +688,6 @@ function drawElems(c, el, opts) {
     else if (e.k === 'fan') drawFan(c, e.q.p[0], e.q.p[1], e.q.d, opts.fan, opts.t || 0);
     else if (e.k === 'prop') drawProp(c, e.q.p[0], e.q.p[1], opts.fan, opts.t || 0);
     else if (e.k === 'hook') drawHook(c, e.q.p[0], e.q.p[1]);
-    else if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);
     else if (e.k === 'umbrella') drawUmbrella(c, e.q.p[0], e.q.p[1]);
     else if (e.k === 'float') drawFloat(c, e.q.p[0], e.q.p[1]);
   }
@@ -747,6 +747,15 @@ function drawSim(c, S, o) {
   if (!o || !o.noSki) drawSkis(c, S);
   for (const f of S.floats) { const p = f.body.getPosition(); c.save(); c.translate(p.x, p.y); c.rotate(f.body.getAngle()); drawFloat(c, f.q.p[0], f.q.p[1]); c.restore(); }
   if (S.hitch) { const p = S.hitch.body.getWorldPoint(S.hitch.lp); drawHitch(c, p.x, p.y); }
+  // лебёдка — поверх колёс (в узле колеса её иначе не видно)
+  const won = S.winches.some((w) => w.a && w.on);
+  for (const { body, draw } of S.bodies) {
+    if (!draw.some((e) => e.k === 'winch')) continue;
+    const p = body.getPosition();
+    c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
+    for (const e of draw) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], won, t);
+    c.restore();
+  }
   // болты и шарниры — поверх
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();

@@ -1,5 +1,5 @@
 // ===================== Уровни =====================
-// Четыре мира по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js), «Завод» (LEVELS.drive4, LEVELS.auto4 — в 44-levels4.js). Уровень:
+// Пять миров по 100 уровней в каждом режиме: «Мастерская» (LEVELS.drive, LEVELS.auto), «Горы» (LEVELS.drive2, LEVELS.auto2), «Луна» (LEVELS.drive3, LEVELS.auto3 — в 42-levels3.js), «Завод» (LEVELS.drive4, LEVELS.auto4 — в 44-levels4.js), «Лаборатория» (LEVELS.drive5, LEVELS.auto5 — в 49-levels5.js). Уровень:
 //   n — название, task — 'flag' (доехать до флага) | 'cargo' (довезти груз за флаг) | 'target' (сбить мишень) | 'drop' (сбросить ящик в корзину, мир 2)
 //     | 'time' (доехать до флага за time секунд) | 'tow' (довезти прицеп за флаг; time — ещё и успеть), load — груз: ящик (по умолчанию), 'glass' — стекло, 'ball' — мяч,
 //   tr — трасса (см. 30-track.js), W×H — сетка мастерской, cab — клетка кабины по умолчанию,
@@ -31,16 +31,22 @@ const W4_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'w
 const W4_UNLOCK = { drive: [[1, ['servo']], [66, ['hitch']]], auto: [[1, ['sensor', 'servo']], [66, ['hitch']]] };
 function partsFor4(n, mode) { const out = W4_BASE.slice(0, 3); for (const [k, ids] of W4_UNLOCK[mode]) if (n >= k) out.push(...ids); return out.concat(W4_BASE.slice(3)); }
 function newAt4(n, mode) { const u = W4_UNLOCK[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
+// пятый мир «Лаборатория»: магнит и батарея с первого уровня, потом поршень и клешня; в «Автопилоте» — датчики (как на Заводе)
+const W5_BASE = ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight', 'rocket', 'hook', 'servo'];
+const W5_UNLOCK = { drive: [[1, ['magnet', 'battery']], [11, ['piston']], [31, ['claw']], [66, ['hitch']]], auto: [[1, ['magnet', 'battery', 'sensor']], [11, ['piston']], [31, ['claw']], [66, ['hitch']]] };
+function partsFor5(n, mode) { const out = W5_BASE.slice(0, 3); for (const [k, ids] of W5_UNLOCK[mode]) if (n >= k) out.push(...ids); return out.concat(W5_BASE.slice(3)); }
+function newAt5(n, mode) { const u = W5_UNLOCK[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
 // миры: ключ ряда уровней — режим (первый мир) или режим + номер мира (второй, третий)
 const WORLDS = [
   { w: 1, name: 'Мастерская', sub: 'Горки, ямы, тоннели, лёд и прицепы' },
   { w: 2, name: 'Горы', sub: 'Пещеры, ветер, снег, тонкий лёд, ворота, винты и крюки' },
   { w: 3, name: 'Луна', sub: 'Слабая тяжесть, двигатели, посадка, метеориты и шлюзы' },
-  { w: 4, name: 'Завод', sub: 'Серво, датчики, конвейеры, прессы, лазеры и бункеры' }
+  { w: 4, name: 'Завод', sub: 'Серво, датчики, конвейеры, прессы, лазеры и бункеры' },
+  { w: 5, name: 'Лаборатория', sub: 'Магниты, стальные стены и потолки, поршни и клешни' }
 ];
 const wkey = (mode, w) => (w > 1 ? mode + w : mode);
-const keyWorld = (key) => (/[234]$/.test(key) ? +key.slice(-1) : 1);
-const keyMode = (key) => key.replace(/[234]$/, '');
+const keyWorld = (key) => (/[2-5]$/.test(key) ? +key.slice(-1) : 1);
+const keyMode = (key) => key.replace(/[2-5]$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -78,13 +84,13 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
-const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [] };
+const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [], drive5: [], auto5: [] };
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || (w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.parts = o.parts || (w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   LEVELS[key].push(lv);
 }
 

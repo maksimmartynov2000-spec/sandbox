@@ -154,6 +154,7 @@ svg .f { fill: currentColor; stroke: none; }
 .goals { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .goals li { display: flex; align-items: center; gap: 10px; }
 .goals li.no { color: var(--muted); }
+.rtime { margin: 4px 0 0; font-variant-numeric: tabular-nums; color: var(--muted); }
 .plist { margin: 0; padding-left: 18px; font-size: 15px; }
 .plist li { margin: 4px 0; }
 

@@ -64,12 +64,20 @@
 //   ['Z', P, s, h]    лазер в этой точке: луч от земли до высоты h (по умолчанию 4) горит первые P/2 секунд каждого периода P (сдвиг s);
 //                     задел машинкой или грузом, пока горит, — проигрыш; карандаш не двигается
 //   ['m', L, dx]      жёлтая метка на полу длиной L, начинается через dx м (по умолчанию 0; можно и над бункером) — для датчика «метка»; карандаш не двигается
+// Пятый мир «Лаборатория»:
+//   ['S', L, h, dx, dh] стальной потолок над следующими L метрами (начиная через dx м) на высоте h над карандашом, к концу выше на dh: плита, к ней липнут магниты;
+//                     можно и над пропастью; карандаш не двигается
+//   ['T', h]          стальная стена: ступенька вверх на h со скруглённым верхом (h < 0 — простой обрыв вниз) и 1,2 м стального пола наверху;
+//                     по стали магнитная машинка заезжает вверх. Сталь в tr.steel: [x0, y0, x1, y1, nx, ny (нормаль наружу), плита потолка]
+//   ['U', L, H]       магнитное поле над следующими L метрами до высоты H над карандашом: тянет включённые магниты вверх; карандаш не двигается
+//   ['E', dx]         зарядка на земле (через dx м): коснулись — батареи заряжены полностью; карандаш не двигается
+//   ['O', dx]         образец в колбе на земле (через dx м): клешня его хватает и поднимает (задание 'bring'); карандаш не двигается
 // В начале — стенка и 12 м ровного, в конце — 45 м ровного (флаг — в 3 м от начала этого участка) и стенка.
 const PIT = 30;
 function buildTrack(ops) {
   const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [],
     pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [],
-    belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [];
+    belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [], steel = [], fields = [], chargers = [], items = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -125,6 +133,23 @@ function buildTrack(ops) {
     else if (c === 'Z') lasers.push([r3(x), r3(y), a, b || 0, n || 4]);
     else if (c === 'm') marks.push([r3(x + (b || 0)), r3(x + (b || 0) + a)]);
     else if (c === 'A') anchors.push([r3(x + (b || 0)), r3(y + (a || 0.6)), a || 0.6]);
+    else if (c === 'S') { const x0 = x + (n || 0), d = op[4] || 0, L = Math.hypot(a, d); steel.push([r3(x0), r3(y + b), r3(x0 + a), r3(y + b + d), r3(d / L), r3(-a / L), 1]); }   // плита потолка: тянет снизу
+    else if (c === 'T') {   // стальная стена со скруглённым верхом (радиус до 1,2 м) и 1,2 м стального пола наверху; вниз — простой обрыв
+      if (a <= 0) pt(x, y + a);
+      else {
+        const R = Math.min(1.2, a * 0.6), top = y + a, path = [[x, y], [x, top - R]];
+        for (let k = 1; k <= 6; k++) { const t = Math.PI / 2 * k / 6; path.push([x + R - R * Math.cos(t), top - R + R * Math.sin(t)]); }
+        path.push([x + R + 1.2, top]);
+        for (let k = 1; k < path.length; k++) {
+          const [ax, ay] = path[k - 1], [bx, by] = path[k], L = Math.hypot(bx - ax, by - ay) || 1;
+          steel.push([r3(ax), r3(ay), r3(bx), r3(by), r3(-(by - ay) / L), r3((bx - ax) / L), 0]);   // нормаль наружу — слева от пути
+          pt(k > 1 ? bx : x, by);
+        }
+      }
+    }
+    else if (c === 'U') fields.push([r3(x), r3(x + a), r3(y), r3(y + b)]);
+    else if (c === 'E') chargers.push([r3(x + (a || 0)), 0.5, y]);
+    else if (c === 'O') items.push([r3(x + (a || 0)), y]);
     else if (c === 'J') {   // бункер: яма под решёткой
       const w = a || 3, d = b || 2.5;
       hoppers.push([r3(x), r3(x + w), r3(y), d]);
@@ -152,9 +177,10 @@ function buildTrack(ops) {
   segs.push(cur); tops.push(top);
   let lo = Infinity, hi = -Infinity;
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-  for (const k of cans.concat(gems)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
+  for (const k of items) { const g = groundAt({ tops }, k[0]); k[1] = r3(g === null ? k[1] : g); }   // [x, земля]
+  for (const k of cans.concat(gems, chargers)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
   return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
-    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, belts, presses, wgates, hoppers, lasers, marks, endX, x0: -14, lo, hi, killY: lo - 8 };
+    pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, belts, presses, wgates, hoppers, lasers, marks, steel, fields, chargers, items, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)
 function roofAt(tr, x) { for (const [a, b, y0, y1] of tr.roofs || []) if (x >= a && x <= b) return y0 + (y1 - y0) * (x - a) / (b - a || 1); return null; }

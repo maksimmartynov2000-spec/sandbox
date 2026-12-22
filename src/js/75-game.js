@@ -114,6 +114,10 @@ function drawIcon(cv) {
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
   else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.7]); c.save(); c.translate(0, -0.35); c.scale(1.5, 1.5); drawServo(c, 0, 0, 1, false); c.restore(); }
   else if (t === 'sensor') { c.save(); c.translate(-0.45, -0.1); c.scale(1.6, 1.6); drawSensor(c, 0, 0, 0, true); c.restore(); }
+  else if (t === 'magnet') { c.save(); c.scale(1.6, 1.6); drawMagnet(c, 0, 0, true); c.restore(); }
+  else if (t === 'battery') { c.save(); c.scale(1.7, 1.7); drawBattery(c, 0, 0, null); c.restore(); }
+  else if (t === 'piston') drawPiston(c, [-0.75, -0.3], [0.75, 0.3], 1.6);
+  else if (t === 'claw') { drawBeam(c, [-0.8, 0], [-0.1, 0]); c.save(); c.translate(-0.1, 0); c.scale(1.6, 1.6); drawClaw(c, 0, 0, false); c.restore(); }
   else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);
@@ -177,7 +181,7 @@ function showInfo() {
   const lv = G.lv;
   const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
-    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : '')}</p>
+    <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : lv.w === 5 ? ' «Магнит» — пока держите, магниты липнут к синей стали (заряд — от батарей), «Поршни» выдвигаются, пока держите, «Сброс» открывает клешню. Колёса, которые едут по потолку, крутите обратным мотором (нажмите на мотор ещё раз).' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
@@ -192,6 +196,11 @@ function autoTxt(lv) {
     if (Z.drop) t += ' В коричневой зоне крюк сбрасывает ящик (в каждой зоне — по одному).';
     if (Z.pop) t += ' В розовой зоне лопается шар (в каждой — по одному).';
     if (G.parts && G.parts.includes('winch')) t += ' Лебёдка цепляется сама, как только якорь впереди ближе 10 м.';
+  }
+  if (lv.w === 5) {
+    t = 'Автопилот: моторы крутят вперёд без остановки, магниты включены всё время (пока есть заряд).';
+    if (G.parts && G.parts.includes('sensor')) t += ' Серво, поршни, ракеты и клешни слушаются датчиков — как на Заводе.';
+    return t;
   }
   if (lv.w === 4) {
     t = 'Автопилот: моторы крутят вперёд без остановки. Серво, ракеты и крюк слушаются датчиков: пока датчик сработал, серво повёрнуто и ракеты горят, при каждом срабатывании крюк сбрасывает ящик. Датчик «стена» видит препятствие впереди, «обрыв» — край пола, «полёт» — что колёса в воздухе, «метка» — жёлтую полосу на полу.';
@@ -210,7 +219,9 @@ function autoTxt(lv) {
 function runStart() {
   sfx('go');
   G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false }; G.resShown = false;
+  G.ghost = !G.sbx && ghostOn() ? ghostGet(G.wk, G.lv.i) : null;
+  if (!G.sbx) ghostRecStart(G.S);
+  G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false, mag: false, pist: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
 }
@@ -218,10 +229,12 @@ function runStart() {
 const PADS = [
   { k: 'gad', t: ['rocket'], n: 'Ракеты', svg: '<path d="M13 2.5L5.5 13.5h5L9.5 21.5l9-12h-5.5z" class="f"/>' },
   { k: 'fan', t: ['fan', 'prop'], n: 'Вентиляторы', svg: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 0-7 2.5-7S16 7 12 10zM13.7 13c3.5 1.6 5.3 4.2 4 6.3S13.6 18.3 13.7 13zM10.3 13c-2.6 2.9-5.6 3.7-6.9 1.6S5.9 11 10.3 13z"/>' },
-  { k: 'drop', t: ['hook'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
+  { k: 'drop', t: ['hook', 'claw'], n: 'Сброс', svg: '<rect x="6" y="11" width="12" height="10" rx="1.5"/><path d="M12 2.5v6M9 6l3 3 3-3"/>' },
   { k: 'pop', t: ['balloon'], n: 'Шары', svg: '<ellipse cx="12" cy="9" rx="5" ry="6"/><path d="M12 15v6M4 4l2 2M20 4l-2 2M3 11h2M21 11h-2"/>' },
   { k: 'jet', t: ['jet'], n: 'Двигатели', svg: '<path d="M7 9h8a3 3 0 0 1 0 6H7z"/><path d="M7 10.5L3 9v6l4-1.5" class="f"/><path d="M18 12h3"/>' },
   { k: 'servo', t: ['servo'], n: 'Серво', svg: '<circle cx="9" cy="15" r="3.2"/><path d="M9 15l9-9"/><path d="M14 18.5a6.5 6.5 0 0 0 1.5-9"/><path d="M13 5.5l2 2.5-3 .6"/>' },
+  { k: 'mag', t: ['magnet'], n: 'Магнит', svg: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z"/><path d="M6 7.5h4M14 7.5h4"/>' },
+  { k: 'pist', t: ['piston'], n: 'Поршни', svg: '<rect x="3" y="9" width="9" height="6" rx="1.5"/><path d="M12 12h6M18 7.5v9"/>' },
   { k: 'winch', t: ['winch'], n: 'Лебёдка', svg: '<circle cx="8" cy="14" r="5"/><circle cx="8" cy="14" r="1.6" class="f"/><path d="M8 9L20 4M18 2.5l2 1.5-1.5 2"/>' }
 ];
 function bindPads() {
@@ -254,7 +267,7 @@ function keyInput() {
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
-  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']); G.inp.winch = !!(KEYS.v || KEYS['м']); G.inp.jet = !!(KEYS.e || KEYS['у']); G.inp.servo = !!(KEYS.q || KEYS['й']);
+  G.inp.fan = !!(KEYS.f || KEYS['а']); G.inp.drop = !!(KEYS.x || KEYS['ч']); G.inp.pop = !!(KEYS.c || KEYS['с']); G.inp.winch = !!(KEYS.v || KEYS['м']); G.inp.jet = !!(KEYS.e || KEYS['у']); G.inp.servo = !!(KEYS.q || KEYS['й']); G.inp.mag = !!(KEYS.m || KEYS['ь']); G.inp.pist = !!(KEYS.g || KEYS['п']);
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
@@ -267,6 +280,7 @@ function showResult() {
   }
   const st = simStars(S);
   const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
+  const gr = won ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
   const best = starsOf(G.wk, G.lv.i);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
@@ -276,6 +290,7 @@ function showResult() {
     <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
     ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
+    ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
     ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : ''}</div></div>`;
   el.hidden = false;

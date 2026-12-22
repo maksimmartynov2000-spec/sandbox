@@ -22,7 +22,7 @@ const MODES = {
   drive: { name: 'Водитель' },
   auto: { name: 'Автопилот' }
 };
-const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг', dump: 'Высыпать груз в бункер' };
+const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг', dump: 'Высыпать груз в бункер', bring: 'Довезти образец за флаг' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
 function taskTxt(lv) {
   if (lv.task === 'tow') {
@@ -31,6 +31,7 @@ function taskTxt(lv) {
   }
   if (lv.task === 'dump') { const n = (lv.cargo || []).length, b = buildTrack(lv.tr).hoppers.length; return lv.fill ? 'Сбросить по ящику в каждый бункер' + (lv.time ? ` за ${lv.time} с` : '') : (n > 1 ? `Высыпать все ${n} ящика` : 'Высыпать груз') + (b > 1 ? ' в бункеры' : ' в бункер') + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
+  if (lv.task === 'bring') { const n = buildTrack(lv.tr).items.length; return (n > 1 ? `Довезти все образцы (${n}) за флаг` : TASK_TXT.bring) + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
   return TASK_TXT[lv.task];
@@ -87,7 +88,7 @@ function renderWorlds(mode) {
   const card = (W) => {
     const k = wkey(mode, W.w), n = LEVELS[k].length;
     return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
-      <span class="mc-ico">${W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
+      <span class="mc-ico">${W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
       <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
       <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
   };
@@ -116,13 +117,15 @@ function renderSettings() {
   sheet(`<h3>Настройки</h3>
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
+    <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Прогресс</span><button type="button" class="btn ghost danger" data-act="reset">Сбросить звёзды</button></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
+    else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });

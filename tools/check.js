@@ -404,6 +404,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.click('#gRes [data-g="hint"]'); await page.waitForTimeout(150);
       const hp = await page.evaluate(() => [...document.querySelectorAll('#sheet .hintp span')].map((e) => e.textContent.trim()));
       ok(hp.length >= 4 && hp.includes('Поршень'), `${L}: в подсказке — детали эталона (${hp.join(', ')})`);
+      ok(await page.evaluate(() => { const r = document.querySelector('#sheet .sh-btns .btn').getBoundingClientRect(); return r.bottom <= innerHeight && r.top > 0; }), `${L}: кнопка «Понятно» видна без прокрутки`);
       await layoutOk(page, `${L} подсказка`, w, h); await shot('7m-hint');
       await page.click('#sheet [data-act="close"]'); await page.waitForTimeout(150);
       await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80);
@@ -665,7 +666,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a017', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a018', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });

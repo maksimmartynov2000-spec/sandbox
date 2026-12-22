@@ -149,6 +149,9 @@ svg .f { fill: currentColor; stroke: none; }
 .sheet label { display: block; font-weight: 600; margin-bottom: 6px; }
 .sheet input[type="text"] { width: 100%; min-height: 50px; padding: 10px 14px; font-size: 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); -webkit-user-select: text; user-select: text; }
 .sh-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+/* кнопки окна всегда видны, даже когда текст не помещается и прокручивается (телефон боком) */
+.sheet .sh-btns { position: sticky; bottom: calc(-20px - var(--sab)); margin: 18px -20px calc(-20px - var(--sab)); padding: 8px 20px calc(14px + var(--sab)); background: var(--card); }
+@media (max-height: 499px) { .sheet { max-height: 96dvh; padding-top: 14px; } .sheet h3 { margin-bottom: 6px; } .sheet .sh-btns { margin-top: 8px; } }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ver { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
 .goals { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }

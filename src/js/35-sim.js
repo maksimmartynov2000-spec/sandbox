@@ -897,10 +897,10 @@ function simStep(S, inp) {
     else if (lv.task === 'dump' && lv.fill && c.x > S.tr.hoppers[S.tr.hoppers.length - 1][1] + 12) fail(S, 'Не в каждом бункере есть ящик');
     else if (lv.task === 'dump' && S.tr.hoppers.length && c.x > S.tr.hoppers[S.tr.hoppers.length - 1][1] + 8 && dumpCrates(S).some((b) => !inHopper(S, b) && b.getPosition().x > S.tr.hoppers[S.tr.hoppers.length - 1][1])) fail(S, 'Груз не попал в бункер');
     else if (lv.task === 'dump' && S.hooks.some((h) => !h.joint && S.t - h.relT > 1 && !inHopper(S, h.crate) && h.crate.getLinearVelocity().length() < 0.3)) fail(S, 'Ящик упал мимо бункера');
-    else if (lv.task === 'dump' && S.items.some((it) => it.rel != null && !it.held && S.t - it.rel > 1 && !inHopper(S, it.body) && it.body.getLinearVelocity().length() < 0.3)) fail(S, 'Образец упал мимо бункера');
+    else if (lv.task === 'dump' && S.items.some((it) => it.rel != null && !it.held && S.t - it.rel > 1 && !inHopper(S, it.body) && it.body.getLinearVelocity().length() < 0.3)) fail(S, 'Колба упала мимо бункера');
     else if (S.doorHit) fail(S, 'Шлюз закрылся');
-    else if (S.items.some((it) => it.body.getPosition().y < S.tr.killY + 4)) fail(S, 'Образец упал в пропасть');
-    else if (lv.task === 'bring' && c.x > S.flagX + 6 && !S.items.every((it) => it.body.getPosition().x >= S.flagX)) fail(S, 'Образец остался позади');
+    else if (S.items.some((it) => it.body.getPosition().y < S.tr.killY + 4)) fail(S, 'Колба упала в пропасть');
+    else if (lv.task === 'bring' && c.x > S.flagX + 6 && !S.items.every((it) => it.body.getPosition().x >= S.flagX)) fail(S, 'Колба осталась позади');
     else if (lv.task === 'collect' && c.x > S.flagX + 1 && !S.gems.every((k) => k.got)) fail(S, 'Собраны не все образцы');
     else if (lv.task === 'land' && c.x > S.tr.pads[lv.pad || 0][1] + 6) fail(S, 'Пролетели площадку');
     else if (lv.task === 'land' && S.noLegT > 1.5) fail(S, 'Садиться нужно на посадочные ноги');

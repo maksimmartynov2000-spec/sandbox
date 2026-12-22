@@ -11,10 +11,92 @@ function openLevel(key, i) {
   const lv = LEVELS[key][i - 1];
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
-  const saved = store.get('m:' + key + ':' + i, null) || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
-  const m = saved ? fitMachine(saved, grid, lv.parts) : newMachine(grid);
-  gameStart({ mode: lv.mode, wk: key, lv, grid, m, parts: lv.parts });
+  const own = store.get('m:' + key + ':' + i, null), saved = own || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
+  // своя машинка могла быть собрана, когда деталей на уровне было больше, — её детали остаются доступны
+  const parts = own ? lv.all.filter((t) => lv.parts.includes(t) || own.parts.some((q) => q.t === t)) : lv.parts;
+  const m = saved ? fitMachine(saved, grid, parts) : newMachine(grid);
+  gameStart({ mode: lv.mode, wk: key, lv, grid, m, parts });
+  if (!own && saved && m.parts.length < saved.parts.length) toast('Машинка с прошлого уровня. Деталей, которых здесь нет, на ней не осталось', 3600);
 }
+
+// ---------- неудачи и подсказка ----------
+// btk:fails — неудачные заезды подряд на уровне: { 'drive2:5': 3 }; после HINT_AFTER — подсказка, какие детали пригодятся
+const HINT_AFTER = 3;
+const failKey = () => G.wk + ':' + G.lv.i;
+const failsOf = () => store.get('fails', {})[failKey()] || 0;
+function addFail() {
+  if (G.sbx) return;
+  const f = store.get('fails', {}); f[failKey()] = (f[failKey()] || 0) + 1; store.set('fails', f);
+  if (f[failKey()] === HINT_AFTER && !G.resShown) toast('Открылась подсказка — кнопка «i» в мастерской', 3600);
+}
+function clearFails() { const f = store.get('fails', {}); if (f[failKey()]) { delete f[failKey()]; store.set('fails', f); } }
+// бросили заезд на полпути (в «Водителе» застрявшая машинка сама не проигрывает) — тоже неудача
+function quitRun() { if (G.phase === 'run' && G.S && G.S.state === 'run' && G.S.t > 4) addFail(); }
+const hintOpen = () => !G.sbx && failsOf() >= HINT_AFTER;
+function hintParts() {
+  const lv = G.lv, ids = lv.all.filter((t) => lv.ref.m.parts.some((q) => q.t === t));
+  const pads = lv.mode === 'drive' ? PADS.filter((p) => ids.some((t) => p.t.includes(t)) && (p.k !== 'pop' || lv.w === 2)) : [];
+  return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="88" height="88" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
+    <p class="muted">Из этих деталей уровень проходится на три звезды${pads.length ? '. По дороге жмите: ' + pads.map((p) => `«${p.n}»`).join(', ') : ''}. Как их соединить — решать вам.</p>`;
+}
+function showHint() {
+  sheet(`<h3>Подсказка</h3>${G.lv.hint ? `<p>${esc(G.lv.hint)}</p>` : ''}${hintParts()}<div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
+  $('#sheet').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
+}
+// что сделать после проигрыша — одной строкой под причиной
+const WHY_TIP = {
+  'Машинка упала': 'Не хватило скорости или высоты — либо машинку перевернуло на приземлении.',
+  'Машинка застряла': 'Шесть секунд на месте. Помогут колёса побольше, ещё один мотор или рама повыше.',
+  'Время вышло': 'Машинка едет слишком долго. Проверьте, что моторы стоят на колёсах, которые касаются дороги.',
+  'Не успели': 'Большие колёса едут быстрее, лишний вес тормозит.',
+  'Груз упал на землю': 'Поставьте под груз пластину, а по бокам — стойки из балок.',
+  'Мяч упал на землю': 'Мяч катится: нужен ковш — пластина и стойки с двух сторон.',
+  'Стекло разбилось': 'Толчок был слишком сильным. Поставьте колёса на пружины или езжайте мягче.',
+  'Стекло упало на землю': 'Поставьте под стекло пластину, а по бокам — стойки из балок.',
+  'Прицеп перевернулся': 'Прицеп раскачало. Тише на кочках и спусках.',
+  'Слишком жёсткий удар — машинка разбилась': 'Смягчат пружины у колёс, а в полёте — двигатели вверх.',
+  'Машинка утонула': 'Кабина ушла под воду. Поставьте поплавки низко, у колёс.',
+  'Камень попал в кабину': 'Закройте кабину пластиной сверху или проскочите между камнями.',
+  'Метеорит попал в кабину': 'Закройте кабину пластиной сверху.',
+  'Лавина догнала': 'Нужна машинка быстрее: в снегу — на лыжах, на твёрдом — на больших колёсах.',
+  'Нужен крюк с ящиком': 'Ящик в корзину сбрасывает крюк — поставьте его повыше.',
+  'Груз не попал в бункер': 'Груз должен оказаться над решёткой, когда вы его отпускаете.',
+  'Груз упал мимо бункера': 'Груз должен оказаться над решёткой, когда вы его отпускаете.',
+  'Ящик упал мимо бункера': 'На ходу ящик летит вперёд — отпускайте чуть раньше решётки.',
+  'Колба упала мимо бункера': 'На ходу колба летит вперёд — отпускайте чуть раньше решётки.',
+  'Ящик не попал в корзину': 'На ходу ящик летит вперёд — отпускайте чуть раньше корзины.',
+  'Не в каждом бункере есть ящик': 'На каждый бункер нужен свой груз.',
+  'Колба осталась позади': 'Клешня должна проехать близко над колбой — не дальше метра.',
+  'Колба упала в пропасть': 'Клешня держит колбу, пока вы не нажали «Сброс».',
+  'Собраны не все образцы': 'Образец берётся, когда машинка его касается.',
+  'Пролетели площадку': 'Сбросьте скорость заранее.',
+  'Пролетели флаг — надо приземлиться': 'Опуститесь на землю у флага.',
+  'Лазер задел груз': 'Проезжайте, когда луч погас, — вместе с грузом.',
+  'Лазер задел машинку': 'Луч горит половину времени: проезжайте, когда он погас.',
+  'Пресс опустился на машинку': 'Проезжайте сразу, как пресс пошёл вверх.',
+  'Шлюз закрылся': 'Проезжайте сразу, как дверь поднялась.',
+  'Машинка провалилась в шахту подъёмника': 'Дождитесь, пока площадка встанет внизу.'
+};
+// в «Автопилоте» машинка не ждёт и не тормозит — совет другой
+const WHY_AUTO = {
+  'Груз не попал в бункер': 'Груз отпускает датчик: проверьте, где он стоит и что видит.',
+  'Груз упал мимо бункера': 'Груз отпускает датчик: проверьте, где он стоит и что видит.',
+  'Ящик упал мимо бункера': 'Чем быстрее машинка, тем дальше летит ящик.',
+  'Колба упала мимо бункера': 'Чем быстрее машинка, тем дальше летит колба.',
+  'Ящик не попал в корзину': 'Чем быстрее машинка, тем дальше летит ящик.',
+  'Колба упала в пропасть': 'Клешню разжимает датчик: проверьте, что он видит.',
+  'Прицеп перевернулся': 'Прицеп раскачало. Поможет машинка помедленнее.',
+  'Стекло разбилось': 'Толчок был слишком сильным. Поставьте колёса на пружины.',
+  'Камень попал в кабину': 'Закройте кабину пластиной сверху.',
+  'Пролетели площадку': 'Нужна машинка помедленнее.',
+  'Пролетели флаг — надо приземлиться': 'Машинка летит слишком далеко: уберите часть того, что её поднимает.',
+  'Лазер задел груз': 'Автопилот не ждёт: измените скорость — другие колёса или вес.',
+  'Лазер задел машинку': 'Автопилот не ждёт: измените скорость — другие колёса или вес.',
+  'Пресс опустился на машинку': 'Автопилот не ждёт: измените скорость — другие колёса или вес.',
+  'Шлюз закрылся': 'Нужна машинка побыстрее или покороче.',
+  'Машинка провалилась в шахту подъёмника': 'На площадке должны уместиться все колёса.'
+};
+const whyTip = (S) => (S.mode === 'auto' && WHY_AUTO[S.why]) || WHY_TIP[S.why] || '';
 
 function gameStart(o) {
   G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
@@ -158,7 +240,8 @@ $('#game').addEventListener('click', (e) => {
   sndUnlock();
   const a = b.dataset.g;
   if (a === 'go') runStart();
-  else if (a === 'again') runStart();
+  else if (a === 'again') { quitRun(); runStart(); }
+  else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
   else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { renderLevels(G.wk); toast('Новые уровни — скоро'); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
@@ -174,7 +257,7 @@ $('#game').addEventListener('click', (e) => {
 });
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
-  if (G.phase === 'run') { setPhase('build'); return; }
+  if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
   if (G.sbx) renderSandbox(); else renderLevels(G.wk);
 });
 function showInfo() {
@@ -183,9 +266,10 @@ function showInfo() {
   sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
     <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : lv.w === 5 ? ' «Магнит» — пока держите, магниты липнут к синей стали (заряд — от батарей), «Поршни» выдвигаются, пока держите, «Сброс» открывает клешню. Колёса, которые едут по потолку, крутите обратным мотором (нажмите на мотор ещё раз).' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
-    ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}
+    ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${hintOpen() ? hintParts() : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
+  $('#sheet').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
 }
 
 function autoTxt(lv) {
@@ -258,8 +342,8 @@ document.addEventListener('keydown', (e) => {
   if (G.phase !== 'run') return;
   KEYS[e.key] = 1; keyInput();
   if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
-  if (e.key === 'r' || e.key === 'к') runStart();
-  if (e.key === 'Escape') setPhase('build');
+  if (e.key === 'r' || e.key === 'к') { quitRun(); runStart(); return; }
+  if (e.key === 'Escape') { quitRun(); setPhase('build'); }
 });
 document.addEventListener('keyup', (e) => { delete KEYS[e.key]; if (G && G.phase === 'run') keyInput(); });
 function keyInput() {
@@ -282,16 +366,19 @@ function showResult() {
   const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
   const gr = won ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
   const best = starsOf(G.wk, G.lv.i);
+  if (won) clearFails(); else addFail();
+  const tip = won ? '' : whyTip(S);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
   const hasNext = !!LEVELS[G.wk][G.lv.i];
   el.innerHTML = `<div class="rc">
-    <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>
+    <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>${tip ? `
+    <p class="tip">${tip}</p>` : ''}
     <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
     ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
-    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : ''}</div></div>`;
+    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
   el.hidden = false;
 }

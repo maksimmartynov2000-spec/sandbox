@@ -6,6 +6,7 @@
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
+//   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {
@@ -28,3 +29,51 @@ function saveStars(mode, i, st) {
 }
 function starTotal(mode) { const p = progGet()[mode]; let n = 0; for (const k in p) n += p[k].reduce((a, b) => a + b, 0); return n; }
 function levelOpen(mode, i) { return i === 1 || starsOf(mode, i - 1)[0] === 1; }
+
+// ---------- «Продолжить» ----------
+// первый непройденный уровень ряда (начиная с i); всё пройдено — null
+function firstOpen(key, i) { const p = progGet()[key]; for (let k = i || 1; k <= LEVELS[key].length; k++) if (!(p[k] && p[k][0])) return k; return null; }
+// куда ведёт «Продолжить»: последний открытый уровень, а если он уже пройден — первый непройденный после него
+function resumeAt() {
+  let l = store.get('last', null);
+  if (!l || !LEVELS[l.k] || !LEVELS[l.k][l.i - 1]) {
+    // уровень ещё не запоминали (прогресс из прежней версии) — ряд, где пройдено больше всего
+    let n = 0; const p = progGet(); l = null;
+    for (const k of PROG_KEYS) { const c = Object.values(p[k]).filter((v) => v[0]).length; if (c > n && firstOpen(k)) { n = c; l = { k, i: 1 }; } }
+    if (!l) return null;
+  }
+  let i = l.i;
+  if (starsOf(l.k, i)[0]) i = firstOpen(l.k, i) || firstOpen(l.k);
+  // весь мир пройден — следующий мир того же режима
+  if (!i) { const m = keyMode(l.k), k = WORLDS.map((W) => wkey(m, W.w)).find((q) => firstOpen(q)); if (!k) return null; l = { k }; i = firstOpen(k); }
+  while (i > 1 && !levelOpen(l.k, i)) i--;   // звёзды сбросили — ближайший открытый
+  return { k: l.k, i };
+}
+
+// ---------- копия прогресса ----------
+// Код SBX1.<звёзды>.<сумма>: по 3 бита на уровень (задание, детали, звёздочка), ряды — в порядке PROG_KEYS (список только дописывается).
+// Машинки и призраки в код не входят. Загрузка только добавляет звёзды, ничего не стирает.
+const CODE_N = 100;
+const codeSum = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 46656; return h.toString(36).padStart(3, '0'); };
+function progCode() {
+  const p = progGet(), by = new Uint8Array(Math.ceil(PROG_KEYS.length * CODE_N * 3 / 8));
+  PROG_KEYS.forEach((k, r) => { for (let i = 1; i <= CODE_N; i++) (p[k][i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
+  let n = by.length; while (n > 1 && !by[n - 1]) n--;   // пустой хвост не пишем
+  const s = btoa(String.fromCharCode(...by.subarray(0, n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `SBX1.${s}.${codeSum(s)}`;
+}
+// прочитать код: { prog, add } — что получится после объединения и сколько звёзд добавится; не код — null
+function progRead(text) {
+  const m = String(text).replace(/\s+/g, '').match(/SBX1\.([\w-]+)\.([0-9a-z]{3})/);
+  if (!m || codeSum(m[1]) !== m[2]) return null;
+  let raw; try { raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return null; }
+  const p = progGet(); let add = 0;
+  PROG_KEYS.forEach((k, r) => {
+    for (let i = 1; i <= CODE_N; i++) {
+      const old = p[k][i] || [0, 0, 0];
+      const now = old.map((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j, on = b >> 3 < raw.length && raw.charCodeAt(b >> 3) >> (b & 7) & 1; if (on && !v) add++; return v || on ? 1 : 0; });
+      if (now.some(Boolean)) p[k][i] = now;
+    }
+  });
+  return { prog: p, add };
+}

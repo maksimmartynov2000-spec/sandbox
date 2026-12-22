@@ -369,6 +369,14 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
     if (!lv.ref) continue;
     const m = lv.ref.m, grid = G.levelGrid(lv);
     ok(m.parts.every((q) => lv.parts.includes(q.t)), tag + ': эталон только из доступных деталей');
+    // набор деталей (версия 17): на экзаменах — все открытые, на остальных — нужные и немного лишних, лишние без пары не бывают
+    if (lv.i % 25 === 0) ok(lv.parts.length === lv.all.length, tag + ': на экзамене — все открытые детали');
+    else {
+      const kinds = new Set(['beam', 'wheel', 'motor'].concat(m.parts.map((q) => q.t))).size;
+      ok(lv.parts.length <= Math.max(11, kinds + 3), tag + `: деталей немного (${lv.parts.length})`);
+      ok(lv.parts.length >= Math.min(lv.all.length, kinds + 1) || lv.all.length - lv.parts.length <= 3, tag + `: есть из чего выбирать (${lv.parts.length}, в эталоне ${kinds})`);
+    }
+    ok(!(lv.parts.includes('tank') && !lv.parts.includes('jet')) && !(lv.parts.includes('battery') && !lv.parts.includes('magnet')) && !(lv.parts.includes('hitch') && !lv.trailer && lv.i % 25), tag + ': лишние детали не бесполезны');
     const fit = G.fitMachine(m, grid, lv.parts);
     ok(fit.parts.length === m.parts.length, tag + ': эталон помещается в сетку');
     if (lv.load === 'glass') {

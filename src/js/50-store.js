@@ -5,6 +5,7 @@
 //   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (со второго мира)
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
+//   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {

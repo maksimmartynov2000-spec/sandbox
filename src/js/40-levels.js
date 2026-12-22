@@ -84,13 +84,37 @@ const SUSPH = mkM([1, 1], 'b 0 1 3 1; s 0 0 0 1; s 3 0 3 1; W 0 0; W 3 0; m 0 0;
 const WINGB = mkM([1, 0], BIGS + '; k 1 1');
 const B = (m) => ({ m });
 
+// Набор деталей уровня (решение от 23.12.2026): то, что нужно (эталон, «плохие» машинки, новинка, упомянутое в подсказке), и ещё немного
+// лишних — чтобы выбирать, но не искать нужное среди пятнадцати. На экзаменах (25, 50, 75, 100) — все открытые детали.
+const SPARE = 3;            // сколько видов деталей сверх эталона
+const HINT_PARTS = { big: /больш\S* кол[её]с/i, spring: /пружин|подвеск/i, hinge: /шарнир/i, rocket: /ракет/i, plate: /пластин/i, balloon: /шар[аы]?(?![а-яё])|шаров/i, weight: /гир[яиюе]/i, wing: /крыл/i, hitch: /сцепк/i, fan: /вентилятор/i, prop: /винт/i, hook: /крюк/i, umbrella: /зонт/i, ski: /лыж|(?:^|[^а-яё])сан(?:и|ях)/i, float: /поплав/i, winch: /лебёдк/i, jet: /двигател/i, tank: /(?:^|[^а-яё])бак/i, leg: /посадочн\S* ног|на ног/i, servo: /серво|стрел[аыу]/i, sensor: /датчик/i, magnet: /магнит(?!н)/i, battery: /батаре/i, piston: /порш/i, claw: /клешн/i };
+const NEEDS = { tank: 'jet', jet: 'tank', battery: 'magnet', magnet: 'battery', sensor: 'servo' };   // лишняя деталь без пары бесполезна — не предлагаем
+function pickParts(lv, all) {
+  if (lv.i % 25 === 0 || !lv.ref) return all;
+  const own = new Set(['beam', 'wheel', 'motor'].concat(lv.ref.m.parts.map((q) => q.t)));
+  const set = new Set(own);
+  for (const b of lv.bad || []) b.m.parts.forEach((q) => set.add(q.t));
+  if (lv.nw) set.add(lv.nw);
+  if (lv.nw === 'jet') set.add('tank');
+  if (lv.nw === 'magnet') set.add('battery');
+  for (const t in HINT_PARTS) if (lv.hint && HINT_PARTS[t].test(lv.hint)) set.add(t);
+  if (set.has('jet')) set.add('tank');
+  if (set.has('magnet')) set.add('battery');
+  // на Заводе и в Лаборатории «Автопилота» механизмы слушаются датчиков — без датчика они тоже бесполезны
+  const need = (t) => (lv.mode === 'auto' && lv.w >= 4 && ['servo', 'hook', 'piston', 'claw'].includes(t) ? 'sensor' : NEEDS[t]);
+  const pool = all.filter((t) => !set.has(t) && !(need(t) && !set.has(need(t))) && (t !== 'hitch' || lv.trailer));
+  for (let k = lv.i * 7; pool.length && set.size - own.size < SPARE; k += 3) set.add(pool.splice(k % pool.length, 1)[0]);
+  return all.filter((t) => set.has(t));
+}
+
 const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [], drive5: [], auto5: [] };
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.parts = o.parts || (w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  lv.all = o.parts || (w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
   if (lv.nw === undefined) lv.nw = w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.parts = o.parts || pickParts(lv, lv.all);
   LEVELS[key].push(lv);
 }
 
@@ -114,9 +138,9 @@ L('drive', { n: 'Шарнир', tr: [['f', 6], ['b', 15, 0.9, 5], ['f', 6]], lim
   hint: 'Снова ухабы, но без пружин. Сделайте машинку из двух половинок, соединённых шарниром, — она будет изгибаться по кочкам.', ref: { m: ART } });
 L('drive', { n: 'Гусеница', tr: [['f', 6], ['b', 12, 0.8, 4], ['f', 4], ['w', 1], ['f', 4], ['b', 10, 0.7, 3], ['f', 6]], lim: 8, star: [37, 1.6], ref: { m: ARTB } });
 L('drive', { n: 'Холм-великан', tr: [['f', 8], ['h', 10, 5], ['f', 10]], lim: 6, star: [25, 1.6], ref: { m: BIG } });
-L('drive', { n: 'Ракета', tr: [['f', 8], ['g', 7], ['f', 10]], lim: 7, star: [23.5, 2.2],
+L('drive', { n: 'Ракета', tr: [['f', 8], ['g', 7], ['f', 10]], lim: 7, star: [23.6, 1.7],
   hint: 'Ракету можно повернуть: нажмите на неё ещё раз. Направленная вверх, она держит машинку в воздухе. Жмите молнию над ямой.',
-  ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; r 1 1 1'), gad: [[17, 26]] } });
+  ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; r 1 1 1'), gad: [[15, 26.8]] } });
 L('drive', { n: 'Полка', tr: [['f', 8], ['w', 2.5], ['f', 10]], lim: 8, star: [31, 1.2],
   ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; r 1 1 1; r 2 1 1'), gad: [[17, 19]] } });
 L('drive', { n: 'Перелёт', tr: [['f', 4], ['r', 6, 1.6], ['g', 12, -1.6], ['f', 10]], lim: 8, star: [28, 3],

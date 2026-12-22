@@ -154,6 +154,10 @@ svg .f { fill: currentColor; stroke: none; }
 .goals { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
 .goals li { display: flex; align-items: center; gap: 10px; }
 .goals li.no { color: var(--muted); }
+.rc p.tip { color: var(--muted); font-size: 16px; }
+.hintp { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.hintp span { display: flex; flex-direction: column; align-items: center; width: 84px; padding: 6px 2px 8px; border-radius: 12px; background: var(--card2); font-size: 13px; line-height: 1.15; text-align: center; }
+.hintp canvas { width: 40px; height: 40px; }
 .rtime { margin: 4px 0 0; font-variant-numeric: tabular-nums; color: var(--muted); }
 .plist { margin: 0; padding-left: 18px; font-size: 15px; }
 .plist li { margin: 4px 0; }
@@ -262,6 +266,15 @@ svg .f { fill: currentColor; stroke: none; }
   .pal { left: 0; right: 0; bottom: 0; padding: 6px calc(8px + var(--sar)) calc(6px + var(--sab)) calc(8px + var(--sal)); border-top: 1px solid var(--line); }
   #game[data-phase="build"] .gfoot { bottom: calc(84px + var(--sab)); padding-bottom: 12px; }
 }
+/* узкий телефон стоя: название — до двух строк, задание — своей строкой под шапкой, ничего не обрезается */
+@media (orientation: portrait) and (max-width: 600px) {
+  .gbar { flex-wrap: wrap; row-gap: 0; }
+  .gtitle { display: contents; }
+  .gtitle b { flex: 1 1 0; min-width: 0; font-size: 16px; line-height: 1.15; white-space: normal; overflow: visible; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+  .gtitle small { order: 3; flex: 1 0 100%; padding: 0 8px 3px; white-space: normal; line-height: 1.25; }
+  .gnote { top: calc(88px + var(--sat)); }
+}
+@media (orientation: portrait) and (max-width: 380px) { .gtitle b { font-size: 15px; } }
 @media (max-height: 430px) {
   .pi { min-height: 62px; }
   .pi canvas { width: 34px; height: 34px; }

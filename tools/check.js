@@ -22,7 +22,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '16')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '17')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -384,6 +384,38 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.click('#gBack'); await page.waitForTimeout(80);
       }
+      // шапка: название и задание видны целиком на всех уровнях (на узком телефоне стоя задание — своей строкой)
+      if (scheme === 'light') {
+        const cut = await page.evaluate(() => { const A = window.__app, t = document.querySelector('#gTitle'), g = document.querySelector('#gTask'), out = []; for (const k in A.LEVELS) A.LEVELS[k].forEach((l, i) => { document.querySelector('#gTitle').textContent = `${i + 1}. ${l.n}`; g.textContent = taskTxt(l); if (t.scrollWidth > t.clientWidth + 1 || g.scrollWidth > g.clientWidth + 1) out.push(`${k} ${i + 1} «${l.n}»`); }); return out; });
+        ok(!cut.length, `${L}: название и задание уровня не обрезаны ${cut.slice(0, 6).join(', ')} (${cut.length})`);
+      }
+      // подсказка: после трёх неудач подряд — в итоге кнопка «Подсказка», в окне «Задание и детали» — что пригодится; победа сбрасывает счёт
+      await page.evaluate(() => { const A = window.__app; A.store.set('fails', {}); A.openLevel('drive5', 13); A.game().m = JSON.parse(JSON.stringify(A.LEVELS.drive[0].ref.m)); updCount(); });
+      await closeNote(page);
+      const lose = async (why) => { await page.evaluate((why) => { const S = window.__app.game().S; S.state = 'fail'; S.why = why; S.endT = S.t; }, why); await page.waitForSelector('#gRes:not([hidden])', { timeout: 20000 }); };
+      await page.click('[data-g="go"]');
+      for (let q = 0; q < 3; q++) {
+        await lose('Машинка упала');
+        ok(await page.isVisible('#gRes [data-g="hint"]') === (q === 2), `${L}: кнопка «Подсказка» — ${q === 2 ? 'после третьей неудачи' : 'рано'} (${q + 1})`);
+        if (!q) ok(await page.evaluate(() => (document.querySelector('#gRes .tip') || { textContent: '' }).textContent.length > 10), `${L}: под причиной проигрыша — совет`);
+        if (q < 2) await page.click('#gRes [data-g="again"]');
+      }
+      await layoutOk(page, `${L} итог с подсказкой`, w, h); await shot('7m-fail');
+      await page.click('#gRes [data-g="hint"]'); await page.waitForTimeout(150);
+      const hp = await page.evaluate(() => [...document.querySelectorAll('#sheet .hintp span')].map((e) => e.textContent.trim()));
+      ok(hp.length >= 4 && hp.includes('Поршень'), `${L}: в подсказке — детали эталона (${hp.join(', ')})`);
+      await layoutOk(page, `${L} подсказка`, w, h); await shot('7m-hint');
+      await page.click('#sheet [data-act="close"]'); await page.waitForTimeout(150);
+      await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80);
+      await page.click('[data-g="info"]'); await page.waitForTimeout(150);
+      ok(await page.isVisible('#sheet .hintp'), `${L}: подсказка есть и в окне «Задание и детали»`);
+      await page.click('#sheet [data-act="close"]'); await page.waitForTimeout(150);
+      // своя машинка, собранная из деталей, которых теперь на уровне нет, остаётся целой, а её детали — в палитре
+      const old = await page.evaluate(() => { const A = window.__app, lv = A.LEVELS.drive2[2], x = lv.all.find((t) => !lv.parts.includes(t) && ['weight', 'rocket', 'plate', 'balloon', 'umbrella', 'hook'].includes(t)); A.openLevel('drive2', 3); const m = JSON.parse(JSON.stringify(A.LEVELS.drive[0].ref.m)); m.parts.push(x === 'plate' ? { t: x, c: [2, 2] } : { t: x, p: m.parts[0].a, d: 0 }); A.store.set('m:drive2:3', m); A.openLevel('drive2', 3); return { x, kept: A.game().m.parts.some((q) => q.t === x), pal: !!document.querySelector(`#pal [data-tool="${x}"]`) }; });
+      ok(old.x && old.kept && old.pal, `${L}: деталь старой машинки остаётся на месте и в палитре (${JSON.stringify(old)})`);
+      await page.evaluate(() => { window.__app.store.del ? window.__app.store.del('m:drive2:3') : localStorage.removeItem('btk:m:drive2:3'); });
+      await closeNote(page);
+      await page.click('#gBack'); await page.waitForTimeout(80);
       // лебёдка (с 87-го уровня второго мира): своя кнопка, тянет, пока держишь
       await page.evaluate(() => { window.__app.openLevel('drive2', 87); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive2[86].ref.m)); updCount(); G.dirty = true; });
       await closeNote(page);
@@ -629,7 +661,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '17');
+    put('2026-01-03·cccccccc', '18');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
@@ -642,7 +674,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '17' && tt[1] === 'Обновлено до версии\u00a017', `обновление: после обновления — «Обновлено до версии 17» (${tt.join(' | ')})`);
+    ok(tt[0] === '18' && tt[1] === 'Обновлено до версии\u00a018', `обновление: после обновления — «Обновлено до версии 18» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

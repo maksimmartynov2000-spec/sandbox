@@ -9,6 +9,7 @@ const seenKey = (lv) => (lv.w > 1 ? lv.key + ':' + lv.i : lv.mode + lv.i);
 
 function openLevel(key, i) {
   const lv = LEVELS[key][i - 1];
+  store.set('last', { k: key, i });
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
   const own = store.get('m:' + key + ':' + i, null), saved = own || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
@@ -243,7 +244,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'again') { quitRun(); runStart(); }
   else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { renderLevels(G.wk); toast('Новые уровни — скоро'); } }
+  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
@@ -258,7 +259,7 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
-  if (G.sbx) renderSandbox(); else renderLevels(G.wk);
+  if (G.sbx) renderSandbox(); else renderLevels(G.wk, G.lv.i);
 });
 function showInfo() {
   const lv = G.lv;
@@ -379,6 +380,6 @@ function showResult() {
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
-    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
+    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
   el.hidden = false;
 }

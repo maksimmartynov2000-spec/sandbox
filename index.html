@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-22·a7211035">
-<meta name="app-version" content="18">
+<meta name="app-build" content="2026-12-22·5ef5bdb9">
+<meta name="app-version" content="19">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -51,12 +51,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #15181D; --card: #1F232A; --card2: #191C22; --text: #ECEEF1; --muted: #9AA0A8; --line: #2F343C;
-    --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: none; color-scheme: dark;
+    --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: 0 0 0 transparent; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #15181D; --card: #1F232A; --card2: #191C22; --text: #ECEEF1; --muted: #9AA0A8; --line: #2F343C;
-  --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: none; color-scheme: dark;
+  --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: 0 0 0 transparent; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -101,19 +101,37 @@ svg .f { fill: currentColor; stroke: none; }
 /* ---------- меню ---------- */
 #app { max-width: 760px; margin: 0 auto; padding: calc(8px + var(--sat)) calc(16px + var(--sar)) calc(32px + var(--sab)) calc(16px + var(--sal)); }
 .hbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; }
-.hbar h2 { flex: 1; margin: 0; font-size: 26px; }
+.hbar h2 { flex: 1; margin: 0; font-size: 26px; line-height: 1.15; }
+.hbar h2 small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
+/* список уровней прокручивается к текущему — шапка остаётся на месте */
+.levels .hbar { position: sticky; top: 0; z-index: 5; margin: calc(-8px - var(--sat)) -8px 0; padding: calc(8px + var(--sat)) 8px 4px; background: var(--bg); }
 .hbar .hs { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 18px; }
 .hero { text-align: center; padding: 8px 0 22px; }
 .logo { width: 112px; height: 112px; filter: drop-shadow(0 6px 14px rgba(198, 142, 23, .3)); }
 .hero h1 { font-size: 44px; line-height: 1.05; margin: 10px 0 6px; letter-spacing: -.01em; }
 .hero p { margin: 0; color: var(--muted); font-size: 18px; }
-.mcards { display: grid; gap: 14px; }
+.mcards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* телефон боком: логотип и название в строку — кнопки видны сразу */
+@media (max-height: 499px) and (orientation: landscape) {
+  .home { position: relative; }
+  .home .hbar { position: absolute; right: 0; top: 0; }
+  .hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; text-align: left; padding: 6px 60px 12px 0; }
+  .hero .logo { width: 60px; height: 60px; grid-row: 1 / 3; }
+  .hero h1 { font-size: 30px; margin: 0; }
+  .hero p { font-size: 16px; }
+  .home .mcard { padding: 12px 18px; }
+  .home .mc-ico { width: 48px; height: 48px; }
+  .cont { margin-bottom: 10px; }
+  .home .mcards { gap: 10px; }
+}
 .levels .mcards { margin-top: 12px; }
 @media (min-width: 700px) { .mcards { grid-template-columns: 1fr 1fr; } .mcards .mcard:last-child { grid-column: 1 / -1; } }
 .mcard {
   display: flex; align-items: center; gap: 16px; width: 100%; text-align: left;
   padding: 18px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
 }
+.cont { margin-bottom: 14px; }
+.home .mcard.cont .mc-ico { background: var(--go); color: #fff; }
 .mcard:active { transform: scale(.985); }
 .mc-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: #3A2A05; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .mcard:nth-child(2) .mc-ico { background: #8DB9D9; color: #12324A; }
@@ -129,16 +147,26 @@ svg .f { fill: currentColor; stroke: none; }
 .st.on { fill: var(--gold); }
 .mc-s .st { width: 26px; height: 26px; }
 
-.lgrid { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+.lsecs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 24px; margin-top: 8px; }
+@media (min-width: 700px) { .lsecs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lsec-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 8px; font-size: 15px; color: var(--muted); }
+.lsec-h span { display: inline-flex; align-items: center; gap: 4px; }
+.lsec-h .st { width: 16px; height: 16px; }
+.lgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .lt {
   position: relative; aspect-ratio: 1; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--shadow);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px;
 }
-.lt b { font-size: 24px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+.lt b { font-size: 22px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
 .lt.done { background: var(--card); box-shadow: var(--shadow), inset 0 -4px 0 var(--gold); }
 .lt.off { opacity: .45; box-shadow: none; background: var(--card2); }
 .lt-s { display: flex; gap: 1px; }
-.lt-s .st { width: 16px; height: 16px; }
+.lt-s .st { width: 15px; height: 15px; }
+@media (max-width: 370px) { .lt-s .st { width: 13px; height: 13px; } }
+.lt.cur { box-shadow: var(--shadow), inset 0 0 0 3px var(--go); }
+.lt-x { position: absolute; top: 4px; right: 3px; width: 13px; height: 13px; color: var(--accent); }
+.lt[data-i="100"] b { font-size: 19px; }
+.lt-l { display: flex; }
 .lt-l svg { width: 18px; height: 18px; color: var(--muted); }
 .lt:active:not(.off) { transform: scale(.95); }
 .soon { text-align: center; color: var(--muted); margin: 22px 0 0; }
@@ -181,6 +209,10 @@ svg .f { fill: currentColor; stroke: none; }
 /* кнопки окна всегда видны, даже когда текст не помещается и прокручивается (телефон боком) */
 .sheet .sh-btns { position: sticky; bottom: calc(-20px - var(--sab)); margin: 18px -20px calc(-20px - var(--sab)); padding: 8px 20px calc(14px + var(--sab)); background: var(--card); }
 @media (max-height: 499px) { .sheet { max-height: 96dvh; padding-top: 14px; } .sheet h3 { margin-bottom: 6px; } .sheet .sh-btns { margin-top: 8px; } }
+.set-b { display: flex; flex-wrap: wrap; gap: 8px; }
+#codeMsg { margin: 0; }
+.code { display: block; width: 100%; font: 16px/1.35 ui-monospace, Menlo, monospace; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); color: var(--text); resize: none; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.btn:disabled { opacity: .4; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ver { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
 .goals { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
@@ -2688,10 +2720,10 @@ L('auto', { n: 'Ящик', task: 'cargo', cargo: [2], tr: [['f', 6], ['h', 10, 1
   ref: { m: PLATE } });
 L('auto', { n: 'Ящик на волнах', task: 'cargo', cargo: [2], tr: [['f', 6], ['h', 10, 1.8], ['v', 10, 1.2], ['h', 10, 1.8], ['f', 8]], lim: 8, star: [42, 1.8], ref: { m: PLATE } });
 L('auto', { n: 'Таран', task: 'target', target: 34, tr: [['f', 8], ['v', 10, 1.5], ['f', 10]], lim: 8, star: [20, 1.2],
-  hint: 'Собейте мишень. Разгон есть — нужен вес и прочный нос.', ref: { m: CAR } });
+  hint: 'Мишень стоит за ложбиной. Разгонитесь на спуске — и прямо в неё.', ref: { m: CAR } });
 L('auto', { n: 'Шары', tr: [['f', 6], ['r', 6, 1.6], ['g', 10, -1.6], ['f', 10]], lim: 9, star: [28, 3], ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; o 1 1; o 2 1') } });
-L('auto', { n: 'Обрыв', tr: [['f', 6], ['w', -5], ['f', 6], ['w', -5], ['f', 10]], lim: 9, star: [31, 1],
-  hint: 'Шары замедлят падение — машинка не перевернётся внизу.', ref: { m: CAR } });
+L('auto', { n: 'Обрыв', no: ['big'], tr: [['f', 6], ['w', -8], ['f', 6], ['w', -8], ['f', 10]], lim: 9, star: [35.5, 1.6],
+  hint: 'Обрывы высокие, легко перевернуться. Шары замедлят падение.', ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; o 1 1; o 2 1') }, bad: [{ m: CAR }] });
 L('auto', { n: 'Гиря', tr: [['f', 6], ['r', 6, 1.6], ['g', 8, -1.6], ['f', 10]], lim: 11, star: [26, 2.4], parts: ['beam', 'wheel', 'motor', 'balloon', 'weight'],
   hint: 'Без больших колёс. Шары помогут перелететь, а гиря не даст машинке улететь в небо.', ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; o 1 1; o 2 1; o 0 0; o 3 0; g 1 0') } });
 L('auto', { n: 'Ящик через яму', task: 'cargo', cargo: [2], tr: [['f', 6], ['r', 6, 1.6], ['g', 5, -1.6], ['f', 10]], lim: 8, star: [24, 2.4], ref: { m: PLATE } });
@@ -3170,12 +3202,12 @@ L('drive3', { n: 'Стена в невесомости', tr: [['f', 14], ['r', 4
 L('drive3', { n: 'Лунная ночь', tr: [['f', 16], ['N', 24], ['s', 20, 9], ['f', 30], ['h', 8, 1], ['f', 10]], hint: 'В тени моторы не крутят: машинка катится по инерции. Разгонитесь заранее — нужны большие колёса.', star: [41.2, 1.7], lim: 6, ref: { m: M3.BIG }, bad: [B(M3.CAR), B(M3.SUSL)] });
 L('drive3', { n: 'Двигатель в темноте', tr: [['f', 16], ['N', 30], ['s', 16, 12], ['f', 30], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Склон крутой, по инерции не забраться. Двигатель, смотрящий назад, толкает вперёд и в тени.', star: [47.2, 2.6], lim: 10, ref: { m: M3.JETF, jet: [[29.4, 36.2]] }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('drive3', { n: 'Ракета в ночи', tr: [['f', 16], ['b', 8, 0.5, 2], ['f', 6], ['N', 30], ['s', 16, 12], ['f', 30], ['f', 10]], hint: 'Ракета тоже работает в тени.', star: [54.3, 2.2], lim: 9, ref: { m: M3.ROCK, gad: [[46, 48]] }, bad: [B(M3.BIG), B(M3.SUSB)] });
-L('drive3', { n: 'Тёмная пропасть', tr: [['f', 10], ['N', 30], ['f', 26], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['w', -7], ['f', 10], ['f', 15]], hint: 'В тени не разогнаться. Двигатель вперёд — разгонит.', star: [35.5, 2], lim: 10, ref: { m: M3.JETF, jet: [[21, 27]] }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Тёмная пропасть', tr: [['f', 10], ['N', 30], ['f', 26], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['h', 10, 4], ['f', 6], ['f', 15]], hint: 'В тени не разогнаться. Двигатель вперёд — разгонит.', star: [35.5, 2], lim: 10, ref: { m: M3.JETF, jet: [[21, 27]] }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Ночной перевал', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], hint: 'Экзамен ночи: в гору и через пропасть — в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF2, jet: [[23, 29], [62, 70]] }, bad: [B(M3.BIG), B(M3.JETF)] });
 L('drive3', { n: 'Метеоритный дождь', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 30]], hint: 'Метеорит, упавший на кабину, — проигрыш. Пластина над кабиной её закрывает.', star: [37.4, 2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.CAR)] });
-L('drive3', { n: 'Крыша над головой', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['w', -7.5], ['f', 10], ['f', 10], ['h', 8, 1], ['f', 10]], hint: 'Дождь гуще. Кабину закрывает пластина сверху.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETF), B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Быстрее дождя', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 10], ['w', -7], ['f', 10], ['f', 10], ['b', 8, 0.5, 2], ['f', 12]], hint: 'Без крыши тоже можно — если проскочить быстро.', star: [39.7, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Дождь над холмами', tr: [['f', 16], ['M', 44, 0.3, 0.05], ['h', 12, 2], ['f', 8], ['h', 12, 2], ['f', 12], ['f', 15], ['w', -7], ['f', 10], ['f', 15], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Дождь всё гуще. Без крыши не проехать.', star: [43.4, 3.6], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Крыша над головой', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['r', 8, 3], ['w', -6.5], ['f', 12], ['f', 10], ['h', 8, 1], ['f', 10]], hint: 'Дождь гуще. Кабину закрывает пластина сверху.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETF), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Быстрее дождя', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 10], ['b', 20, 1.4, 6], ['f', 10], ['b', 8, 0.5, 2], ['f', 12]], hint: 'Без крыши тоже можно — если проскочить быстро.', star: [39.7, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Дождь над холмами', tr: [['f', 16], ['M', 44, 0.3, 0.05], ['h', 12, 2], ['f', 8], ['h', 12, 2], ['f', 12], ['f', 15], ['f', 4], ['g', 3], ['f', 7], ['g', 3.4], ['f', 8], ['f', 15], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Дождь всё гуще. Без крыши не проехать.', star: [43.4, 3.6], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Звездопад', tr: [['f', 14], ['M', 36, 0.2, 0.1], ['f', 12], ['r', 4, 1], ['g', 10, -1], ['f', 14], ['M', 30, 0.4, 0.3], ['b', 12, 0.5, 3], ['f', 20], ['f', 20]], hint: 'Экзамен дождя: пропасть и два дождя.', star: [42.5, 3.6], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.ROOF), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Образцы', task: 'collect', tr: [['f', 16], ['Y'], ['f', 12], ['Y'], ['h', 10, 1.5], ['f', 10], ['Y'], ['f', 30], ['f', 20]], hint: 'Соберите все кристаллы-образцы и доедьте до флага.', star: [43.1, 1], lim: 6, ref: { m: M3.CAR } });
 L('drive3', { n: 'Образец повыше', task: 'collect', tr: [['f', 16], ['Y'], ['f', 10], ['Y', 3], ['f', 10], ['Y', 0.6, 3], ['f', 30], ['b', 8, 0.5, 2], ['f', 12]], hint: 'Один образец высоко. Достанет высокая машинка.', star: [35.7, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.BIG)] });
@@ -3188,7 +3220,7 @@ L('drive3', { n: 'Образцы за пропастью', task: 'collect', tr: 
 L('drive3', { n: 'Ночь и дождь', tr: [['f', 16], ['N', 30], ['M', 30, 0.45, 0], ['s', 16, 10], ['f', 30], ['f', 16], ['b', 8, 0.5, 2], ['f', 10]], hint: 'В тени, на склоне и под дождём.', star: [47.3, 2.3], lim: 14, ref: { m: M3.JETUF, jet: [[20.8, 31.2]] }, bad: [B(M3.JETF), B(M3.ROOF)] });
 L('drive3', { n: 'Тёмная сторона', task: 'collect', tr: [['f', 14], ['r', 4, 1], ['0', 20], ['Y', 3, 10], ['f', 26], ['w', -3], ['f', 10], ['N', 20], ['M', 20, 1.8, 0.9], ['s', 12, 3], ['Y', 0.6, -4], ['f', 20], ['f', 20]], hint: 'Экзамен: невесомость, обрыв, ночь, дождь — и образцы.', star: [41.6, 3.5], lim: 18, ref: { m: M3.LEGUF, jet: [[49.7, 55.2]] }, bad: [B(M3.SUSL), B(M3.JETUF)] });
 L('drive3', { n: 'Разгонный рельс', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 30], ['f', 10]], hint: 'Синий рельс сам разгоняет машинку. Пропасть широкая — без рельса не перелететь.', star: [51.7, 4.3], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
-L('drive3', { n: 'Два рельса', tr: [['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 10], ['w', -7.5], ['f', 10], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 24]], hint: 'Два прыжка подряд. Маленьким колёсам и с рельсом не долететь.', star: [58.4, 3.1], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Два рельса', tr: [['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 10], ['f', 4], ['w', 0.6], ['f', 6], ['w', -1], ['f', 4], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 14]], hint: 'Два прыжка подряд. Маленьким колёсам и с рельсом не долететь.', star: [58.4, 3.1], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Рельс и двигатель', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 24, -1.5], ['f', 30], ['f', 20]], hint: 'Пропасть шире прыжка. Двигатели вверх продлят полёт.', star: [45.9, 5.9], lim: 13, ref: { m: M3.JETU, jet: [[39, 43]] }, bad: [B(M3.SUSB), B(M3.JETUF)] });
 L('drive3', { n: 'Рельс над кратером', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -7], ['s', 10, -2], ['s', 8, -0.4], ['f', 30], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Кратер глубокий, приземляться — на склон.', star: [56, 2.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
 L('drive3', { n: 'Посадка после рельса', task: 'land', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 14, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 14], ['P', 8], ['f', 40]], hint: 'Экзамен рельса: перелететь и сесть на площадку на ногах.', star: [40.7, 4.2], lim: 12, ref: { m: M3.LEGB, stop: [[89, 188]] }, bad: [{ m: M3.SUSB, stop: [[89, 188]] }, B(M3.LEG)] });
@@ -3198,7 +3230,7 @@ L('drive3', { n: 'Две платформы', tr: [['f', 16], ['p', 10, 8, 0], [
 L('drive3', { n: 'Платформа за холмом', tr: [['f', 16], ['h', 8, 1.5], ['f', 16], ['p', 10, 8, 6], ['f', 30], ['f', 22]], hint: 'За холмом — пропасть с платформой. Длинной машинке на ней не поместиться.', star: [49.3, 2], lim: 7, ref: { m: M3.SUS, hold: [[44, 49.5, 'f', 0, 0.9, 0.1]], slow: [[49.5, 61]] }, bad: [B(M3.SUS), { m: M3.SUSB, hold: [[44, 49.5, 'f', 0, 0.9, 0.1]], slow: [[49.5, 61]] }] });
 L('drive3', { n: 'Небесный паром', tr: [['f', 14], ['p', 10, 8, 0], ['f', 12], ['r', 4, 0.8], ['g', 5, -0.8], ['f', 12], ['p', 10, 8, 4], ['f', 30], ['f', 8]], hint: 'Экзамен платформ: платформа, прыжок, ещё платформа.', star: [35, 2], lim: 7, ref: { m: M3.SUS, hold: [[18, 23.5, 'f', 0, 0.9, 0.1], [61, 66.5, 'f', 1, 0.9, 0.1]], slow: [[23.5, 35], [66.5, 78]] }, bad: [{ m: M3.SUS, hold: [[18, 23.5, 'f', 0, 0.9, 0.1]], slow: [[23.5, 35]] }, { m: M3.SUSB, hold: [[18, 23.5, 'f', 0, 0.9, 0.1], [61, 66.5, 'f', 1, 0.9, 0.1]], slow: [[23.5, 35], [66.5, 78]] }] });
 L('drive3', { n: 'Лунная пыль', tr: [['f', 16], ['u', 20, 8], ['f', 30], ['f', 20], ['h', 8, 1], ['f', 10]], hint: 'Серая пыль скользкая: колёса буксуют, в гору — только с разгона.', star: [41.7, 2.7], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.JETU)] });
-L('drive3', { n: 'Пыльная гора', tr: [['f', 16], ['u', 20, 11], ['f', 30], ['f', 20], ['b', 8, 0.5, 2], ['f', 10], ['w', -7.5], ['f', 10], ['f', 4]], hint: 'Гора выше — разгона не хватит. Двигатель толкает и по пыли.', star: [45.1, 1.9], lim: 10, ref: { m: M3.JETF, jet: [[33, 35]] }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Пыльная гора', tr: [['f', 16], ['u', 20, 11], ['f', 30], ['f', 20], ['b', 8, 0.5, 2], ['f', 10], ['f', 4], ['w', 0.6], ['f', 6], ['w', -1], ['f', 4], ['f', 4]], hint: 'Гора выше — разгона не хватит. Двигатель толкает и по пыли.', star: [45.1, 1.9], lim: 10, ref: { m: M3.JETF, jet: [[33, 35]] }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Пыль у площадки', task: 'land', tr: [['f', 16], ['h', 8, 1], ['f', 8], ['u', 24], ['P', 8], ['f', 40]], hint: 'На пыли машинка не тормозит. Отпустите газ заранее.', star: [29.9, 2], lim: 12, ref: { m: M3.LEG, stop: [[49, 148]] }, bad: [{ m: M3.SUSL, stop: [[49, 148]] }] });
 L('drive3', { n: 'Пыльная долина', tr: [['f', 16], ['u', 10, -6.4], ['u', 12, 6], ['f', 20], ['u', 10, -6], ['u', 12, 4], ['f', 30], ['f', 10]], hint: 'Долины в пыли: вниз — быстро, вверх — по инерции.', star: [50.9, 2], lim: 8, ref: { m: M3.SUSL }, bad: [B(M3.BIG), B(M3.CAR)] });
 L('drive3', { n: 'Пыльная буря', tr: [['f', 14], ['u', 20, 8], ['f', 12], ['u', 10, -4], ['u', 12, 6], ['f', 16], ['u', 20, 8], ['f', 30], ['f', 10]], hint: 'Экзамен пыли: три подъёма.', star: [52.2, 2], lim: 14, ref: { m: M3.JETUF, jet: [[23.4, 27.2], [104.6, 107.4]] }, bad: [B(M3.SUSB), B(M3.JETU)] });
@@ -3208,20 +3240,20 @@ L('drive3', { n: 'Ящик с обрыва', task: 'tow', load: 'box', trailer: 
 L('drive3', { n: 'Стекло в прицепе', task: 'tow', load: 'glass', trailer: {'cargo':1}, tr: [['f', 16], ['b', 12, 0.4, 3], ['f', 20], ['b', 12, 0.4, 3], ['f', 20]], hint: 'Стекло бьётся. Большие колёса трясут прицеп на кочках сильнее.', star: [38.1, 3], lim: 9, ref: { m: M3.TOW }, bad: [B(M3.TOWB)] });
 L('drive3', { n: 'Прицеп в темноте', task: 'tow', trailer: {}, tr: [['f', 16], ['N', 24], ['s', 14, 6], ['f', 30], ['f', 20]], hint: 'В тени моторы не тянут. Двигатель — тянет.', star: [46.7, 2], lim: 11, ref: { m: M3.TOWF, jet: [[32, 33]] }, bad: [B(M3.TOW), B(M3.TOWU)] });
 L('drive3', { n: 'Рельс и пыль', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 10], ['u', 20, 8], ['f', 30], ['f', 4]], hint: 'После прыжка — пыльный подъём.', star: [61.1, 2.9], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
-L('drive3', { n: 'Платформа за образцом', task: 'collect', tr: [['f', 16], ['Y'], ['f', 14], ['p', 10, 8, 2], ['Y', 0.6, 4], ['f', 15], ['w', -7.5], ['f', 10], ['f', 15], ['Y'], ['f', 20]], hint: 'Образцы по обе стороны пропасти.', star: [39.8, 2], lim: 7, ref: { m: M3.SUS, hold: [[34, 39.5, 'f', 0, 0.9, 0.1]], slow: [[39.5, 51]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Платформа за образцом', task: 'collect', tr: [['f', 16], ['Y'], ['f', 14], ['p', 10, 8, 2], ['Y', 0.6, 4], ['f', 15], ['w', -5], ['f', 7], ['w', -6.5], ['f', 9], ['f', 15], ['Y'], ['f', 20]], hint: 'Образцы по обе стороны пропасти.', star: [39.8, 2], lim: 7, ref: { m: M3.SUS, hold: [[34, 39.5, 'f', 0, 0.9, 0.1]], slow: [[39.5, 51]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Прицеп по пыли', task: 'tow', trailer: {}, tr: [['f', 16], ['u', 16, 6], ['f', 20], ['u', 10, -6], ['f', 30], ['f', 10]], hint: 'Прицеп тяжёлый, а пыль скользкая.', star: [40, 2.6], lim: 9, ref: { m: M3.TOWB }, bad: [B(M3.TOW), B(M3.SUSB)] });
 L('drive3', { n: 'Рельс в темноте', tr: [['f', 12], ['N', 60], ['R', 12, 10], ['s', 16, 8], ['f', 20], ['s', 10, -8], ['f', 30], ['f', 10]], hint: 'Рельс разгоняет и в тени, мотор — нет.', star: [51.6, 2.4], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR)] });
 L('drive3', { n: 'Лунная база', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 8], ['u', 16, 7], ['f', 10], ['u', 10, -7], ['f', 20], ['f', 6]], hint: 'Экзамен: рельс, пропасть, пыльный перевал.', star: [61.8, 2.7], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL), B(M3.JETU)] });
 L('drive3', { n: 'Тяжёлая аномалия', tr: [['f', 14], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'В красной зоне тяжесть сильнее — прыжок короче. Большие колёса прыгают дальше.', star: [35.3, 3.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUS), B(M3.SUSL)] });
-L('drive3', { n: 'Гири тянут вниз', tr: [['f', 16], ['H', 20, 4], ['s', 8, 4], ['f', 30], ['h', 6, 0.8], ['b', 8, 0.5, 2], ['f', 8], ['w', -7.5], ['f', 10], ['f', 8]], hint: 'В тяжёлой зоне лишний груз не пускает в гору.', star: [36.5, 1.9], lim: 8, ref: { m: M3.SUSL }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Гири тянут вниз', tr: [['f', 16], ['H', 20, 4], ['s', 8, 4], ['f', 30], ['h', 6, 0.8], ['b', 8, 0.5, 2], ['f', 8], ['w', -7], ['f', 10], ['s', 14, 5], ['f', 8]], hint: 'В тяжёлой зоне лишний груз не пускает в гору.', star: [36.5, 1.9], lim: 8, ref: { m: M3.SUSL }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Двигатель против тяжести', tr: [['f', 14], ['r', 4, 1.5], ['H', 14, 2.5], ['g', 10, -1.5], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Пропасть шире — двигатели вверх продлят прыжок.', star: [36.1, 7.4], lim: 13, ref: { m: M3.JETU, jet: [[28, 34]] }, bad: [B(M3.SUSB), B(M3.SUSL)] });
-L('drive3', { n: 'Тяжёлая гора', tr: [['f', 16], ['H', 30, 4], ['s', 10, 4], ['f', 6], ['s', 10, 4], ['f', 15], ['w', -7], ['f', 10], ['f', 15], ['f', 10]], hint: 'Гора в тяжёлой зоне — нужен запас силы.', star: [33.4, 2.7], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Тяжёлая гора', tr: [['f', 16], ['H', 30, 4], ['s', 10, 4], ['f', 6], ['s', 10, 4], ['f', 15], ['f', 3], ['w', 0.5], ['f', 4], ['w', 0.5], ['f', 4], ['w', -6], ['f', 10], ['f', 15], ['f', 10]], hint: 'Гора в тяжёлой зоне — нужен запас силы.', star: [33.4, 2.7], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Тяжёлая дорога', tr: [['f', 14], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 16], ['H', 20, 4], ['s', 8, 4], ['f', 30], ['f', 6]], hint: 'Экзамен тяжести: прыжок и подъём.', star: [38, 2.4], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.HEAVY)] });
 L('drive3', { n: 'Лунотрясение', tr: [['f', 16], ['Q', 10, 6, 5], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Мост трясётся. Дождитесь у края, пока толчки стихнут, и сразу через мост.', star: [25.9, 2], lim: 7, ref: { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS)] });
-L('drive3', { n: 'Длинный мост', tr: [['f', 16], ['Q', 14, 8, 5], ['f', 15], ['w', -7.5], ['f', 10], ['f', 15], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Мост длиннее — успейте до следующего толчка.', star: [26.6, 2], lim: 7, ref: { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Мост за холмом', tr: [['f', 16], ['h', 8, 1], ['f', 10], ['Q', 10, 6, 3], ['f', 15], ['w', -7], ['f', 10], ['f', 15], ['f', 10]], hint: 'За холмом — трясущийся мост.', star: [42.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[38, 45, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Два моста', tr: [['f', 16], ['Q', 10, 6, 4], ['f', 12], ['Q', 10, 7, 2], ['f', 8], ['w', -7], ['f', 10], ['f', 8], ['b', 8, 0.5, 2], ['f', 30], ['f', 6]], hint: 'Два моста трясутся по-разному.', star: [41.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8], [42, 49, 'q', 1, 2.4, 2.8]] }, bad: [B(M3.SUS), { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8]] }, B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Сейсмостанция', tr: [['f', 16], ['b', 8, 0.5, 2], ['f', 8], ['Q', 12, 7, 2.5], ['f', 10], ['h', 8, 1], ['f', 15], ['w', -7], ['f', 10], ['f', 15]], hint: 'Экзамен лунотрясения.', star: [40.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[36, 43, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Длинный мост', tr: [['f', 16], ['Q', 14, 8, 5], ['f', 15], ['f', 4], ['g', 3.2], ['f', 8], ['f', 15], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Мост длиннее — успейте до следующего толчка.', star: [26.6, 2], lim: 7, ref: { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Мост за холмом', tr: [['f', 16], ['h', 8, 1], ['f', 10], ['Q', 10, 6, 3], ['f', 15], ['w', -7.5], ['f', 12], ['s', 16, 6], ['f', 15], ['f', 10]], hint: 'За холмом — трясущийся мост.', star: [42.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[38, 45, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Два моста', tr: [['f', 16], ['Q', 10, 6, 4], ['f', 12], ['Q', 10, 7, 2], ['f', 8], ['r', 4, 1.2], ['g', 8, -6], ['f', 12], ['f', 8], ['b', 8, 0.5, 2], ['f', 30], ['f', 6]], hint: 'Два моста трясутся по-разному.', star: [41.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8], [42, 49, 'q', 1, 2.4, 2.8]] }, bad: [B(M3.SUS), { m: M3.SUS, hold: [[20, 27, 'q', 0, 2.4, 2.8]] }, B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Сейсмостанция', tr: [['f', 16], ['b', 8, 0.5, 2], ['f', 8], ['Q', 12, 7, 2.5], ['f', 10], ['h', 8, 1], ['f', 15], ['r', 5, 2], ['w', -7], ['f', 12], ['f', 15]], hint: 'Экзамен лунотрясения.', star: [40.4, 2], lim: 7, ref: { m: M3.SUS, hold: [[36, 43, 'q', 0, 2.4, 2.8]] }, bad: [B(M3.SUS), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Шлюз', tr: [['f', 16], ['h', 8, 1], ['f', 10], ['D', 3], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Встаньте кабиной на площадку перед дверью — дверь поднимется. Через 3 секунды закроется.', star: [42.6, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR)] });
 L('drive3', { n: 'Низкая дверь', tr: [['f', 16], ['b', 8, 0.4, 2], ['f', 10], ['D', 3, 3], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Дверь низкая — высокая машинка не пройдёт.', star: [43, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.ROOF)] });
 L('drive3', { n: 'Шлюз и подъём', tr: [['f', 16], ['D', 2.5], ['f', 3], ['s', 8, 2], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Дверь закроется быстро.', star: [31.1, 2.1], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR), B(M3.SUSB)] });
@@ -3272,12 +3304,12 @@ L('auto3', { n: 'Стена без тяжести', tr: [['f', 16], ['r', 4, 2],
 L('auto3', { n: 'Ночь', tr: [['f', 18], ['N', 24], ['s', 20, 9], ['f', 30], ['b', 8, 0.5, 2], ['f', 10]], hint: 'В тени моторы не крутят — в гору только по инерции.', star: [42.6, 1.7], lim: 6, ref: { m: M3.BIG }, bad: [B(M3.CAR), B(M3.SUSL)] });
 L('auto3', { n: 'Двигатели ночью', tr: [['f', 16], ['h', 8, 1], ['f', 6], ['N', 30], ['s', 16, 12], ['f', 30], ['f', 10]], zones: {'jet':[[45, 49]] }, hint: 'Двигатель назад толкает вперёд и в тени.', star: [55.8, 1.7], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('auto3', { n: 'Две тёмные горы', tr: [['f', 14], ['N', 24], ['s', 14, 10], ['f', 12], ['s', 10, -10], ['f', 10], ['N', 24], ['s', 14, 8], ['f', 30]], zones: {'jet':[[23, 29], [56, 64]] }, hint: 'Две горы в тени, и обе — на двигателе.', star: [44.3, 2], lim: 11, ref: { m: M3.JETF2 }, bad: [B(M3.SUSB), B(M3.BIG)] });
-L('auto3', { n: 'Ночная пропасть', tr: [['f', 10], ['N', 32], ['f', 28], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['w', -7], ['f', 10], ['f', 15]], zones: {jet: [[21, 27]]}, hint: 'В тени не разогнаться — помогут двигатели.', star: [37, 2], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Ночная пропасть', tr: [['f', 10], ['N', 32], ['f', 28], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['w', -7], ['f', 10], ['s', 14, 5], ['f', 15]], zones: {jet: [[21, 27]]}, hint: 'В тени не разогнаться — помогут двигатели.', star: [37, 2], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Сквозь ночь', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], zones: {'jet':[[23, 29], [62, 70]] }, hint: 'Экзамен ночи: гора и пропасть в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF2 }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('auto3', { n: 'Дождь', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 20], ['h', 8, 1], ['f', 10]], hint: 'Метеориты бьют по кабине. Закройте её пластиной сверху.', star: [41.2, 2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.CAR)] });
-L('auto3', { n: 'Крыша', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['w', -7.5], ['f', 10], ['f', 10], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Дождь гуще, а дорога в кочках.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETU), B(M3.CAR), B(M3.BIG)] });
-L('auto3', { n: 'Проскочить', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 20], ['h', 8, 1], ['f', 7], ['b', 16, 1.2, 5], ['f', 7]], hint: 'Без крыши можно, если ехать быстро.', star: [40.6, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
-L('auto3', { n: 'Холмы под дождём', tr: [['f', 16], ['M', 44, 0.3, 0.05], ['h', 12, 2], ['f', 8], ['h', 12, 2], ['f', 12], ['f', 15], ['w', -7], ['f', 10], ['f', 15], ['h', 8, 1], ['f', 10]], hint: 'Дождь очень густой.', star: [43.5, 3.5], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Крыша', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['w', -4], ['f', 6], ['w', -4], ['f', 6], ['w', -5.5], ['f', 9], ['f', 10], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Дождь гуще, а дорога в кочках.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETU), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Проскочить', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 20], ['h', 8, 1], ['f', 7], ['v', 6, 1.5], ['f', 3], ['v', 6, 1.5], ['f', 3], ['v', 6, 1.8], ['f', 4], ['f', 7]], hint: 'Без крыши можно, если ехать быстро.', star: [40.6, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Холмы под дождём', tr: [['f', 16], ['M', 44, 0.3, 0.05], ['h', 12, 2], ['f', 8], ['h', 12, 2], ['f', 12], ['f', 15], ['r', 4, 1.2], ['g', 8, -6], ['f', 12], ['f', 15], ['h', 8, 1], ['f', 10]], hint: 'Дождь очень густой.', star: [43.5, 3.5], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Ливень', tr: [['f', 14], ['M', 36, 0.2, 0.1], ['f', 12], ['r', 4, 1], ['g', 10, -1], ['f', 14], ['M', 30, 0.4, 0.3], ['b', 12, 0.5, 3], ['f', 20], ['f', 20]], hint: 'Экзамен дождя: пропасть и два ливня.', star: [42.5, 3.6], lim: 13, ref: { m: M3.ROOFB }, bad: [B(M3.SUSB), B(M3.ROOF), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Сбор образцов', task: 'collect', tr: [['f', 16], ['Y'], ['f', 14], ['Y'], ['v', 10, 1.5], ['f', 10], ['Y'], ['f', 30], ['f', 20]], hint: 'Автопилот проедет по всем образцам на земле.', star: [44.9, 1.4], lim: 6, ref: { m: M3.CAR } });
 L('auto3', { n: 'Высокий образец', task: 'collect', tr: [['f', 16], ['Y'], ['f', 12], ['Y', 3], ['f', 10], ['Y', 0.6, 3], ['f', 30], ['h', 8, 1], ['f', 12]], hint: 'До высокого образца достанет только высокая машинка.', star: [36.6, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.BIG)] });
@@ -3290,13 +3322,13 @@ L('auto3', { n: 'Образцы за пропастями', task: 'collect', tr:
 L('auto3', { n: 'Ночь под дождём', tr: [['f', 16], ['N', 30], ['M', 30, 0.45, 0], ['s', 16, 10], ['f', 30], ['f', 16], ['h', 8, 1], ['f', 10]], zones: {'jet':[[24, 30]] }, hint: 'В тени, на склоне и под дождём.', star: [47.3, 2], lim: 14, ref: { m: M3.JETUF }, bad: [B(M3.JETF), B(M3.ROOF)] });
 L('auto3', { n: 'Лунная экспедиция', task: 'collect', tr: [['f', 14], ['r', 4, 1.5], ['0', 20], ['Y', 4, 10], ['f', 20], ['w', -9], ['f', 10], ['N', 26], ['M', 26, 0.45, 0.2], ['s', 16, 11], ['Y', 0.6, 4], ['f', 20], ['f', 20]], zones: {'jet':[[46, 49]] }, hint: 'Экзамен: невесомость, обрыв, ночь, дождь — и образцы.', star: [50.1, 15.8], lim: 18, ref: { m: M3.LEGUF }, bad: [B(M3.SUSL), B(M3.SUSB)] });
 L('auto3', { n: 'Рельс', tr: [['f', 14], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 26], ['h', 8, 1], ['f', 6]], hint: 'Рельс разгоняет машинку перед широкой пропастью.', star: [53.8, 4.2], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
-L('auto3', { n: 'Рельс за рельсом', tr: [['f', 14], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 10], ['w', -7.5], ['f', 10], ['f', 10]], hint: 'Два прыжка подряд.', star: [58.7, 2.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Рельс за рельсом', tr: [['f', 14], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 8], ['w', -5], ['f', 7], ['w', -6.5], ['f', 7], ['f', 4]], hint: 'Два прыжка подряд.', star: [58.7, 2.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Рельс и зона', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 24, -1.5], ['f', 26], ['b', 8, 0.5, 2], ['f', 14]], zones: {'jet':[[39, 43]] }, hint: 'Пропасть шире прыжка — в оранжевой зоне помогут двигатели.', star: [45.5, 5.8], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.SUSL)] });
 L('auto3', { n: 'Глубокий кратер', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -7], ['s', 10, -2], ['s', 8, -0.4], ['f', 26], ['h', 8, 1], ['f', 14]], hint: 'Приземление на склон кратера.', star: [56.1, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
 L('auto3', { n: 'Рельс и площадка', task: 'land', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 14, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 16], ['P', 8], ['f', 40]], hint: 'Экзамен рельса: перелететь и сесть на ноги.', star: [42.1, 4.5], lim: 12, ref: { m: M3.LEGB }, bad: [B(M3.SUSB), B(M3.LEG)] });
 L('auto3', { n: 'Платформа по вызову', tr: [['f', 18], ['p', 10, 0, 0], ['f', 30], ['b', 8, 0.5, 2], ['f', 26]], hint: 'Автопилот заезжает на платформу и ждёт. Постояли — она везёт через пропасть.', star: [35.1, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSB)] });
-L('auto3', { n: 'Короткая машинка', tr: [['f', 16], ['h', 8, 1.2], ['f', 10], ['p', 10, 0, 0], ['f', 30], ['f', 13], ['w', -7], ['f', 10], ['f', 13]], hint: 'На платформе должны уместиться все колёса.', star: [46.4, 2.1], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSL), B(M3.JETU), B(M3.CAR), B(M3.BIG)] });
-L('auto3', { n: 'Два парома', tr: [['f', 16], ['p', 10, 0, 0], ['f', 18], ['p', 10, 0, 0], ['f', 30], ['f', 6], ['w', -7], ['f', 10], ['f', 6]], hint: 'Две платформы подряд.', star: [39.1, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSB), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Короткая машинка', tr: [['f', 16], ['h', 8, 1.2], ['f', 10], ['p', 10, 0, 0], ['f', 30], ['f', 13], ['s', 12, 4], ['f', 3], ['w', -7], ['f', 12], ['f', 13]], hint: 'На платформе должны уместиться все колёса.', star: [46.4, 2.1], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSL), B(M3.JETU), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Два парома', tr: [['f', 16], ['p', 10, 0, 0], ['f', 18], ['p', 10, 0, 0], ['f', 30], ['f', 6], ['f', 3], ['w', 0.5], ['f', 4], ['w', 0.5], ['f', 4], ['w', -6], ['f', 10], ['f', 6]], hint: 'Две платформы подряд.', star: [39.1, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSB), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Паром и прыжок', tr: [['f', 16], ['p', 10, 0, 0], ['f', 16], ['r', 4, 0.8], ['g', 5, -0.8], ['f', 15], ['b', 16, 1.2, 5], ['f', 15], ['f', 16]], hint: 'После платформы — пропасть с трамплина.', star: [35, 2.3], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSL), B(M3.SUSB), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Паромная переправа', tr: [['f', 14], ['p', 10, 0, 0], ['f', 12], ['r', 4, 0.8], ['g', 5, -0.8], ['f', 6], ['g', 3], ['f', 6], ['p', 10, 0, 0], ['f', 30], ['f', 10]], hint: 'Экзамен платформ.', star: [43.4, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Пыльный подъём', tr: [['f', 18], ['u', 20, 8], ['f', 30], ['f', 16], ['b', 8, 0.5, 2], ['f', 10]], hint: 'По пыли в гору — только с разгона.', star: [42, 2.8], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.JETU)] });
@@ -3315,9 +3347,9 @@ L('auto3', { n: 'Прицеп и пыль', task: 'tow', trailer: {}, tr: [['f',
 L('auto3', { n: 'Тёмный рельс', tr: [['f', 14], ['N', 60], ['R', 12, 10], ['s', 16, 8], ['f', 20], ['s', 10, -8], ['f', 30], ['f', 8]], hint: 'В тени разгоняет только рельс.', star: [51.5, 2.2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR)] });
 L('auto3', { n: 'Дорога на базу', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 8], ['u', 16, 7], ['f', 10], ['u', 10, -6], ['b', 6, 0.4, 2], ['f', 16]], hint: 'Экзамен: рельс, пропасть и пыльный перевал.', star: [61.1, 2.9], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL), B(M3.JETU)] });
 L('auto3', { n: 'Тяжёлый прыжок', tr: [['f', 16], ['b', 6, 0.4, 2], ['f', 8], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 30], ['f', 12]], hint: 'В красной зоне тяжесть сильнее — прыжок короче.', star: [36.7, 3.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUS), B(M3.SUSL)] });
-L('auto3', { n: 'Лишний вес', tr: [['f', 14], ['H', 24, 4], ['s', 8, 4], ['f', 20], ['s', 8, -4], ['f', 10], ['w', -7.5], ['f', 10], ['f', 10], ['f', 10]], hint: 'Гиря в тяжёлой зоне не пустит в гору.', star: [33, 1.8], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Лишний вес', tr: [['f', 14], ['H', 24, 4], ['s', 8, 4], ['f', 20], ['s', 8, -4], ['f', 10], ['f', 4], ['g', 3], ['f', 7], ['g', 3.4], ['f', 8], ['f', 10], ['f', 10]], hint: 'Гиря в тяжёлой зоне не пустит в гору.', star: [33, 1.8], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Двигатели вверх', tr: [['f', 18], ['r', 4, 1.5], ['H', 16, 2.5], ['g', 10, -1.5], ['f', 26], ['h', 8, 1], ['f', 16]], zones: {'jet':[[32, 38]] }, hint: 'Широкая пропасть в тяжёлой зоне. Оранжевая зона — где включатся двигатели.', star: [36.9, 6.1], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.SUSL)] });
-L('auto3', { n: 'Тяжёлые холмы', tr: [['f', 16], ['H', 40, 4], ['s', 8, 4], ['f', 6], ['s', 8, -4], ['f', 6], ['s', 8, 4], ['f', 15], ['w', -7], ['f', 10], ['f', 15], ['f', 6]], hint: 'Холмы в тяжёлой зоне.', star: [34.6, 2.2], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
+L('auto3', { n: 'Тяжёлые холмы', tr: [['f', 16], ['H', 40, 4], ['s', 8, 4], ['f', 6], ['s', 8, -4], ['f', 6], ['s', 8, 4], ['f', 15], ['b', 14, 1.5, 4], ['f', 15], ['f', 6]], hint: 'Холмы в тяжёлой зоне.', star: [34.6, 2.2], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.HEAVY), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Тяжёлый маршрут', tr: [['f', 14], ['H', 20, 4], ['s', 8, 4], ['f', 14], ['r', 4, 1.5], ['H', 12, 2.5], ['g', 8, -1.5], ['f', 30], ['f', 6]], hint: 'Экзамен тяжести.', star: [34.3, 2.4], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.HEAVY)] });
 L('auto3', { n: 'Трясущийся мост', tr: [['f', 18], ['Q', 10, 6, 0.5], ['f', 30], ['b', 8, 0.5, 2], ['f', 16]], hint: 'Мост трясётся первые секунды из каждых шести. Автопилот не ждёт — успеет ли машинка проскочить?', star: [34, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUS), B(M3.SUSL)] });
 L('auto3', { n: 'Мост за холмом', tr: [['f', 14], ['h', 8, 1], ['f', 12], ['Q', 12, 7, 1], ['f', 30], ['f', 16]], hint: 'Здесь быстрая машинка приедет в самый толчок.', star: [43.4, 2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.SUSB), B(M3.BIG)] });
@@ -3930,6 +3962,7 @@ L('auto5', { n: 'Главный автопилот', task: 'dump', tr: [['f', 10
 //   btk:sbx             — песочница: { machines: [{ id, name, m }], tracks: [{ id, name, h }], cur: { m, track, id } }
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
+//   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {
@@ -3952,6 +3985,54 @@ function saveStars(mode, i, st) {
 }
 function starTotal(mode) { const p = progGet()[mode]; let n = 0; for (const k in p) n += p[k].reduce((a, b) => a + b, 0); return n; }
 function levelOpen(mode, i) { return i === 1 || starsOf(mode, i - 1)[0] === 1; }
+
+// ---------- «Продолжить» ----------
+// первый непройденный уровень ряда (начиная с i); всё пройдено — null
+function firstOpen(key, i) { const p = progGet()[key]; for (let k = i || 1; k <= LEVELS[key].length; k++) if (!(p[k] && p[k][0])) return k; return null; }
+// куда ведёт «Продолжить»: последний открытый уровень, а если он уже пройден — первый непройденный после него
+function resumeAt() {
+  let l = store.get('last', null);
+  if (!l || !LEVELS[l.k] || !LEVELS[l.k][l.i - 1]) {
+    // уровень ещё не запоминали (прогресс из прежней версии) — ряд, где пройдено больше всего
+    let n = 0; const p = progGet(); l = null;
+    for (const k of PROG_KEYS) { const c = Object.values(p[k]).filter((v) => v[0]).length; if (c > n && firstOpen(k)) { n = c; l = { k, i: 1 }; } }
+    if (!l) return null;
+  }
+  let i = l.i;
+  if (starsOf(l.k, i)[0]) i = firstOpen(l.k, i) || firstOpen(l.k);
+  // весь мир пройден — следующий мир того же режима
+  if (!i) { const m = keyMode(l.k), k = WORLDS.map((W) => wkey(m, W.w)).find((q) => firstOpen(q)); if (!k) return null; l = { k }; i = firstOpen(k); }
+  while (i > 1 && !levelOpen(l.k, i)) i--;   // звёзды сбросили — ближайший открытый
+  return { k: l.k, i };
+}
+
+// ---------- копия прогресса ----------
+// Код SBX1.<звёзды>.<сумма>: по 3 бита на уровень (задание, детали, звёздочка), ряды — в порядке PROG_KEYS (список только дописывается).
+// Машинки и призраки в код не входят. Загрузка только добавляет звёзды, ничего не стирает.
+const CODE_N = 100;
+const codeSum = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 46656; return h.toString(36).padStart(3, '0'); };
+function progCode() {
+  const p = progGet(), by = new Uint8Array(Math.ceil(PROG_KEYS.length * CODE_N * 3 / 8));
+  PROG_KEYS.forEach((k, r) => { for (let i = 1; i <= CODE_N; i++) (p[k][i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
+  let n = by.length; while (n > 1 && !by[n - 1]) n--;   // пустой хвост не пишем
+  const s = btoa(String.fromCharCode(...by.subarray(0, n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `SBX1.${s}.${codeSum(s)}`;
+}
+// прочитать код: { prog, add } — что получится после объединения и сколько звёзд добавится; не код — null
+function progRead(text) {
+  const m = String(text).replace(/\s+/g, '').match(/SBX1\.([\w-]+)\.([0-9a-z]{3})/);
+  if (!m || codeSum(m[1]) !== m[2]) return null;
+  let raw; try { raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return null; }
+  const p = progGet(); let add = 0;
+  PROG_KEYS.forEach((k, r) => {
+    for (let i = 1; i <= CODE_N; i++) {
+      const old = p[k][i] || [0, 0, 0];
+      const now = old.map((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j, on = b >> 3 < raw.length && raw.charCodeAt(b >> 3) >> (b & 7) & 1; if (on && !v) add++; return v || on ? 1 : 0; });
+      if (now.some(Boolean)) p[k][i] = now;
+    }
+  });
+  return { prog: p, add };
+}
 
 /* ===== js/55-sound.js ===== */
 // ===================== Звук: синтезированный (Web Audio), без файлов =====================
@@ -5448,7 +5529,7 @@ function show(view) {
   const game = view === 'game';
   $('#game').hidden = !game; $('#app').hidden = game;
   document.body.classList.toggle('in-game', game);
-  if (!game) { gameStop(); }
+  if (!game) { gameStop(); window.scrollTo(0, 0); }
 }
 function logoSvg() {
   return `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#F2B630" stroke="#C68E17" stroke-width="4"/>
@@ -5468,9 +5549,17 @@ function renderHome() {
   $('#app').innerHTML = `<div class="home">
     <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
+    ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b></span><span class="mc-s"></span></button>
     </div></div>`;
+}
+// «Продолжить» — сразу в мастерскую последнего уровня (или следующего, если он пройден)
+function contBtn() {
+  const r = resumeAt(); if (!r) return '';
+  const lv = LEVELS[r.k][r.i - 1];
+  return `<button type="button" class="mcard cont" data-act="cont"><span class="mc-ico">${ICO.play}</span>
+      <span class="mc-t"><b>Продолжить</b><small>${r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[keyWorld(r.k) - 1].name}</small></span></button>`;
 }
 // выбор мира после режима
 function renderWorlds(mode) {
@@ -5487,21 +5576,30 @@ function renderWorlds(mode) {
     <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
     <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
 }
-function renderLevels(key) {
+// список уровней: четвёрка блоков по 25, в конце каждого — экзамен; at — номер уровня, с которого вернулись
+function renderLevels(key, at) {
   const W = keyWorld(key), mode = keyMode(key);
   UI.mode = key; UI.base = mode;
   show('levels');
   const list = LEVELS[key];
-  let tiles = '';
+  const cur = firstOpen(key);
+  let html = '', tiles = '', got = 0;
   for (const lv of list) {
-    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i);
-    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}" data-act="level" data-i="${lv.i}" ${open ? '' : 'aria-disabled="true"'}>
-      <b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i), exam = lv.i % 25 === 0;
+    got += st.reduce((a, b) => a + b, 0);
+    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}${lv.i === cur ? ' cur' : ''}" data-act="level" data-i="${lv.i}" aria-label="Уровень ${lv.i}. ${esc(lv.n)}${exam ? ', экзамен' : ''}" title="${esc(lv.n)}" ${open ? '' : 'aria-disabled="true"'}>
+      ${exam ? '<svg class="lt-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>' : ''}<b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+    if (exam || lv.i === list.length) {
+      html += `<section class="lsec"><div class="lsec-h"><span>${lv.i - (lv.i - 1) % 25}–${lv.i}</span><span>${starSvg(true)} ${got} из ${((lv.i - 1) % 25 + 1) * 3}</span></div><div class="lgrid">${tiles}</div></section>`;
+      tiles = ''; got = 0;
+    }
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name} · Мир ${W}</h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
-    <div class="lgrid">${tiles}</div>
-    ${list.length < LEVEL_TOTAL ? `<p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p>` : ''}</div>`;
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <div class="lsecs">${html}</div></div>`;
+  // сразу показать нужное место: уровень, с которого вернулись, или первый непройденный
+  const el = $(`.lt[data-i="${at || cur || 1}"]`), r = el && el.getBoundingClientRect();
+  if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
 }
 function renderSettings() {
   const th = store.get('theme', 'auto');
@@ -5509,16 +5607,47 @@ function renderSettings() {
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
-    <div class="set-row"><span>Прогресс</span><button type="button" class="btn ghost danger" data-act="reset">Сбросить звёзды</button></div>
+    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="code">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
+    else if (act === 'code') renderCode();
     else if (act === 'reset') {
       if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
+  });
+}
+
+// копия прогресса: код со звёздами — скопировать и вставить на другом устройстве
+function renderCode() {
+  let rd = null;
+  sheet(`<h3>Копия прогресса</h3>
+    <p class="muted">Звёзды хранятся только на этом устройстве. Скопируйте код и сохраните, например, в «Заметках» — им можно вернуть звёзды или перенести их на iPad. Машинки в код не входят.</p>
+    <textarea class="code" id="codeOut" readonly rows="2" aria-label="Код прогресса">${progCode()}</textarea>
+    <button type="button" class="btn wide" data-act="copy">Скопировать код</button>
+    <h4>Загрузить</h4>
+    <textarea class="code" id="codeIn" rows="2" placeholder="Вставьте код сюда" aria-label="Вставьте код" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <p class="muted" id="codeMsg" role="status">Звёзды только добавятся, ничего не сотрётся.</p>
+    <div class="sh-btns"><button type="button" class="btn ghost" data-act="back">Назад</button><button type="button" class="btn" data-act="load" disabled>Загрузить</button></div>`, (act) => {
+    if (act === 'back') renderSettings();
+    else if (act === 'copy') {
+      const el = $('#codeOut'), done = () => toast('Код скопирован');
+      const old = () => { el.focus(); el.setSelectionRange(0, el.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* не вышло */ } if (ok) done(); else toast('Выделите код и скопируйте вручную'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, old); else old();
+    }
+    else if (act === 'load' && rd && rd.add) {
+      const r = progRead($('#codeIn').value); if (!r) return;
+      store.set('prog', r.prog); closeSheet(); toast(`Добавлено звёзд: ${r.add}`, 3000);
+      if (UI.view === 'home') renderHome();
+    }
+  });
+  $('#codeIn').addEventListener('input', (e) => {
+    const v = e.target.value.trim(); rd = v ? progRead(v) : null;
+    $('#codeMsg').textContent = !v ? 'Звёзды только добавятся, ничего не сотрётся.' : !rd ? 'Это не код Sandbox или он скопирован не целиком.' : rd.add ? `Добавится звёзд: ${rd.add}. Ничего не сотрётся.` : 'Все звёзды из этого кода у вас уже есть.';
+    $('#sheet [data-act="load"]').disabled = !(rd && rd.add);
   });
 }
 
@@ -5528,6 +5657,7 @@ $('#app').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m);
   else if (a === 'world') renderLevels(b.dataset.k);
+  else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
@@ -5547,6 +5677,7 @@ const seenKey = (lv) => (lv.w > 1 ? lv.key + ':' + lv.i : lv.mode + lv.i);
 
 function openLevel(key, i) {
   const lv = LEVELS[key][i - 1];
+  store.set('last', { k: key, i });
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
   const own = store.get('m:' + key + ':' + i, null), saved = own || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
@@ -5781,7 +5912,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'again') { quitRun(); runStart(); }
   else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { renderLevels(G.wk); toast('Новые уровни — скоро'); } }
+  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
@@ -5796,7 +5927,7 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
-  if (G.sbx) renderSandbox(); else renderLevels(G.wk);
+  if (G.sbx) renderSandbox(); else renderLevels(G.wk, G.lv.i);
 });
 function showInfo() {
   const lv = G.lv;
@@ -5917,7 +6048,7 @@ function showResult() {
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
-    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К уровням'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
+    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
   el.hidden = false;
 }
 
@@ -5933,10 +6064,10 @@ function ghostOn() { return store.get('ghost', true) !== false; }
 function ghostKey(wk, i) { return 'g:' + wk + ':' + i; }
 // трасса уровня могла измениться в новой версии — призрак со старой трассы не показывается и рекордом не считается
 function ghostSig(lv) { const s = JSON.stringify(lv.tr); let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 1000000007; return h; }
-// уровни, где трасса поменялась в версиях 17 и 18: записи без подписи (до версии 18) на них — со старой трассы
+// уровни, где трасса поменялась после версии 16: записи без подписи (до версии 18) на них — со старой трассы
 const TR_CHANGED = {
   drive: [28, 29, 32, 33, 39, 40, 41, 53, 55, 56, 60, 65, 70, 71, 93, 95, 99],
-  auto: [26, 27, 31, 34, 36, 37, 38, 43, 45, 53, 56, 59, 60, 65, 70, 71, 93, 95, 99],
+  auto: [20, 26, 27, 31, 34, 36, 37, 38, 43, 45, 53, 56, 59, 60, 65, 70, 71, 93, 95, 99],
   drive2: [9, 16, 19, 89],
   auto2: [8, 9, 16, 19, 52, 54],
   drive3: [9, 18, 21, 22, 25, 34, 37, 38, 39, 40, 45, 50, 52, 62, 64, 65, 72, 77, 79, 82, 83, 84, 85, 93, 97],

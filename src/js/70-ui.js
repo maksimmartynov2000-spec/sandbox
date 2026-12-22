@@ -60,7 +60,7 @@ function show(view) {
   const game = view === 'game';
   $('#game').hidden = !game; $('#app').hidden = game;
   document.body.classList.toggle('in-game', game);
-  if (!game) { gameStop(); }
+  if (!game) { gameStop(); window.scrollTo(0, 0); }
 }
 function logoSvg() {
   return `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#F2B630" stroke="#C68E17" stroke-width="4"/>
@@ -80,9 +80,17 @@ function renderHome() {
   $('#app').innerHTML = `<div class="home">
     <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
+    ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b></span><span class="mc-s"></span></button>
     </div></div>`;
+}
+// «Продолжить» — сразу в мастерскую последнего уровня (или следующего, если он пройден)
+function contBtn() {
+  const r = resumeAt(); if (!r) return '';
+  const lv = LEVELS[r.k][r.i - 1];
+  return `<button type="button" class="mcard cont" data-act="cont"><span class="mc-ico">${ICO.play}</span>
+      <span class="mc-t"><b>Продолжить</b><small>${r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[keyWorld(r.k) - 1].name}</small></span></button>`;
 }
 // выбор мира после режима
 function renderWorlds(mode) {
@@ -99,21 +107,30 @@ function renderWorlds(mode) {
     <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
     <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
 }
-function renderLevels(key) {
+// список уровней: четвёрка блоков по 25, в конце каждого — экзамен; at — номер уровня, с которого вернулись
+function renderLevels(key, at) {
   const W = keyWorld(key), mode = keyMode(key);
   UI.mode = key; UI.base = mode;
   show('levels');
   const list = LEVELS[key];
-  let tiles = '';
+  const cur = firstOpen(key);
+  let html = '', tiles = '', got = 0;
   for (const lv of list) {
-    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i);
-    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}" data-act="level" data-i="${lv.i}" ${open ? '' : 'aria-disabled="true"'}>
-      <b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i), exam = lv.i % 25 === 0;
+    got += st.reduce((a, b) => a + b, 0);
+    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}${lv.i === cur ? ' cur' : ''}" data-act="level" data-i="${lv.i}" aria-label="Уровень ${lv.i}. ${esc(lv.n)}${exam ? ', экзамен' : ''}" title="${esc(lv.n)}" ${open ? '' : 'aria-disabled="true"'}>
+      ${exam ? '<svg class="lt-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>' : ''}<b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+    if (exam || lv.i === list.length) {
+      html += `<section class="lsec"><div class="lsec-h"><span>${lv.i - (lv.i - 1) % 25}–${lv.i}</span><span>${starSvg(true)} ${got} из ${((lv.i - 1) % 25 + 1) * 3}</span></div><div class="lgrid">${tiles}</div></section>`;
+      tiles = ''; got = 0;
+    }
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name} · Мир ${W}</h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
-    <div class="lgrid">${tiles}</div>
-    ${list.length < LEVEL_TOTAL ? `<p class="soon">Уровни ${list.length + 1}–${LEVEL_TOTAL} — скоро</p>` : ''}</div>`;
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <div class="lsecs">${html}</div></div>`;
+  // сразу показать нужное место: уровень, с которого вернулись, или первый непройденный
+  const el = $(`.lt[data-i="${at || cur || 1}"]`), r = el && el.getBoundingClientRect();
+  if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
 }
 function renderSettings() {
   const th = store.get('theme', 'auto');
@@ -121,16 +138,47 @@ function renderSettings() {
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
-    <div class="set-row"><span>Прогресс</span><button type="button" class="btn ghost danger" data-act="reset">Сбросить звёзды</button></div>
+    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="code">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
+    else if (act === 'code') renderCode();
     else if (act === 'reset') {
       if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
+  });
+}
+
+// копия прогресса: код со звёздами — скопировать и вставить на другом устройстве
+function renderCode() {
+  let rd = null;
+  sheet(`<h3>Копия прогресса</h3>
+    <p class="muted">Звёзды хранятся только на этом устройстве. Скопируйте код и сохраните, например, в «Заметках» — им можно вернуть звёзды или перенести их на iPad. Машинки в код не входят.</p>
+    <textarea class="code" id="codeOut" readonly rows="2" aria-label="Код прогресса">${progCode()}</textarea>
+    <button type="button" class="btn wide" data-act="copy">Скопировать код</button>
+    <h4>Загрузить</h4>
+    <textarea class="code" id="codeIn" rows="2" placeholder="Вставьте код сюда" aria-label="Вставьте код" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <p class="muted" id="codeMsg" role="status">Звёзды только добавятся, ничего не сотрётся.</p>
+    <div class="sh-btns"><button type="button" class="btn ghost" data-act="back">Назад</button><button type="button" class="btn" data-act="load" disabled>Загрузить</button></div>`, (act) => {
+    if (act === 'back') renderSettings();
+    else if (act === 'copy') {
+      const el = $('#codeOut'), done = () => toast('Код скопирован');
+      const old = () => { el.focus(); el.setSelectionRange(0, el.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* не вышло */ } if (ok) done(); else toast('Выделите код и скопируйте вручную'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, old); else old();
+    }
+    else if (act === 'load' && rd && rd.add) {
+      const r = progRead($('#codeIn').value); if (!r) return;
+      store.set('prog', r.prog); closeSheet(); toast(`Добавлено звёзд: ${r.add}`, 3000);
+      if (UI.view === 'home') renderHome();
+    }
+  });
+  $('#codeIn').addEventListener('input', (e) => {
+    const v = e.target.value.trim(); rd = v ? progRead(v) : null;
+    $('#codeMsg').textContent = !v ? 'Звёзды только добавятся, ничего не сотрётся.' : !rd ? 'Это не код Sandbox или он скопирован не целиком.' : rd.add ? `Добавится звёзд: ${rd.add}. Ничего не сотрётся.` : 'Все звёзды из этого кода у вас уже есть.';
+    $('#sheet [data-act="load"]').disabled = !(rd && rd.add);
   });
 }
 
@@ -140,6 +188,7 @@ $('#app').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m);
   else if (a === 'world') renderLevels(b.dataset.k);
+  else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }

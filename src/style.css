@@ -22,12 +22,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #15181D; --card: #1F232A; --card2: #191C22; --text: #ECEEF1; --muted: #9AA0A8; --line: #2F343C;
-    --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: none; color-scheme: dark;
+    --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: 0 0 0 transparent; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #15181D; --card: #1F232A; --card2: #191C22; --text: #ECEEF1; --muted: #9AA0A8; --line: #2F343C;
-  --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: none; color-scheme: dark;
+  --accent: #E25A4F; --go: #37B068; --glass: rgba(26, 29, 35, .84); --shadow: 0 0 0 transparent; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -72,19 +72,37 @@ svg .f { fill: currentColor; stroke: none; }
 /* ---------- меню ---------- */
 #app { max-width: 760px; margin: 0 auto; padding: calc(8px + var(--sat)) calc(16px + var(--sar)) calc(32px + var(--sab)) calc(16px + var(--sal)); }
 .hbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; }
-.hbar h2 { flex: 1; margin: 0; font-size: 26px; }
+.hbar h2 { flex: 1; margin: 0; font-size: 26px; line-height: 1.15; }
+.hbar h2 small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
+/* список уровней прокручивается к текущему — шапка остаётся на месте */
+.levels .hbar { position: sticky; top: 0; z-index: 5; margin: calc(-8px - var(--sat)) -8px 0; padding: calc(8px + var(--sat)) 8px 4px; background: var(--bg); }
 .hbar .hs { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 18px; }
 .hero { text-align: center; padding: 8px 0 22px; }
 .logo { width: 112px; height: 112px; filter: drop-shadow(0 6px 14px rgba(198, 142, 23, .3)); }
 .hero h1 { font-size: 44px; line-height: 1.05; margin: 10px 0 6px; letter-spacing: -.01em; }
 .hero p { margin: 0; color: var(--muted); font-size: 18px; }
-.mcards { display: grid; gap: 14px; }
+.mcards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* телефон боком: логотип и название в строку — кнопки видны сразу */
+@media (max-height: 499px) and (orientation: landscape) {
+  .home { position: relative; }
+  .home .hbar { position: absolute; right: 0; top: 0; }
+  .hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; text-align: left; padding: 6px 60px 12px 0; }
+  .hero .logo { width: 60px; height: 60px; grid-row: 1 / 3; }
+  .hero h1 { font-size: 30px; margin: 0; }
+  .hero p { font-size: 16px; }
+  .home .mcard { padding: 12px 18px; }
+  .home .mc-ico { width: 48px; height: 48px; }
+  .cont { margin-bottom: 10px; }
+  .home .mcards { gap: 10px; }
+}
 .levels .mcards { margin-top: 12px; }
 @media (min-width: 700px) { .mcards { grid-template-columns: 1fr 1fr; } .mcards .mcard:last-child { grid-column: 1 / -1; } }
 .mcard {
   display: flex; align-items: center; gap: 16px; width: 100%; text-align: left;
   padding: 18px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
 }
+.cont { margin-bottom: 14px; }
+.home .mcard.cont .mc-ico { background: var(--go); color: #fff; }
 .mcard:active { transform: scale(.985); }
 .mc-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: #3A2A05; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .mcard:nth-child(2) .mc-ico { background: #8DB9D9; color: #12324A; }
@@ -100,16 +118,26 @@ svg .f { fill: currentColor; stroke: none; }
 .st.on { fill: var(--gold); }
 .mc-s .st { width: 26px; height: 26px; }
 
-.lgrid { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+.lsecs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 24px; margin-top: 8px; }
+@media (min-width: 700px) { .lsecs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lsec-h { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 8px; font-size: 15px; color: var(--muted); }
+.lsec-h span { display: inline-flex; align-items: center; gap: 4px; }
+.lsec-h .st { width: 16px; height: 16px; }
+.lgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .lt {
   position: relative; aspect-ratio: 1; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--shadow);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px;
 }
-.lt b { font-size: 24px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+.lt b { font-size: 22px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
 .lt.done { background: var(--card); box-shadow: var(--shadow), inset 0 -4px 0 var(--gold); }
 .lt.off { opacity: .45; box-shadow: none; background: var(--card2); }
 .lt-s { display: flex; gap: 1px; }
-.lt-s .st { width: 16px; height: 16px; }
+.lt-s .st { width: 15px; height: 15px; }
+@media (max-width: 370px) { .lt-s .st { width: 13px; height: 13px; } }
+.lt.cur { box-shadow: var(--shadow), inset 0 0 0 3px var(--go); }
+.lt-x { position: absolute; top: 4px; right: 3px; width: 13px; height: 13px; color: var(--accent); }
+.lt[data-i="100"] b { font-size: 19px; }
+.lt-l { display: flex; }
 .lt-l svg { width: 18px; height: 18px; color: var(--muted); }
 .lt:active:not(.off) { transform: scale(.95); }
 .soon { text-align: center; color: var(--muted); margin: 22px 0 0; }
@@ -152,6 +180,10 @@ svg .f { fill: currentColor; stroke: none; }
 /* кнопки окна всегда видны, даже когда текст не помещается и прокручивается (телефон боком) */
 .sheet .sh-btns { position: sticky; bottom: calc(-20px - var(--sab)); margin: 18px -20px calc(-20px - var(--sab)); padding: 8px 20px calc(14px + var(--sab)); background: var(--card); }
 @media (max-height: 499px) { .sheet { max-height: 96dvh; padding-top: 14px; } .sheet h3 { margin-bottom: 6px; } .sheet .sh-btns { margin-top: 8px; } }
+.set-b { display: flex; flex-wrap: wrap; gap: 8px; }
+#codeMsg { margin: 0; }
+.code { display: block; width: 100%; font: 16px/1.35 ui-monospace, Menlo, monospace; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); color: var(--text); resize: none; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.btn:disabled { opacity: .4; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ver { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
 .goals { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }

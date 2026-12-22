@@ -22,7 +22,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '18')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '19')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -491,6 +491,27 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       const vt = await page.$eval('#sheet .ver', (e) => e.textContent).catch(() => '');
       ok(/^Версия \d+$/.test(vt), `${L}: в настройках номер версии числом («${vt}»)`);
 
+      // копия прогресса: код читается, обрезанный — нет, загрузка только добавляет звёзды
+      await page.click('#sheet [data-act="code"]'); await page.waitForTimeout(100);
+      await layoutOk(page, L + ' копия прогресса', w, h); await shot('11code');
+      const code = await page.evaluate(() => { const p = {}; for (const k of PROG_KEYS) p[k] = {}; for (let i = 1; i <= 71; i++) p.drive3[i] = [1, i % 2, 0]; store.set('prog', p); const c = progCode(); store.set('prog', { auto: { 1: [1, 1, 1] } }); return c; });
+      await page.fill('#codeIn', code.slice(0, -6));
+      ok(/не код/.test(await page.textContent('#codeMsg')) && await page.isDisabled('#sheet [data-act="load"]'), `${L}: обрезанный код прогресса не принимается`);
+      await page.fill('#codeIn', code.slice(0, 30) + '\n' + code.slice(30)); await page.click('#sheet [data-act="load"]'); await page.waitForTimeout(100);
+      ok(await page.evaluate(() => { const p = progGet(); return p.drive3[71].join() === '1,1,0' && p.drive3[70].join() === '1,0,0' && !p.drive3[72] && p.auto[1].join() === '1,1,1' && progRead(progCode()).add === 0; }), `${L}: код прогресса добавил звёзды и ничего не стёр`);
+
+      // «Продолжить» и список уровней: первый непройденный уровень виден сразу, шапка на месте
+      await page.evaluate(() => { store.set('last', { k: 'drive3', i: 5 }); renderHome(); }); await page.waitForTimeout(60);
+      await layoutOk(page, L + ' главный с «Продолжить»', w, h); await shot('12home');
+      ok(/^72\. /.test(await page.$eval('.cont small', (e) => e.textContent).catch(() => '')), `${L}: «Продолжить» ведёт на первый непройденный уровень`);
+      await page.click('.cont'); await page.waitForTimeout(150);
+      ok(await page.evaluate(() => { const g = window.__app.game(); return g.wk === 'drive3' && g.lv.i === 72; }), `${L}: «Продолжить» открывает уровень`);
+      await page.click('#gBack'); await page.waitForTimeout(100);
+      await layoutOk(page, L + ' уровни Луны', w, h); await shot('12levels');
+      ok(await page.evaluate(() => { const r = document.querySelector('.lt.cur').getBoundingClientRect(), b = document.querySelector('.levels .hbar').getBoundingClientRect(); return document.querySelector('.lt.cur').dataset.i === '72' && r.top >= b.bottom - 1 && r.bottom <= innerHeight + 1 && Math.abs(b.top) < 1; }), `${L}: в списке сразу виден текущий уровень`);
+      ok(await page.evaluate(() => /inset/.test(getComputedStyle(document.querySelector('.lt.cur')).boxShadow) && /inset/.test(getComputedStyle(document.querySelector('.lt.done')).boxShadow)), `${L}: рамка текущего уровня и полоска пройденных видны`);
+      ok(await page.evaluate(() => document.querySelectorAll('.lsec').length === 4 && document.querySelectorAll('.lt-x').length === 4 && [...document.querySelectorAll('.lt, .lt-s')].every((e) => e.scrollWidth <= e.clientWidth + 1)), `${L}: четыре блока по 25, четыре экзамена, звёзды помещаются`);
+
       ok(errs.length === 0, `${L}: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
       await ctx.close();
     }
@@ -665,11 +686,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '19');
+    put('2026-01-03·cccccccc', '20');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a019', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a020', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -678,7 +699,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '19' && tt[1] === 'Обновлено до версии\u00a019', `обновление: после обновления — «Обновлено до версии 19» (${tt.join(' | ')})`);
+    ok(tt[0] === '20' && tt[1] === 'Обновлено до версии\u00a020', `обновление: после обновления — «Обновлено до версии 20» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

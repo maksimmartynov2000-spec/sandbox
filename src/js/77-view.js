@@ -150,7 +150,7 @@ function drawParty(cam, now) {
 }
 
 function drawScene(cam, t) {
-  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4, w5 = lv.w === 5;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - 0.5 * cam.s;
@@ -181,6 +181,8 @@ function drawScene(cam, t) {
       }
       c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
     }
+  } else if (w5) {
+    drawLabBack(c, cam, base);
   } else if (w4) {
     drawHall(c, cam, base);
   } else if (w2) {
@@ -227,6 +229,7 @@ function drawScene(cam, t) {
   drawTrack(c, tr, { w: lv.w });
   drawMoonStatic(c, tr, t);
   drawFactoryStatic(c, tr, t);
+  drawLabStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   drawFlag(c, flagX, groundAt(tr, flagX) || 0);
   return { tr, flagX };
@@ -262,6 +265,7 @@ function render(now) {
     drawLakes(c, tr, t);
     drawMoonBuild(c, tr, t);
     drawFactoryBuild(c, tr, t);
+    drawLabBuild(c, tr);
     drawShade(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
@@ -330,8 +334,10 @@ function render(now) {
   for (const a of S.avs) drawAvSign(c, S.tr, a.x0);
   drawMoonRun(c, S);
   drawFactoryRun(c, S);
+  drawLabRun(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
+  if (G.ghost) drawGhost(c, S, G.ghost);
   drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
   drawSkis(c, S);
@@ -364,7 +370,7 @@ function loop() {
       const k = window.__fast || 1;   // проверки ускоряют заезд
       G.acc += dt * k;
       let n = 0;
-      while (G.acc >= DT && n < 6 * k) { simStep(S, G.inp); G.acc -= DT; n++; }
+      while (G.acc >= DT && n < 6 * k) { simStep(S, G.inp); ghostRec(S); G.acc -= DT; n++; }
       if (n === 6 * k) G.acc = 0;
       for (const ev of S.events.splice(0)) {
         if (ev === 'star') sfx('star');
@@ -448,11 +454,12 @@ function tapAt(p) {
     if (G.pend) { const a = G.pend; G.pend = null; commit({ t, a, b: n }); return; }
     G.pend = n; G.dirty = true; sfx('turn'); return;
   }
-  // узловые детали: повторное нажатие — повернуть ракету или снять деталь
+  // узловые детали: повторное нажатие — повернуть ракету или снять деталь (мотор в Лаборатории и песочнице: сначала — обратный)
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (PARTS[t].dir) {
+    if (t === 'motor' && !same.d && (G.sbx || curLv().w === 5)) { same.d = 1; sfx('turn'); toast('Мотор крутит назад — для колёс, которые едут по потолку. Ещё раз — снять', 2400); }
+    else if (PARTS[t].dir) {
       same.d = ((same.d || 0) + 1) % (PARTS[t].dirs || 4); sfx('turn');
       if (t === 'servo') toast(same.d ? 'Серво: поворот по часовой стрелке' : 'Серво: поворот против часовой стрелки', 1800);
       if (t === 'sensor') toast('Датчик: ' + SENSOR_KINDS[same.d] + ' — ' + SENSOR_ABOUT[same.d], 2400);

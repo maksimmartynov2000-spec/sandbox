@@ -310,10 +310,55 @@ if (!only.length) {
   ok(fx && run(fc, M4.ARMB, fctl, 90).state === 'win' && run(fc, M4.ARMB, null, 90).state !== 'win', 'песочница: «Цех» — стрела у ворот, пресс и лазер надо переждать');
 }
 
+// пятый мир «Лаборатория»: магниты и сталь, батарея, поле, поршни, клешни, обратный мотор
+{
+  const lv5 = (o) => Object.assign({ w: 5, task: 'flag', lim: 99, W: 10, H: 5, cab: [3, 1] }, o), M5 = G.M5;
+  const run = (lv, m, ctl, T) => G.simRun(lv, m, lv.mode || 'drive', ctl ? G.refCtl(ctl) : null, T || 40);
+  const MG = { mag: 1 }, x0 = (tr, k) => G.buildTrack(tr.slice(0, k)).endX;
+  const SL = (g, dh) => [['S', g + 12, 3.1, 0, dh], ['f', 6], ['g', g], ['w', +(dh * (g + 6) / (g + 12) - 0.4).toFixed(1)]];
+  // стальная стена: с магнитами (и пока держат «Магнит») заезжает, без них — нет; заряд тратится
+  const wall = lv5({ tr: [['f', 10], ['f', 16], ['T', 3], ['f', 50]] });
+  const Sw = run(wall, M5.CLIMB, MG);
+  ok(Sw.state === 'win' && Sw.charge < Sw.chargeMax && run(wall, M5.CLIMB).state !== 'win' && run(wall, M5.CAR, MG).state !== 'win', 'стальная стена: магниты держат, пока включены, и тратят заряд батареи');
+  // потолок: короб едет вверх ногами; в гору — только с обратными моторами наверху
+  const ceil = lv5({ tr: [['f', 10], ['f', 14], ['S', 22, 3.1, 0], ['f', 6], ['g', 10], ['f', 56]] }), up = lv5({ tr: [['f', 10], ['f', 14], ...SL(12, 2), ['f', 56]] });
+  ok(run(ceil, M5.HANG, MG).state === 'win' && run(ceil, M5.CLIMB, MG).state !== 'win', 'стальной потолок: короб с магнитом наверху переезжает пропасть');
+  ok(run(up, M5.HANG, MG).state === 'win' && run(up, M5.HANGF, MG).state !== 'win', 'потолок в гору: верхние колёса крутят назад (обратный мотор)');
+  // батарея: две длинные переправы без зарядки — не хватает, с зарядкой — хватает
+  const two = (E) => lv5({ tr: [['f', 10], ['f', 8], ['S', 28, 3.1, 0], ['f', 6], ['g', 16], ['f', 8], ...(E ? [['E', 2]] : []), ['f', 8], ['S', 28, 3.1, 0], ['f', 6], ['g', 16], ['f', 34]] });
+  ok(run(two(1), M5.HANG, MG).state === 'win' && run(two(0), M5.HANG, MG).state !== 'win', 'зарядка заряжает батарею: без неё на две длинные переправы заряда не хватает');
+  // магнитное поле поднимает машинку над пропастью
+  const fld = lv5({ tr: [['f', 10], ['f', 20], ['U', 12, 3.5], ['f', 2], ['g', 8], ['f', 60]] });
+  ok(run(fld, M5.FLOAT, MG).state === 'win' && run(fld, M5.FLOAT).state !== 'win' && run(fld, M5.CAR, MG).state !== 'win', 'магнитное поле поднимает магниты над пропастью');
+  // поршень вверх нажимает кнопку ворот, вниз — подбрасывает через яму
+  const gate = lv5({ tr: [['f', 10], ['f', 20], ['B', 3.9], ['f', 60]] });
+  ok(run(gate, M5.LIFT, { pist: [[0, 99]] }).state === 'win' && run(gate, M5.LIFT).state !== 'win', 'поршень вверх достаёт до кнопки ворот, втянутый — нет');
+  const pit = lv5({ tr: [['f', 10], ['f', 20], ['g', 3.5], ['f', 60]] }), px = x0(pit.tr, 2);
+  let jwin = false;
+  for (let d = px - 6; d <= px && !jwin; d += 0.5) jwin = run(pit, M5.JUMP, { pist: [[d, d + 2]] }).state === 'win';
+  ok(jwin && run(pit, M5.JUMP).state !== 'win', 'поршень вниз подбрасывает машинку через яму');
+  // клешня: хватает колбу и везёт; «Сброс» над бункером — колба проваливается сквозь решётку
+  const br = lv5({ task: 'bring', tr: [['f', 10], ['f', 20], ['O', 0], ['f', 20], ['f', 40]] });
+  const Sb = run(br, M5.CAR);
+  ok(run(br, M5.CLAW).state === 'win' && Sb.state !== 'win', 'клешня хватает колбу и довозит до флага');
+  const dp = lv5({ task: 'dump', tr: [['f', 10], ['f', 20], ['O', 0], ['f', 20], ['J', 3], ['f', 46]] }), hx = G.buildTrack(dp.tr).hoppers[0][0];
+  let dwin = false;
+  for (let d = hx - 5; d <= hx + 1 && !dwin; d += 0.5) dwin = run(dp, M5.CLAW, { drop: [d] }).state === 'win';
+  ok(dwin && run(dp, M5.CLAW).state !== 'win', 'клешня отпускает колбу над бункером');
+  ok(run(lv5({ tr: [['f', 10], ['f', 16], ['O', 0], ['f', 14], ['T', 2.5], ['f', 50]], task: 'bring' }), M5.CLAWC, MG).state === 'win', 'колба в клешне не цепляет стену');
+  // автопилот: магниты включены всегда, датчик метки выдвигает поршень
+  const ag = lv5({ mode: 'auto', tr: [['f', 10], ['f', 16], ['m', 4], ['f', 6], ['B', 3.9], ['f', 60]] });
+  ok(run(ag, M5.LIFTM).state === 'win' && run(ag, M5.LIFT).state !== 'win', 'автопилот: датчик метки выдвигает поршень к кнопке');
+  ok(run(lv5({ mode: 'auto', tr: wall.tr }), M5.CLIMB).state === 'win', 'автопилот: магниты включены всегда');
+  // трасса песочницы «Лаборатория»
+  const lb = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 5 }, { tr: G.TRACKS.find((t) => t.id === 'lab').tr });
+  ok(run(lb, M5.CLIMB, MG, 60).state === 'win' && run(lb, M5.CAR, MG, 60).state !== 'win', 'песочница: «Лаборатория» — стена, зарядка, поле и колба');
+}
+
 console.log('Уровни');
-for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4']) {
+for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5']) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace(/[234]$/, ''), total = 100;
+  const list = G.LEVELS[key], mode = key.replace(/[2-5]$/, ''), total = 100;
   if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {

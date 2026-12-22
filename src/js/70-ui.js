@@ -68,7 +68,7 @@ function logoSvg() {
 function renderHome() {
   show('home');
   const card = (mode) => {
-    const n = LEVELS[mode].length + LEVELS[mode + '2'].length, st = starTotal(mode) + starTotal(mode + '2');
+    const ks = WORLDS.map((W) => wkey(mode, W.w)), n = ks.reduce((a, k) => a + LEVELS[k].length, 0), st = ks.reduce((a, k) => a + starTotal(k), 0);   // все миры
     return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
       <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
       <span class="mc-t"><b>${MODES[mode].name}</b></span>

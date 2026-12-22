@@ -27,9 +27,12 @@ const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Д
 function taskTxt(lv) {
   if (lv.task === 'tow') {
     const n = (lv.trailer && lv.trailer.cargo) || 0, what = { glass: 'стеклом', ball: 'мячом' }[lv.load] || (n > 1 ? 'ящиками' : 'ящиком');
-    return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? ' с ' + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
+    return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? (what === 'стеклом' ? ' со ' : ' с ') + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
   }
-  if (lv.task === 'dump') { const n = (lv.cargo || []).length, b = buildTrack(lv.tr).hoppers.length; return lv.fill ? 'Сбросить по ящику в каждый бункер' + (lv.time ? ` за ${lv.time} с` : '') : (n > 1 ? `Высыпать все ${n} ящика` : 'Высыпать груз') + (b > 1 ? ' в бункеры' : ' в бункер') + (lv.time ? ` за ${lv.time} с` : ''); }
+  if (lv.task === 'dump') { const n = (lv.cargo || []).length, b = buildTrack(lv.tr).hoppers.length; return lv.fill ? 'Сбросить по ящику в каждый бункер' + (lv.time ? ` за ${lv.time} с` : '') : (n > 1 ? `Высыпать ${n === 2 ? 'оба' : 'все'} ящика` : 'Высыпать груз') + (b > 1 ? ' в бункеры' : ' в бункер') + (lv.time ? ` за ${lv.time} с` : ''); }
+  if (lv.task === 'drop') return (lv.drops > 1 ? `Сбросить ящики в корзину (${lv.drops})` : 'Сбросить ящик в корзину');
+  if (lv.task === 'land') return 'Сесть на площадку';
+  if (lv.task === 'collect') { const n = buildTrack(lv.tr).gems.length; return n > 1 ? `Собрать образцы (${n}) и доехать до флага` : 'Взять образец и доехать до флага'; }
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
   if (lv.task === 'bring') { const n = buildTrack(lv.tr).items.length; return (n > 1 ? `Довезти все колбы (${n}) за флаг` : TASK_TXT.bring) + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');

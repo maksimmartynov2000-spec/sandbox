@@ -78,7 +78,7 @@ function renderHome() {
       <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="home">
-    <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span></button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
@@ -138,13 +138,13 @@ function renderSettings() {
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
-    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="code">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
+    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="save">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
-    else if (act === 'code') renderCode();
+    else if (act === 'save') renderSave();
     else if (act === 'reset') {
       if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
@@ -155,15 +155,15 @@ function renderSettings() {
 // копия прогресса: код со звёздами — скопировать и вставить на другом устройстве
 function renderCode() {
   let rd = null;
-  sheet(`<h3>Копия прогресса</h3>
-    <p class="muted">Звёзды хранятся только на этом устройстве. Скопируйте код и сохраните, например, в «Заметках» — им можно вернуть звёзды или перенести их на iPad. Машинки в код не входят.</p>
+  sheet(`<h3>Код со звёздами</h3>
+    <p class="muted">Короткий код — только звёзды, без машинок. Его удобно хранить в «Заметках» или отправить сообщением.</p>
     <textarea class="code" id="codeOut" readonly rows="2" aria-label="Код прогресса">${progCode()}</textarea>
     <button type="button" class="btn wide" data-act="copy">Скопировать код</button>
     <h4>Загрузить</h4>
     <textarea class="code" id="codeIn" rows="2" placeholder="Вставьте код сюда" aria-label="Вставьте код" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <p class="muted" id="codeMsg" role="status">Звёзды только добавятся, ничего не сотрётся.</p>
     <div class="sh-btns"><button type="button" class="btn ghost" data-act="back">Назад</button><button type="button" class="btn" data-act="load" disabled>Загрузить</button></div>`, (act) => {
-    if (act === 'back') renderSettings();
+    if (act === 'back') renderSave();
     else if (act === 'copy') {
       const el = $('#codeOut'), done = () => toast('Код скопирован');
       const old = () => { el.focus(); el.setSelectionRange(0, el.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* не вышло */ } if (ok) done(); else toast('Выделите код и скопируйте вручную'); };
@@ -191,6 +191,7 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
+  else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
   else if (a === 'sandbox') renderSandbox();
   else if (typeof sandboxAct === 'function') sandboxAct(a, b);

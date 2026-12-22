@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-22·5ef5bdb9">
-<meta name="app-version" content="19">
+<meta name="app-build" content="2026-12-22·0e4c4414">
+<meta name="app-version" content="20">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -115,7 +115,7 @@ svg .f { fill: currentColor; stroke: none; }
 @media (max-height: 499px) and (orientation: landscape) {
   .home { position: relative; }
   .home .hbar { position: absolute; right: 0; top: 0; }
-  .hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; text-align: left; padding: 6px 60px 12px 0; }
+  .hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; text-align: left; padding: 6px 262px 12px 0; }
   .hero .logo { width: 60px; height: 60px; grid-row: 1 / 3; }
   .hero h1 { font-size: 30px; margin: 0; }
   .hero p { font-size: 16px; }
@@ -209,6 +209,13 @@ svg .f { fill: currentColor; stroke: none; }
 /* кнопки окна всегда видны, даже когда текст не помещается и прокручивается (телефон боком) */
 .sheet .sh-btns { position: sticky; bottom: calc(-20px - var(--sab)); margin: 18px -20px calc(-20px - var(--sab)); padding: 8px 20px calc(14px + var(--sab)); background: var(--card); }
 @media (max-height: 499px) { .sheet { max-height: 96dvh; padding-top: 14px; } .sheet h3 { margin-bottom: 6px; } .sheet .sh-btns { margin-top: 8px; } }
+.svb { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px 8px 12px; border: 0; border-radius: 22px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; box-shadow: var(--shadow); cursor: pointer; }
+.svb svg { width: 20px; height: 20px; flex: none; }
+.svb:active { transform: scale(.97); opacity: .85; }
+.svl { list-style: none; margin: 0 0 10px; padding: 0; }
+.svl li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#svLast { margin: 8px 0 0; }
+#svMsg { margin-top: 10px; }
 .set-b { display: flex; flex-wrap: wrap; gap: 8px; }
 #codeMsg { margin: 0; }
 .code { display: block; width: 100%; font: 16px/1.35 ui-monospace, Menlo, monospace; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); color: var(--text); resize: none; word-break: break-all; -webkit-user-select: text; user-select: text; }
@@ -3963,11 +3970,12 @@ L('auto5', { n: 'Главный автопилот', task: 'dump', tr: [['f', 10
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
 //   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
+//   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js)
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {
   get(k, def) { try { const v = localStorage.getItem(KEY + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* нет хранилища */ } },
+  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; /* нет хранилища или места */ } },
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 
@@ -5547,7 +5555,7 @@ function renderHome() {
       <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="home">
-    <header class="hbar"><span></span><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span></button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
@@ -5607,13 +5615,13 @@ function renderSettings() {
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
-    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="code">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
+    <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="save">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
     else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
-    else if (act === 'code') renderCode();
+    else if (act === 'save') renderSave();
     else if (act === 'reset') {
       if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
@@ -5624,15 +5632,15 @@ function renderSettings() {
 // копия прогресса: код со звёздами — скопировать и вставить на другом устройстве
 function renderCode() {
   let rd = null;
-  sheet(`<h3>Копия прогресса</h3>
-    <p class="muted">Звёзды хранятся только на этом устройстве. Скопируйте код и сохраните, например, в «Заметках» — им можно вернуть звёзды или перенести их на iPad. Машинки в код не входят.</p>
+  sheet(`<h3>Код со звёздами</h3>
+    <p class="muted">Короткий код — только звёзды, без машинок. Его удобно хранить в «Заметках» или отправить сообщением.</p>
     <textarea class="code" id="codeOut" readonly rows="2" aria-label="Код прогресса">${progCode()}</textarea>
     <button type="button" class="btn wide" data-act="copy">Скопировать код</button>
     <h4>Загрузить</h4>
     <textarea class="code" id="codeIn" rows="2" placeholder="Вставьте код сюда" aria-label="Вставьте код" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <p class="muted" id="codeMsg" role="status">Звёзды только добавятся, ничего не сотрётся.</p>
     <div class="sh-btns"><button type="button" class="btn ghost" data-act="back">Назад</button><button type="button" class="btn" data-act="load" disabled>Загрузить</button></div>`, (act) => {
-    if (act === 'back') renderSettings();
+    if (act === 'back') renderSave();
     else if (act === 'copy') {
       const el = $('#codeOut'), done = () => toast('Код скопирован');
       const old = () => { el.focus(); el.setSelectionRange(0, el.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* не вышло */ } if (ok) done(); else toast('Выделите код и скопируйте вручную'); };
@@ -5660,6 +5668,7 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
+  else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
   else if (a === 'sandbox') renderSandbox();
   else if (typeof sandboxAct === 'function') sandboxAct(a, b);
@@ -6651,6 +6660,194 @@ cv.addEventListener('pointerup', (e) => {
   G.dirty = true;
 });
 cv.addEventListener('pointercancel', () => { if (G) { G.drag = null; G.dirty = true; } });
+
+/* ===== js/78-save.js ===== */
+// ===================== «Сохранить прогресс»: файл со всем прогрессом =====================
+// Нужен, чтобы перейти на другое устройство или вернуть игру после удаления с экрана «Домой» (вместе с ней пропадает и её хранилище).
+// Файл — JSON (расширение .txt: его понимают и «Файлы», и мессенджеры):
+//   { app: 'sandbox', v: 1, ver, date, prog, last, seen, m: { 'drive:1': машинка }, sbx, g: { 'drive:1': призрак } }
+// Загрузка только добавляет: звёзды объединяются, машинки ставятся на уровни, где своей ещё нет, рекорд — если он быстрее.
+// Файл мог прийти откуда угодно, поэтому каждое поле проверяется (saveRead), и неизвестное отбрасывается.
+const SAVE_MAX = 8e6;
+
+function saveData() {
+  const m = {}, g = {};
+  for (const k of PROG_KEYS) for (let i = 1; i <= LEVELS[k].length; i++) {
+    const x = store.get('m:' + k + ':' + i, null); if (x && x.parts && x.parts.length) m[k + ':' + i] = x;
+    const y = ghostGet(k, i); if (y) g[k + ':' + i] = y;
+  }
+  return { app: 'sandbox', v: 1, ver: +VER || 0, date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, sbx: sbxGet(), g };
+}
+
+// игра пустая (новое устройство или игру удаляли) — сохранять нечего, нужна загрузка
+function saveEmpty() {
+  if (PROG_KEYS.some((k) => starTotal(k))) return false;
+  const s = sbxGet(); if (s.machines.length || s.tracks.length || s.cur.m.parts.length) return false;
+  try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(KEY + 'm:') && ((store.get(localStorage.key(i).slice(KEY.length), null) || {}).parts || []).length) return false; } catch (e) { /* нет хранилища */ }
+  return true;
+}
+
+// ---------- проверка того, что пришло в файле ----------
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const isPt = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
+function cleanMachine(m, grid) {
+  if (!isObj(m) || !isPt(m.cab) || m.cab[0] < 0 || m.cab[1] < 0 || !Array.isArray(m.parts)) return null;
+  const parts = [];
+  for (const q of m.parts.slice(0, 400)) {
+    if (!isObj(q) || !PART_IDS.includes(q.t)) continue;
+    const kind = PARTS[q.t].kind, o = { t: q.t };
+    if (Number.isInteger(q.tw)) o.tw = q.tw;
+    else if (kind === 'edge') { if (!isPt(q.a) || !isPt(q.b)) continue; o.a = q.a.slice(); o.b = q.b.slice(); }
+    else if (kind === 'cell') { if (!isPt(q.c)) continue; o.c = q.c.slice(); }
+    else { if (!isPt(q.p)) continue; o.p = q.p.slice(); }
+    if (Number.isInteger(q.d) && q.d >= 0 && q.d <= 3) o.d = q.d;
+    parts.push(o);
+  }
+  return fitMachine({ cab: m.cab, parts }, grid);
+}
+const cleanName = (s, def) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 30) : def);
+const cleanHeights = (h) => (Array.isArray(h) && h.length === TRACK_LEN + 1 && h.every((v) => v === null || (Number.isFinite(v) && Math.abs(v) <= 50)) ? h.slice() : null);
+function cleanGhost(g, k, i) {
+  if (!isObj(g) || !(g.t > 0) || !isPt2(g.o) || !Array.isArray(g.f) || g.f.length < 6 || g.f.length > 20000 || g.f.length % 3 || !g.f.every(Number.isFinite)) return null;
+  const m = cleanMachine(g.m, levelGrid(LEVELS[k][i - 1])); if (!m || !ghostFits(g, k, i)) return null;
+  const o = { t: g.t, m, o: g.o.slice(), f: g.f.slice() }; if (Number.isFinite(g.h)) o.h = g.h;
+  return o;
+}
+const isPt2 = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Прочитать файл и посчитать, что изменится: { set: { ключ: значение }, stars, mach, own, tracks, recs, date } ; не наш файл — null
+function saveRead(text) {
+  let d; try { d = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return null; }
+  if (!isObj(d) || d.app !== 'sandbox' || !isObj(d.prog)) return null;
+  if (d.v > 1) return { newer: true };
+  const r = { set: {}, stars: 0, mach: 0, own: 0, tracks: 0, recs: 0, date: typeof d.date === 'string' && !isNaN(new Date(d.date)) ? new Date(d.date) : null };
+  const src = (x) => (isObj(x) ? x : {});
+  // звёзды
+  const p = progGet();
+  for (const k of PROG_KEYS) for (let i = 1; i <= LEVELS[k].length; i++) {
+    const a = src(d.prog[k])[i]; if (!Array.isArray(a)) continue;
+    const old = p[k][i] || [0, 0, 0], now = old.map((v, j) => (v || a[j] === 1 ? 1 : 0));
+    const add = now.reduce((s, v, j) => s + (v && !old[j] ? 1 : 0), 0);
+    if (add) { r.stars += add; p[k][i] = now; }
+  }
+  if (r.stars) r.set.prog = p;
+  // машинки уровней — туда, где своей нет; рекорды — если быстрее
+  const gm = src(d.m), gg = src(d.g), idx = (store.get('gidx', []) || []).slice(), fresh = [];
+  for (const k of PROG_KEYS) for (let i = 1; i <= LEVELS[k].length; i++) {
+    const id = k + ':' + i;
+    if (gm[id]) {
+      const old = store.get('m:' + id, null), m = cleanMachine(gm[id], levelGrid(LEVELS[k][i - 1]));
+      if (m && m.parts.length && !(old && old.parts && old.parts.length)) { r.set['m:' + id] = m; r.mach++; }
+    }
+    if (gg[id]) {
+      const g = cleanGhost(gg[id], k, i), old = ghostGet(k, i);
+      if (g && (!old || g.t < old.t)) {
+        if (!idx.includes(id)) { if (idx.length + fresh.length >= GHOST_MAX) continue; fresh.push(id); }
+        r.set['g:' + id] = g; r.recs++;
+      }
+    }
+  }
+  if (fresh.length) r.set.gidx = fresh.concat(idx);
+  // песочница: сохранённые машинки и свои трассы
+  const s = src(d.sbx), cur = sbxGet(), ids = {};
+  const freeId = (list, id) => (typeof id === 'string' && /^[a-z0-9]{1,24}$/.test(id) && !list.some((x) => x.id === id) ? id : newId());
+  for (const t of Array.isArray(s.tracks) ? s.tracks.slice(0, 200) : []) {
+    const h = isObj(t) && cleanHeights(t.h); if (!h) continue;
+    const old = cur.tracks.find((x) => same(x.h, h));
+    if (old) { ids[t.id] = old.id; continue; }
+    const id = freeId(cur.tracks.concat(TRACKS), t.id); ids[t.id] = id;
+    cur.tracks.push({ id, name: cleanName(t.name, 'Трасса'), h }); r.tracks++;
+  }
+  const addOwn = (m, name, id) => {
+    if (!m || !m.parts.length || cur.machines.some((x) => same(x.m, m)) || same(cur.cur.m, m)) return;
+    cur.machines.push({ id: freeId(cur.machines, id), name, m }); r.own++;
+  };
+  const w = src(s.cur), wm = cleanMachine(w.m, SBX_GRID);
+  for (const x of Array.isArray(s.machines) ? s.machines.slice(0, 500) : []) if (isObj(x)) addOwn(cleanMachine(x.m, SBX_GRID), cleanName(x.name, 'Машинка'), x.id);
+  if (wm && wm.parts.length) {
+    if (!cur.cur.m.parts.length) {
+      const nm = cur.machines.find((x) => same(x.m, wm));
+      const tr = ids[w.track] || (TRACKS.some((t) => t.id === w.track) ? w.track : cur.cur.track);
+      cur.cur = { m: wm, track: tr, id: nm ? nm.id : null }; if (!nm) r.own++;
+    } else addOwn(wm, 'Машинка из файла');
+  }
+  if (r.own || r.tracks) r.set.sbx = cur;
+  // мелочи, которые не считаем: закрытые подсказки и место для «Продолжить»
+  if (Object.keys(r.set).length) {
+    const seen = Object.assign({}, store.get('seen', {})); let sn = false;
+    for (const k of Object.keys(src(d.seen))) if (/^(drive|auto)\d?:?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
+    if (sn) r.set.seen = seen;
+    const l = src(d.last); if (!store.get('last', null) && PROG_KEYS.includes(l.k) && LEVELS[l.k][l.i - 1]) r.set.last = { k: l.k, i: l.i };
+  }
+  r.any = !!(r.stars || r.mach || r.own || r.tracks || r.recs);
+  return r;
+}
+// Записать всё или ничего: не хватило места — вернуть как было
+function saveApply(r) {
+  const was = {};
+  for (const k of Object.keys(r.set)) {
+    was[k] = store.get(k, null);
+    if (!store.set(k, r.set[k])) {
+      for (const q of Object.keys(was)) if (was[q] === null) store.del(q);
+      for (const q of Object.keys(was)) if (was[q] !== null) store.set(q, was[q]);
+      return false;
+    }
+  }
+  return true;
+}
+
+// ---------- окно ----------
+const dayTxt = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+function saveFileName() { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `Sandbox ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.txt`; }
+function saveToFile() {
+  const text = JSON.stringify(saveData()), name = saveFileName();
+  const done = () => { store.set('saved', Date.now()); toast('Прогресс сохранён', 2600); const el = $('#svLast'); if (el) el.textContent = savedTxt(); };
+  const down = () => {
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); done();
+  };
+  // iPhone и iPad — меню «Поделиться» (там «Сохранить в Файлы»), компьютер — обычная загрузка
+  let file = null; try { file = new File([text], name, { type: 'text/plain' }); } catch (e) { /* старый браузер */ }
+  if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).then(done, (e) => { if (!e || e.name !== 'AbortError') down(); });
+  else down();
+}
+const savedTxt = () => { const t = store.get('saved', 0); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' : 'Вы ещё ни разу не сохраняли.'; };
+function renderSave() {
+  let rd = null, no = 0;
+  const none = saveEmpty();
+  sheet(`<h3>${none ? 'Загрузить' : 'Сохранить'} прогресс</h3>${none ? '' : `
+    <p class="muted">Звёзды, машинки, песочница и рекорды — в одном файле. Пригодится, чтобы перейти на другое устройство или вернуть игру, если её удалили с экрана: сохраните файл заранее.</p>
+    <button type="button" class="btn wide" data-act="file">${ICO.save} Сохранить в файл</button>
+    <p class="muted" id="svLast">${savedTxt()}</p>
+    <h4>Загрузить</h4>`}
+    <input type="file" id="svIn" hidden>
+    <button type="button" class="btn${none ? '' : ' ghost'} wide" data-act="pick">Выбрать файл</button>
+    <div id="svMsg" role="status"><p class="muted">${none ? 'Выберите файл, который сохранили раньше: вернутся звёзды, машинки, песочница и рекорды.' : 'Прогресс из файла добавится к вашему, ничего не сотрётся.'}</p></div>
+    <div class="sh-btns"><button type="button" class="btn ghost" data-act="code" id="svCode">Код вместо файла</button><button type="button" class="btn" data-act="close" id="svClose">Готово</button><button type="button" class="btn" data-act="load" id="svLoad" hidden>Загрузить</button></div>`, (act) => {
+    if (act === 'file') saveToFile();
+    else if (act === 'pick') $('#svIn').click();
+    else if (act === 'code') renderCode();
+    else if (act === 'load' && rd && rd.any) {
+      if (!saveApply(rd)) { toast('На устройстве не хватило места. Ничего не изменилось', 3600); return; }
+      closeSheet(); toast('Прогресс загружен', 2600); if (UI.view === 'home') renderHome();
+    }
+  });
+  const say = (html, can) => { $('#svMsg').innerHTML = html; $('#svLoad').hidden = !can; $('#svClose').hidden = $('#svCode').hidden = !!can; const pk = $('#sheet [data-act="pick"]'); pk.textContent = can ? 'Выбрать другой файл' : 'Выбрать файл'; pk.classList.toggle('ghost', !!can || !none); if (can) $('#svMsg').scrollIntoView({ block: 'nearest' }); };
+  $('#svIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const my = ++no; let text = ''; rd = null;
+    if (f.size <= SAVE_MAX) try { text = await f.text(); } catch (err) { /* не прочитался */ }
+    if (my !== no || !$('#svMsg')) return;
+    rd = text ? saveRead(text) : null;
+    if (!rd) return say('<p class="muted">Это не файл прогресса Sandbox.</p>');
+    if (rd.newer) { rd = null; return say('<p class="muted">Файл сохранён в более новой версии. Сначала обновите игру.</p>'); }
+    const from = rd.date ? ` от ${dayTxt(rd.date)}` : '';
+    if (!rd.any) return say(`<p class="muted">В файле${from} нет ничего нового: всё это у вас уже есть.</p>`);
+    const li = [['Звёзды', rd.stars], ['Машинки на уровнях', rd.mach], ['Машинки в песочнице', rd.own], ['Свои трассы', rd.tracks], ['Рекорды с призраком', rd.recs]].filter((x) => x[1]).map((x) => `<li><span>${x[0]}</span><b>+${x[1]}</b></li>`).join('');
+    say(`<p>Из файла${from} добавится:</p><ul class="svl">${li}</ul>${none ? '' : '<p class="muted">Ваши машинки останутся как есть, ничего не сотрётся.</p>'}`, true);
+  });
+}
 
 /* ===== js/80-sandbox.js ===== */
 // ===================== Песочница =====================

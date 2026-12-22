@@ -22,7 +22,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '19')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '20')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -491,6 +491,66 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       const vt = await page.$eval('#sheet .ver', (e) => e.textContent).catch(() => '');
       ok(/^Версия \d+$/.test(vt), `${L}: в настройках номер версии числом («${vt}»)`);
 
+      // файл прогресса: сохранить всё, «переехать» на пустое устройство, загрузить; ничего не теряется и не затирается
+      await page.click('#sheet [data-act="save"]'); await page.waitForTimeout(100);
+      
+      const sv = await page.evaluate(() => {
+        const keep = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('btk:')) keep[k] = localStorage.getItem(k); }
+        const clear = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('btk:')) localStorage.removeItem(k); };
+        clear();
+        const lv = LEVELS.drive[4], lv2 = LEVELS.auto5[9], pg = { drive: { 5: [1, 1, 0] }, auto5: { 10: [1, 0, 1] } };
+        store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, pg[k] || {}]))); store.set('m:drive:5', plain(lv.ref.m)); store.set('m:auto5:10', plain(lv2.ref.m)); store.set('last', { k: 'drive', i: 5 });
+        const h = flatHeights(); h[10] = null; h[20] = 2;
+        sbxPut({ machines: [{ id: 'aa1', name: 'Моя <b>', m: fitMachine(lv.ref.m, SBX_GRID) }], tracks: [{ id: 'tt1', name: 'Горка', h }], cur: { m: fitMachine(lv2.ref.m, SBX_GRID), track: 'tt1', id: null } });
+        store.set('g:drive:5', { t: 12.5, m: plain(lv.ref.m), o: [1, 1], f: [1, 1, 0, 2, 1, 0], h: ghostSig(lv) }); store.set('gidx', ['drive:5']);
+        window.__svText = JSON.stringify(saveData());
+        const snap = () => JSON.stringify([progGet(), store.get('m:drive:5'), store.get('m:auto5:10'), sbxGet(), store.get('g:drive:5'), store.get('gidx'), store.get('last')]);
+        window.__svKeep = keep; window.__svSnap = snap; window.__svWas = snap();
+        const full = saveEmpty(); clear(); closeSheet(); renderHome();
+        return { full, empty: saveEmpty(), label: document.querySelector('.svb').textContent };
+      });
+      ok(!sv.full && sv.empty && /Загрузить прогресс/.test(sv.label), `${L}: на пустой игре кнопка «Загрузить прогресс» (${sv.label})`);
+      await layoutOk(page, L + ' главный пустой', w, h); await shot('10home-empty');
+      await page.click('.svb'); await page.waitForTimeout(80); await layoutOk(page, L + ' загрузить прогресс', w, h); await shot('10load-empty');
+      const put1 = (t) => page.setInputFiles('#svIn', { name: 'Sandbox.txt', mimeType: 'text/plain', buffer: Buffer.from(t) }).then(() => page.waitForTimeout(150));
+      await put1('привет'); ok(/не файл прогресса/.test(await page.textContent('#svMsg')) && await page.isHidden('#svLoad'), `${L}: чужой файл не принимается`);
+      const full = await page.evaluate(() => window.__svText);
+      await put1(full.slice(0, -40)); ok(/не файл прогресса/.test(await page.textContent('#svMsg')) && await page.isHidden('#svLoad'), `${L}: обрезанный файл не принимается`);
+      await put1(full); await layoutOk(page, L + ' что добавится из файла', w, h); await shot('10load');
+      ok(/Звёзды\+4Машинки на уровнях\+2Машинки в песочнице\+2Свои трассы\+1Рекорды с призраком\+1/.test(await page.textContent('#svMsg .svl')), `${L}: перед загрузкой видно, что добавится`);
+      await page.click('#svLoad'); await page.waitForTimeout(100);
+      ok(await page.evaluate(() => window.__svSnap() === window.__svWas), `${L}: из файла вернулось всё один в один`);
+      ok(await page.evaluate(() => !saveRead(window.__svText).any), `${L}: тот же файл второй раз ничего не меняет`);
+      ok(await page.evaluate(() => {
+        // своё не затирается: другая машинка, быстрый рекорд, свои звёзды и трасса с тем же номером остаются
+        const lv = LEVELS.drive[4], mine = { cab: lv.cab.slice(), parts: [{ t: 'wheel', p: [0, 0] }] }, h = flatHeights(); h[30] = 1;
+        store.set('m:drive:5', mine); store.set('prog', { drive: { 5: [1, 0, 1] } }); store.set('g:drive:5', { t: 9, m: mine, o: [1, 1], f: [1, 1, 0, 2, 1, 0], h: ghostSig(lv) });
+        sbxPut({ machines: [], tracks: [{ id: 'tt1', name: 'Другая', h }], cur: { m: mine, track: 'tt1', id: null } });
+        const r = saveRead(window.__svText); if (!saveApply(r)) return false;
+        const s = sbxGet(), T = s.tracks;
+        return progGet().drive[5].join() === '1,1,1' && same(store.get('m:drive:5'), mine) && store.get('g:drive:5').t === 9 && same(s.cur, { m: mine, track: 'tt1', id: null }) && T.length === 2 && T[0].name === 'Другая' && T[1].id !== 'tt1' && s.machines.length === 2;
+      }), `${L}: загрузка файла ничего не затирает`);
+      ok(await page.evaluate(() => {
+        // испорченный файл не ломает игру; не хватило места — всё как было
+        const d = JSON.parse(window.__svText); d.sbx.machines = [{ id: '"><img>', name: 5, m: { cab: [1, 1], parts: [{ t: 'beam' }, { t: 'constructor', p: [0, 0] }, null, { t: 'wheel', p: [1, 0] }] } }, 7]; d.sbx.tracks = [{ h: ['x'] }]; d.sbx.cur = 3; d.m = { 'drive:7': { cab: 'a' }, 'zzz:1': {} }; d.g = { 'drive:7': { t: 1 } }; d.prog.drive = { 7: 'abc', 999: [1, 1, 1] };
+        for (const k of Object.keys(localStorage)) if (k.startsWith('btk:')) localStorage.removeItem(k);
+        const r = saveRead(JSON.stringify(d)), x = r.set.sbx.machines;
+        const good = x.length === 1 && /^[a-z0-9]+$/.test(x[0].id) && x[0].name === 'Машинка' && x[0].m.parts.length === 1 && !r.mach && !r.recs && !r.tracks && r.stars === 2;
+        const r2 = saveRead(window.__svText), real = store.set; let n = 0, back; store.set('sound', true); const before = JSON.stringify(Object.entries(localStorage).sort());
+        store.set = (k, v) => (++n === 3 ? false : real.call(store, k, v)); try { back = saveApply(r2); } finally { store.set = real; }
+        return good && back === false && JSON.stringify(Object.entries(localStorage).sort()) === before;
+      }), `${L}: испорченный файл не ломает игру, при нехватке места всё остаётся как было`);
+      await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('btk:')) localStorage.removeItem(k); for (const k in window.__svKeep) localStorage.setItem(k, window.__svKeep[k]); store.set('prog', { drive: { 1: [1, 1, 1] } }); renderHome(); });
+      ok(/Сохранить прогресс/.test(await page.textContent('.svb')), `${L}: на главном «Сохранить прогресс»`);
+      await page.click('.svb'); await page.waitForTimeout(80); await layoutOk(page, L + ' сохранить прогресс', w, h); await shot('10save');
+      if (name === 'desktop') {
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#sheet [data-act="file"]')]);
+        ok(/^Sandbox \d{4}-\d\d-\d\d\.txt$/.test(dl.suggestedFilename()) && JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).app === 'sandbox', `${L}: файл скачивается (${dl.suggestedFilename()})`);
+      } else {
+        const sh = await page.evaluate(async () => { let f = null; navigator.canShare = () => true; navigator.share = async (x) => { f = x.files[0]; }; document.querySelector('#sheet [data-act="file"]').click(); await new Promise((r) => setTimeout(r, 60)); return f && { n: f.name, app: JSON.parse(await f.text()).app, last: document.querySelector('#svLast').textContent }; });
+        ok(sh && /^Sandbox .*\.txt$/.test(sh.n) && sh.app === 'sandbox' && /Последний раз/.test(sh.last), `${L}: «Сохранить в файл» открывает меню «Поделиться» (${JSON.stringify(sh)})`);
+      }
+
       // копия прогресса: код читается, обрезанный — нет, загрузка только добавляет звёзды
       await page.click('#sheet [data-act="code"]'); await page.waitForTimeout(100);
       await layoutOk(page, L + ' копия прогресса', w, h); await shot('11code');
@@ -686,11 +746,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '20');
+    put('2026-01-03·cccccccc', '21');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a020', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a021', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -699,7 +759,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '20' && tt[1] === 'Обновлено до версии\u00a020', `обновление: после обновления — «Обновлено до версии 20» (${tt.join(' | ')})`);
+    ok(tt[0] === '21' && tt[1] === 'Обновлено до версии\u00a021', `обновление: после обновления — «Обновлено до версии 21» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

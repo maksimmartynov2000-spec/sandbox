@@ -387,6 +387,8 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
     ok(G.mCount(m) <= lv.lim, tag + `: эталон не больше ${lv.lim} деталей`);
     if (lv.cargo) ok(lv.cargo.every((c) => c >= 0 && c < lv.W), tag + ': груз над сеткой');
     if (lv.nw) ok(lv.parts.includes(lv.nw), tag + ': новая деталь доступна');
+    if (lv.target != null) for (const x of [].concat(lv.target)) ok(G.groundAt(G.buildTrack(lv.tr), x) !== null, tag + ': мишень стоит на земле');
+    if (/скал/i.test(lv.hint || '') && (lv.target != null || lv.basket != null)) ok([].concat(lv.target != null ? lv.target : lv.basket).every((x) => G.groundAt(G.buildTrack(lv.tr), x) > 1.5), tag + ': цель и правда на скале');
     const S = G.simRun(lv, m, mode, G.refCtl(lv.ref), 70);   // эталон жмёт кнопки там, где сказано в lv.ref (gad, fan — отрезки, drop, pop — точки)
     const st = G.simStars(S), t1 = S.t, x1 = S.cabPos().x;
     for (let k = 0; k < 400; k++) G.simStep(S, { gas: 1 });

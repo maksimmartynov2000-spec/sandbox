@@ -1,13 +1,28 @@
 // ===================== Призрак лучшего заезда =====================
-// Лучший по времени выигранный заезд уровня хранится на устройстве: btk:g:<ряд>:<N> = { t, m, o, f }:
+// Лучший по времени выигранный заезд уровня хранится на устройстве: btk:g:<ряд>:<N> = { t, m, o, f, h }:
 //   t — время до финиша, m — машинка, o — где была кабина на старте [x, y] (в координатах мира),
-//   f — положение кабины 5 раз в секунду: [x, y, угол, x, y, угол, …] (по два знака после запятой).
+//   f — положение кабины 5 раз в секунду: [x, y, угол, x, y, угол, …] (по два знака после запятой), h — подпись трассы.
 // Во время следующих заездов машинка-призрак (полупрозрачная, без вращения колёс) едет рядом.
 // Призраки хранятся только для GHOST_MAX последних уровней (btk:gidx), чтобы не переполнить хранилище.
 const GHOST_DT = 0.2, GHOST_MAX = 40;
 function ghostOn() { return store.get('ghost', true) !== false; }
 function ghostKey(wk, i) { return 'g:' + wk + ':' + i; }
-function ghostGet(wk, i) { const g = store.get(ghostKey(wk, i), null); return g && Array.isArray(g.f) && g.m && g.m.parts ? g : null; }
+// трасса уровня могла измениться в новой версии — призрак со старой трассы не показывается и рекордом не считается
+function ghostSig(lv) { const s = JSON.stringify(lv.tr); let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 1000000007; return h; }
+// уровни, где трасса поменялась в версиях 17 и 18: записи без подписи (до версии 18) на них — со старой трассы
+const TR_CHANGED = {
+  drive: [28, 29, 32, 33, 39, 40, 41, 53, 55, 56, 60, 65, 70, 71, 93, 95, 99],
+  auto: [26, 27, 31, 34, 36, 37, 38, 43, 45, 53, 56, 59, 60, 65, 70, 71, 93, 95, 99],
+  drive2: [9, 16, 19, 89],
+  auto2: [8, 9, 16, 19, 52, 54],
+  drive3: [9, 18, 21, 22, 25, 34, 37, 38, 39, 40, 45, 50, 52, 62, 64, 65, 72, 77, 79, 82, 83, 84, 85, 93, 97],
+  auto3: [34, 37, 38, 39, 40, 52, 57, 58, 59, 60, 62, 64, 72, 77, 79, 85, 88, 93],
+  drive4: [8, 29, 39, 58],
+  drive5: [10, 22, 43, 52, 64, 72],
+  auto5: [8, 10, 52]
+};
+const ghostFits = (g, wk, i) => (g.h != null ? g.h === ghostSig(LEVELS[wk][i - 1]) : !(TR_CHANGED[wk] || []).includes(i));
+function ghostGet(wk, i) { const g = store.get(ghostKey(wk, i), null); return g && Array.isArray(g.f) && g.f.length >= 6 && g.m && g.m.parts && ghostFits(g, wk, i) ? g : null; }
 // начать запись заезда
 function ghostRecStart(S) {
   const p = S.cab.getPosition();
@@ -28,7 +43,7 @@ function ghostSave(wk, i, S, m) {
   const old = ghostGet(wk, i), t = +S.endT.toFixed(2);
   if (old && old.t <= t) return { best: old.t, prev: old.t, rec: false };
   if (S.gh && S.gh.f.length >= 6) {
-    store.set(ghostKey(wk, i), { t, m, o: S.gh.o, f: S.gh.f });
+    store.set(ghostKey(wk, i), { t, m, o: S.gh.o, f: S.gh.f, h: ghostSig(S.lv) });
     const idx = (store.get('gidx', []) || []).filter((k) => k !== wk + ':' + i);
     idx.push(wk + ':' + i);
     while (idx.length > GHOST_MAX) { const k = idx.shift(); store.del('g:' + k); }

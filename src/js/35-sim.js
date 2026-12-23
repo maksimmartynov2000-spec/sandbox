@@ -9,7 +9,7 @@
 // lv.drops — сколько ящиков нужно, по умолчанию 1).
 // Ввод: { gas, gad — ракеты, fan — вентиляторы и винты (держать), drop — сбросить ящик, pop — лопнуть шар (по нажатию) }.
 // В автопилоте: ракеты — в зоне lv.zone (нет зоны — сразу), вентиляторы и винты — в зонах lv.zones.fan (нет зон — всегда),
-// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире и в песочнице
+// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире
 // (кнопкой, в зоне и о камень потолка или сосульку); первым лопается передний шар, первым сбрасывается передний ящик.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
@@ -75,7 +75,7 @@ function simCreate(lv, m, mode, opt) {
   const world = new pl.World({ gravity: pl.Vec2(0, -g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {},
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2, zl: {}, inPrev: {},
     g, tq: lv.w === 3 ? PHYS.moonTq : X && X.tq ? X.tq : 1, X, xi: {}, xp: {}, jets: [], legs: [], fuel: 0, hitMax: 0,
     servos: [], sensors: [], sense: false, senseT: 0, presses: [], wgates: [], lasers: [],
     mags: [], charge: 0, chargeMax: 0, pistons: [], claws: [], items: [] };

@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 META = re.compile(r'(<meta name="app-build" content=")([^"]*)(">)')
-LIMIT_KB = 3000
+LIMIT_KB = 2200
 
 
 def read(p: Path) -> str:

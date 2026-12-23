@@ -1,6 +1,6 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
-// главный экран, уровни, мастерская всех 600 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп — короткий, длинный, двойной, пружины на колёсах прицепа, финальный экзамен,
-// мишени, таймер «на время»), песочница и рисование трассы,
+// главный экран, уровни, мастерская всех 2000 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп — короткий, длинный, двойной, пружины на колёсах прицепа, финальный экзамен,
+// мишени, таймер «на время»), новинки миров 6–10, испытания и бесконечные трассы,
 // настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js   (нужен Playwright)      node tools/check.js quick — только iPhone 15 и iPad Pro 11
@@ -108,8 +108,8 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       // уровни «Водителя»
       await page.click('[data-act="mode"][data-m="drive"]');
       await page.waitForTimeout(60);
-      // экран миров: два мира со звёздами
-      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 5, `${L}: после режима — экран миров (пять миров)`);
+      // экран миров: миры со звёздами
+      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 10, `${L}: после режима — экран миров (десять миров)`);
       await layoutOk(page, L + ' миры', w, h); await shot('1worlds');
       await page.click('[data-act="world"][data-k="drive"]');
       await page.waitForTimeout(60);
@@ -157,14 +157,14 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => window.__app.game().lv.i) === 2, `${L}: «Дальше» — уровень 2`);
       ok(await nparts(page) > 0, `${L}: на новом уровне — машинка с прошлого`);
 
-      // мастерская всех уровней обоих режимов и обоих миров
-      for (const mode of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5']) {
+      // мастерская всех уровней обоих режимов и всех миров
+      for (const mode of await page.evaluate(() => WORLDS.flatMap((W) => [wkey('drive', W.w), wkey('auto', W.w)]))) {
         for (let i = 1; i <= 100; i++) {
           if (!((scheme === 'light' && ['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name)) || i % 6 === 1) || !mineL()) continue;   // все уровни — в светлой теме, в тёмной — каждый шестой
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
           await layoutOk(page, `${L} ${mode} ${i}`, w, h);
-          if (main && (mode.endsWith('5') ? [1, 11, 16, 26, 31, 66, 100].includes(i) : mode.endsWith('4') ? [1, 11, 26, 41, 66, 100].includes(i) : mode.endsWith('3') ? [1, 11, 26, 51, 76, 91].includes(i) : mode.endsWith('2') ? [1, 7, 12, 22].includes(i) : [13, 23, 35, 47].includes(i))) await shot(`6${mode}-${i}`);
+          if (main && (/([6-9]|10)$/.test(mode) ? [1, 6, 11, 16, 26, 36, 51, 66, 100].includes(i) : mode.endsWith('5') ? [1, 11, 16, 26, 31, 66, 100].includes(i) : mode.endsWith('4') ? [1, 11, 26, 41, 66, 100].includes(i) : mode.endsWith('3') ? [1, 11, 26, 51, 76, 91].includes(i) : mode.endsWith('2') ? [1, 7, 12, 22].includes(i) : [13, 23, 35, 47].includes(i))) await shot(`6${mode}-${i}`);
           await closeNote(page);
         }
       }
@@ -364,6 +364,49 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: мир 5, автопилот ${i} (${tag}) — эталон проходит в браузере`);
       }
       if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
+      // миры 6–10: у каждого механизма своя кнопка (держать или нажать), она работает; эталоны доезжают в браузере
+      for (const [key, i, pad, hold] of [['drive6', 9, 'up,scr', 1], ['drive6', 26, 'torp', 0], ['drive7', 1, 'cool', 1], ['drive7', 11, 'drill', 1], ['drive8', 1, 'turbo', 0], ['drive8', 7, 'gyro', 1], ['drive8', 16, 'fire', 0], ['drive9', 1, 'jump', 0], ['drive9', 16, 'grap', 1], ['drive10', 1, 'blink', 0], ['drive10', 6, 'grav', 1], ['drive10', 16, 'chron', 1]].filter(mineL)) {
+        await page.evaluate(([k, i]) => { window.__app.openLevel(k, i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS[k][i - 1].ref.m)); updCount(); G.dirty = true; }, [key, i]);
+        await closeNote(page);
+        await page.click('[data-g="go"]'); await page.waitForTimeout(150);
+        const xp = await page.evaluate(() => [...document.querySelectorAll('.gads .pad')].map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.pad, big: r.width >= 44 && r.height >= 44, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; }));
+        const p1 = pad.split(',')[0];
+        ok(pad.split(',').every((k) => xp.some((q) => q.k === k)) && xp.every((q) => q.big && q.in), `${L}: ${key} ${i} — кнопки механизмов ${pad} (${JSON.stringify(xp)})`);
+        const xb = await page.$(`[data-pad="${p1}"]`);
+        if (xb) {
+          const b = await xb.boundingBox();
+          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(hold ? 300 : 120);
+          ok(await page.evaluate(([k, hold]) => { const { inp, S } = window.__app.game(); return hold ? !!inp[k] && !!S.xi[k] : { torp: () => S.torpQ.length < S.xp.torpedo.length, turbo: () => S.turboAt > 0, fire: () => S.shots.length > 0, jump: () => S.jumpAt > 0, blink: () => S.blinkAt > 0 || S.blinkQ > 0 }[k](); }, [p1, hold]), `${L}: ${key} ${i} — «${p1}» ${hold ? 'работает, пока держишь' : 'срабатывает от нажатия'}`);
+          if (main) await shot(`7x-pad-${key}-${p1}`);
+          await page.mouse.up(); await page.waitForTimeout(60);
+          if (hold) ok(await page.evaluate((k) => !window.__app.game().inp[k], p1), `${L}: ${key} ${i} — отпустили, «${p1}» выключается`);
+        }
+        await layoutOk(page, `${L} ${key} ${i} кнопки`, w, h);
+        await page.click('#gBack'); await page.waitForTimeout(80);
+      }
+      // миры 6–10: эталоны автопилота с новинками доезжают в браузере
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [k, i, f] of [
+        [6, 1, 0.35], [6, 9, 0.4], [6, 14, 0.4], [6, 16, 0.3], [6, 26, 0.35], [6, 32, 0.35], [6, 36, 0.4], [6, 56, 0.4], [6, 66, 0.4], [6, 100, 0.5],
+        [7, 1, 0.35], [7, 6, 0.3], [7, 11, 0.4], [7, 16, 0.4], [7, 21, 0.3], [7, 31, 0.5], [7, 44, 0.4], [7, 66, 0.4], [7, 100, 0.5],
+        [8, 1, 0.35], [8, 6, 0.33], [8, 9, 0.35], [8, 11, 0.35], [8, 13, 0.35], [8, 14, 0.35], [8, 16, 0.35], [8, 18, 0.35], [8, 26, 0.4], [8, 66, 0.4], [8, 100, 0.5],
+        [9, 1, 0.35], [9, 6, 0.35], [9, 11, 0.35], [9, 14, 0.4], [9, 16, 0.35], [9, 26, 0.4], [9, 31, 0.5], [9, 46, 0.4], [9, 66, 0.4], [9, 100, 0.5],
+        [10, 1, 0.35], [10, 6, 0.35], [10, 7, 0.4], [10, 11, 0.35], [10, 12, 0.4], [10, 17, 0.35], [10, 18, 0.35], [10, 19, 0.35], [10, 66, 0.4], [10, 100, 0.5]].filter(mine)) {
+        if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
+        await page.evaluate(([k, i]) => { window.__app.openLevel(k, i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS[k][i - 1].ref.m)); updCount(); G.dirty = true; }, ['auto' + k, i]);
+        await closeNote(page);
+        await page.waitForTimeout(40);
+        await page.click('[data-g="go"]');
+        await page.evaluate(() => { window.__fast = 4; });
+        await page.waitForFunction((f) => { const S = window.__app.game().S; return S && (S.cabPos().x > f * S.tr.endX || S.state !== 'run'); }, f, { timeout: 25000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        await page.waitForTimeout(80);
+        await layoutOk(page, `${L} auto${k} ${i} заезд`, w, h); await shot(`7x-${k}-${i}`);
+        await page.evaluate(() => { window.__fast = 8; });
+        await page.waitForSelector('#gRes:not([hidden])', { timeout: 90000 }).catch(() => {});
+        await page.evaluate(() => { window.__fast = 1; });
+        ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: мир ${k}, автопилот ${i} — эталон проходит в браузере`);
+      }
+      if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
       // призрак лучшего заезда: после победы запись есть, в следующем заезде призрак едет рядом, время — в итоге
       if (scheme === 'light' && main) {
         await page.evaluate(() => { window.__app.openLevel('auto5', 2); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto5[1].ref.m)); updCount(); G.dirty = true; });
@@ -455,13 +498,13 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       }
       await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
 
-      // песочница
+      // из мастерской — к списку уровней, к мирам и на главный
       if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
       await page.click('#gBack'); await page.waitForTimeout(80);
       ok(await page.isVisible('.lt[data-i="13"]'), `${L}: из мастерской — к списку уровней`);
       ok(/Мир 2/.test(await page.$eval('.levels .hbar h2', (e) => e.textContent).catch(() => '')), `${L}: в шапке списка — режим и мир`);
       await page.click('[data-act="worlds"]'); await page.waitForTimeout(80);
-      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 5, `${L}: из списка уровней — назад к мирам`);
+      ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 10, `${L}: из списка уровней — назад к мирам`);
       await page.click('[data-act="home"]'); await page.waitForTimeout(80);
       // испытания: список, мастерская, листание трассы, заезд с флажками, продолжение с флажка, итог, бесконечная трасса
       const TN = await page.evaluate(() => LEVELS.trial.length);
@@ -513,7 +556,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.click('#gBack'); await page.waitForTimeout(80);
       ok(await page.isVisible('.tr.done[data-i="1"]'), `${L}: из испытания — к списку, пройденное отмечено`);
       {
-        const ew = 1 + (w % 5);   // на разных экранах — разные миры
+        const ew = 1 + (w % 10);   // на разных экранах — разные миры
         await page.click(`.tr[data-act="endless"][data-w="${ew}"]`); await page.waitForTimeout(80);
         ok(!(await page.$('[data-g="preview"]')) && /Бесконечная трасса/.test(await page.textContent('#gTitle')), `${L}: бесконечная трасса открывается`);
         await layoutOk(page, L + ' бесконечная, мастерская', w, h); await closeNote(page);
@@ -532,29 +575,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         ok(new RegExp(rec + ' м').test(await page.textContent(`.tr[data-act="endless"][data-w="${ew}"]`)), `${L}: рекорд виден в списке`);
       }
       await page.click('[data-act="home"]'); await page.waitForTimeout(80);
-      await page.click('[data-act="sandbox"]'); await page.waitForTimeout(80);
-      await layoutOk(page, L + ' песочница', w, h); await shot('8sandbox');
-      await page.click('[data-act="sbdraw"]'); await page.waitForTimeout(120);
-      const cvb = await page.$('#ecv');
-      ok(!!cvb, `${L}: редактор трассы открылся`);
-      if (cvb) {
-        const b = await cvb.boundingBox();
-        await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.7);
-        await page.mouse.down();
-        await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.35, { steps: 8 });
-        await page.mouse.move(b.x + b.width * 0.7, b.y + b.height * 0.6, { steps: 8 });
-        await page.mouse.up();
-        await page.waitForTimeout(60);
-        await layoutOk(page, L + ' редактор трассы', w, h); await shot('9editor');
-        await page.click('[data-act="edsave"]'); await page.waitForTimeout(100);
-        ok(await page.evaluate(() => (window.__app.store.get('sbx', {}).tracks || []).length) >= 1, `${L}: своя трасса сохранилась`);
-      }
-      await page.click('[data-act="sbgo"]'); await page.waitForTimeout(150);
-      await closeNote(page);
-      await layoutOk(page, L + ' мастерская песочницы', w, h); await shot('9sbx-build');
-      const pal = await page.evaluate(() => document.querySelectorAll('#pal [data-tool]').length);
-      ok(pal >= 12, `${L}: в песочнице все детали (${pal})`);
-      await page.click('#gBack'); await page.waitForTimeout(80);
+      ok(await page.evaluate(() => !document.querySelector('[data-act="sandbox"]') && !/Песочниц/.test(document.body.textContent)), `${L}: песочницы на главном экране нет`);
       if (!(await page.isVisible('[data-act="settings"]'))) await page.click('[data-act="home"]');
       await page.waitForTimeout(80);
 
@@ -573,11 +594,10 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         clear();
         const lv = LEVELS.drive[4], lv2 = LEVELS.auto5[9], pg = { drive: { 5: [1, 1, 0] }, auto5: { 10: [1, 0, 1] } };
         store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, pg[k] || {}]))); store.set('m:drive:5', plain(lv.ref.m)); store.set('m:auto5:10', plain(lv2.ref.m)); store.set('last', { k: 'drive', i: 5 });
-        const h = flatHeights(); h[10] = null; h[20] = 2;
-        sbxPut({ machines: [{ id: 'aa1', name: 'Моя <b>', m: fitMachine(lv.ref.m, SBX_GRID) }], tracks: [{ id: 'tt1', name: 'Горка', h }], cur: { m: fitMachine(lv2.ref.m, SBX_GRID), track: 'tt1', id: null } });
+        store.set('m:trial:120', plain(LEVELS.trial[119].ref.m)); store.set('m:endless:10', plain(ENDLESS[10].m)); store.set('endless', { 10: 740 });
         store.set('g:drive:5', { t: 12.5, m: plain(lv.ref.m), o: [1, 1], f: [1, 1, 0, 2, 1, 0], h: ghostSig(lv) }); store.set('gidx', ['drive:5']);
         window.__svText = JSON.stringify(saveData());
-        const snap = () => JSON.stringify([progGet(), store.get('m:drive:5'), store.get('m:auto5:10'), sbxGet(), store.get('g:drive:5'), store.get('gidx'), store.get('last')]);
+        const snap = () => JSON.stringify([progGet(), store.get('m:drive:5'), store.get('m:auto5:10'), store.get('m:trial:120'), store.get('m:endless:10'), store.get('endless'), store.get('g:drive:5'), store.get('gidx'), store.get('last')]);
         window.__svKeep = keep; window.__svSnap = snap; window.__svWas = snap();
         const full = saveEmpty(); clear(); closeSheet(); renderHome();
         return { full, empty: saveEmpty(), label: document.querySelector('.svb').textContent };
@@ -590,25 +610,23 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       const full = await page.evaluate(() => window.__svText);
       await put1(full.slice(0, -40)); ok(/не файл прогресса/.test(await page.textContent('#svMsg')) && await page.isHidden('#svLoad'), `${L}: обрезанный файл не принимается`);
       await put1(full); await layoutOk(page, L + ' что добавится из файла', w, h); await shot('10load');
-      ok(/Звёзды\+4Машинки уровней\+2Машинки в песочнице\+2Свои трассы\+1Рекорды\+1/.test(await page.textContent('#svMsg .svl')), `${L}: перед загрузкой видно, что добавится`);
+      ok(/Звёзды\+4Машинки уровней\+4Рекорды\+2/.test(await page.textContent('#svMsg .svl')), `${L}: перед загрузкой видно, что добавится`);
       await page.click('#svLoad'); await page.waitForTimeout(100);
       ok(await page.evaluate(() => window.__svSnap() === window.__svWas), `${L}: из файла вернулось всё один в один`);
       ok(await page.evaluate(() => !saveRead(window.__svText).any), `${L}: тот же файл второй раз ничего не меняет`);
       ok(await page.evaluate(() => {
-        // своё не затирается: другая машинка, быстрый рекорд, свои звёзды и трасса с тем же номером остаются
-        const lv = LEVELS.drive[4], mine = { cab: lv.cab.slice(), parts: [{ t: 'wheel', p: [0, 0] }] }, h = flatHeights(); h[30] = 1;
+        // своё не затирается: другая машинка, быстрый рекорд, свои звёзды и рекорд бесконечной трассы остаются
+        const lv = LEVELS.drive[4], mine = { cab: lv.cab.slice(), parts: [{ t: 'wheel', p: [0, 0] }] };
         store.set('m:drive:5', mine); store.set('prog', { drive: { 5: [1, 0, 1] } }); store.set('g:drive:5', { t: 9, m: mine, o: [1, 1], f: [1, 1, 0, 2, 1, 0], h: ghostSig(lv) });
-        sbxPut({ machines: [], tracks: [{ id: 'tt1', name: 'Другая', h }], cur: { m: mine, track: 'tt1', id: null } });
+        store.set('m:endless:10', mine); store.set('endless', { 10: 900, 3: 50 });
         const r = saveRead(window.__svText); if (!saveApply(r)) return false;
-        const s = sbxGet(), T = s.tracks;
-        return progGet().drive[5].join() === '1,1,1' && same(store.get('m:drive:5'), mine) && store.get('g:drive:5').t === 9 && same(s.cur, { m: mine, track: 'tt1', id: null }) && T.length === 2 && T[0].name === 'Другая' && T[1].id !== 'tt1' && s.machines.length === 2;
+        return progGet().drive[5].join() === '1,1,1' && same(store.get('m:drive:5'), mine) && store.get('g:drive:5').t === 9 && same(store.get('m:endless:10'), mine) && same(store.get('endless'), { 10: 900, 3: 50 }) && store.get('m:trial:120').parts.length > 3;
       }), `${L}: загрузка файла ничего не затирает`);
       ok(await page.evaluate(() => {
         // испорченный файл не ломает игру; не хватило места — всё как было
-        const d = JSON.parse(window.__svText); d.sbx.machines = [{ id: '"><img>', name: 5, m: { cab: [1, 1], parts: [{ t: 'beam' }, { t: 'constructor', p: [0, 0] }, null, { t: 'wheel', p: [1, 0] }] } }, 7]; d.sbx.tracks = [{ h: ['x'] }]; d.sbx.cur = 3; d.m = { 'drive:7': { cab: 'a' }, 'zzz:1': {} }; d.g = { 'drive:7': { t: 1 } }; d.prog.drive = { 7: 'abc', 999: [1, 1, 1] };
+        const d = JSON.parse(window.__svText); d.e = { 10: 'много', 99: 5, 2: -4 }; d.sbx = { machines: [7] }; d.m = { 'drive:7': { cab: 'a' }, 'zzz:1': {}, 'drive:8': { cab: [1, 1], parts: [{ t: 'beam' }, { t: 'constructor', p: [0, 0] }, null, { t: 'wheel', p: [1, 0] }] } }; d.g = { 'drive:7': { t: 1 } }; d.prog.drive = { 7: 'abc', 999: [1, 1, 1] };
         for (const k of Object.keys(localStorage)) if (k.startsWith('btk:')) localStorage.removeItem(k);
-        const r = saveRead(JSON.stringify(d)), x = r.set.sbx.machines;
-        const good = x.length === 1 && /^[a-z0-9]+$/.test(x[0].id) && x[0].name === 'Машинка' && x[0].m.parts.length === 1 && !r.mach && !r.recs && !r.tracks && r.stars === 2;
+        const r = saveRead(JSON.stringify(d)), good = r.set['m:drive:8'].parts.length === 1 && r.mach === 1 && !r.recs && !r.set.endless && r.stars === 2 && !Object.keys(r.set).some((k) => /sbx|drive:7|zzz/.test(k));
         const r2 = saveRead(window.__svText), real = store.set; let n = 0, back; store.set('sound', true); const before = JSON.stringify(Object.entries(localStorage).sort());
         store.set = (k, v) => (++n === 3 ? false : real.call(store, k, v)); try { back = saveApply(r2); } finally { store.set = real; }
         return good && back === false && JSON.stringify(Object.entries(localStorage).sort()) === before;
@@ -719,10 +737,6 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.waitForTimeout(80);
     ok(await page.evaluate(() => !window.__app.game().fly), `${L}: касание пропускает облёт`);
     ok(await page.evaluate((b) => JSON.stringify(window.__app.game().m) === b && !window.__app.game().pend, before), `${L}: касание при пропуске ничего не ставит`);
-    // песочница: тоже облёт
-    await page.evaluate(() => window.__app.openSandbox());
-    await page.waitForTimeout(100);
-    ok(await page.evaluate(() => !!window.__app.game().fly), `${L}: в песочнице тоже облёт`);
     // финиш: конфетти и надпись, машинка встаёт недалеко за флагом
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.fly = null; G.noteAfter = false; G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); });
     await page.click('[data-g="go"]');
@@ -817,7 +831,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.mouse.click(196, 426);
     await page.waitForTimeout(700);
     ok(!(await page.evaluate(() => !!document.getElementById('splash'))), 'заставка: касание после 5-й секунды — сразу игра');
-    ok(await page.isVisible('[data-act="sandbox"]'), 'заставка: за ней главный экран');
+    ok(await page.isVisible('[data-act="trials"]'), 'заставка: за ней главный экран');
     // не та же сцена подряд
     const names = [s1];
     for (let i = 0; i < 5; i++) { await page.reload(); await page.waitForTimeout(200); names.push(await page.evaluate(() => window.__app.splashScene())); }
@@ -883,7 +897,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.waitForTimeout(500);
     await ctx.setOffline(true);
     await page.reload();
-    ok(await page.isVisible('[data-act="sandbox"]'), 'без интернета приложение открывается');
+    ok(await page.isVisible('[data-act="trials"]'), 'без интернета приложение открывается');
     await ctx.close();
   }
 

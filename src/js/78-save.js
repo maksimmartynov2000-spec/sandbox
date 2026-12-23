@@ -94,7 +94,7 @@ function saveRead(text) {
   // мелочи, которые не считаем: закрытые подсказки и место для «Продолжить»
   if (Object.keys(r.set).length) {
     const seen = Object.assign({}, store.get('seen', {})); let sn = false;
-    for (const k of Object.keys(src(d.seen))) if (/^((drive|auto)\d?|trial|endless):?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
+    for (const k of Object.keys(src(d.seen))) if (/^((drive|auto)\d{0,2}|trial|endless):?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
     if (sn) r.set.seen = seen;
     const l = src(d.last); if (!store.get('last', null) && PROG_KEYS.includes(l.k) && LEVELS[l.k][l.i - 1]) r.set.last = { k: l.k, i: l.i };
   }

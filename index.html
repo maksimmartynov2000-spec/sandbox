@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·e90a8641">
+<meta name="app-build" content="2026-12-23·1bb85192">
 <meta name="app-version" content="22">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -2027,7 +2027,7 @@ function groundAt(tr, x) {
 // lv.drops — сколько ящиков нужно, по умолчанию 1).
 // Ввод: { gas, gad — ракеты, fan — вентиляторы и винты (держать), drop — сбросить ящик, pop — лопнуть шар (по нажатию) }.
 // В автопилоте: ракеты — в зоне lv.zone (нет зоны — сразу), вентиляторы и винты — в зонах lv.zones.fan (нет зон — всегда),
-// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире и в песочнице
+// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире
 // (кнопкой, в зоне и о камень потолка или сосульку); первым лопается передний шар, первым сбрасывается передний ящик.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
@@ -2093,7 +2093,7 @@ function simCreate(lv, m, mode, opt) {
   const world = new pl.World({ gravity: pl.Vec2(0, -g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {},
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2, zl: {}, inPrev: {},
     g, tq: lv.w === 3 ? PHYS.moonTq : X && X.tq ? X.tq : 1, X, xi: {}, xp: {}, jets: [], legs: [], fuel: 0, hitMax: 0,
     servos: [], sensors: [], sense: false, senseT: 0, presses: [], wgates: [], lasers: [],
     mags: [], charge: 0, chargeMax: 0, pistons: [], claws: [], items: [] };
@@ -3525,8 +3525,9 @@ const B = (m) => ({ m });
 // Набор деталей уровня (решение от 23.12.2026): то, что нужно (эталон, «плохие» машинки, новинка, упомянутое в подсказке), и ещё немного
 // лишних — чтобы выбирать, но не искать нужное среди пятнадцати. На экзаменах (25, 50, 75, 100) — все открытые детали.
 const SPARE = 3;            // сколько видов деталей сверх эталона
-const HINT_PARTS = { big: /больш\S* кол[её]с/i, spring: /пружин|подвеск/i, hinge: /шарнир/i, rocket: /ракет/i, plate: /пластин/i, balloon: /шар[аы]?(?![а-яё])|шаров/i, weight: /гир[яиюе]/i, wing: /крыл/i, hitch: /сцепк/i, fan: /вентилятор/i, prop: /винт/i, hook: /крюк/i, umbrella: /зонт/i, ski: /лыж|(?:^|[^а-яё])сан(?:и|ях)/i, float: /поплав/i, winch: /лебёдк/i, jet: /двигател/i, tank: /(?:^|[^а-яё])бак/i, leg: /посадочн\S* ног|на ног/i, servo: /серво|стрел[аыу]/i, sensor: /датчик/i, magnet: /магнит(?!н)/i, battery: /батаре/i, piston: /порш/i, claw: /клешн/i };
-const NEEDS = { tank: 'jet', jet: 'tank', battery: 'magnet', magnet: 'battery', sensor: 'servo' };   // лишняя деталь без пары бесполезна — не предлагаем
+const HINT_PARTS = { big: /больш\S* кол[её]с/i, spring: /пружин|подвеск/i, hinge: /шарнир/i, rocket: /ракет/i, plate: /пластин/i, balloon: /шар[аы]?(?![а-яё])|шаров/i, weight: /гир[яиюе]/i, wing: /крыл/i, hitch: /сцепк/i, fan: /вентилятор/i, prop: /винт/i, hook: /крюк/i, umbrella: /зонт/i, ski: /лыж|(?:^|[^а-яё])сан(?:и|ях)/i, float: /поплав/i, winch: /лебёдк/i, jet: /двигател/i, tank: /(?:^|[^а-яё])бак/i, leg: /посадочн\S* ног|на ног/i, servo: /серво|стрел[аыу]/i, sensor: /датчик/i, magnet: /магнит(?!н)/i, battery: /батаре/i, piston: /порш/i, claw: /клешн/i,
+  screw: /винт/i, ballast: /балласт/i, torpedo: /торпед/i, cooler: /охлад/i, stonew: /каменн\S* кол/i, drill: /бур(?![а-яё])|бур(?:ом|а|у|ы)(?![а-яё])/i, turbo: /турбо/i, gyro: /гироскоп/i, gun: /мячем/i, jumper: /прыгун/i, paw: /когт/i, grap: /кошк/i, blink: /телепорт|скач/i, grav: /гравита/i, chron: /замедл/i };
+const NEEDS = { tank: 'jet', jet: 'tank', battery: 'magnet', magnet: 'battery' };   // лишняя деталь без пары бесполезна — не предлагаем
 function pickParts(lv, all) {
   if (lv.no) all = all.filter((t) => !lv.no.includes(t));   // без этих деталей уровень требует своей новинки
   if (lv.i % 25 === 0 || !lv.ref) return all;
@@ -3540,8 +3541,10 @@ function pickParts(lv, all) {
   if (set.has('jet')) set.add('tank');
   if (set.has('magnet')) set.add('battery');
   // на Заводе и в Лаборатории «Автопилота» механизмы слушаются датчиков — без датчика они тоже бесполезны
-  const need = (t) => (lv.mode === 'auto' && lv.w >= 4 && ['servo', 'hook', 'piston', 'claw'].includes(t) ? 'sensor' : NEEDS[t]);
-  const pool = all.filter((t) => !set.has(t) && !(need(t) && !set.has(need(t))) && (t !== 'hitch' || lv.trailer));
+  // (с шестого мира механизмы — те, у которых есть своя кнопка; гребные винты в автопилоте крутятся сами)
+  const mech = WX[lv.w] ? WX[lv.w].pads.flatMap((p) => p.t).filter((t) => t !== 'screw') : ['servo', 'hook', 'piston', 'claw'];
+  const need = (t) => (t === 'sensor' ? mech : lv.mode === 'auto' && lv.w >= 4 && mech.concat('claw').includes(t) ? ['sensor'] : NEEDS[t] ? [NEEDS[t]] : null);
+  const pool = all.filter((t) => !set.has(t) && !(need(t) && !need(t).some((x) => set.has(x))) && (t !== 'hitch' || lv.trailer));
   for (let k = lv.i * 7; pool.length && set.size - own.size < SPARE; k += 3) set.add(pool.splice(k % pool.length, 1)[0]);
   return all.filter((t) => set.has(t));
 }
@@ -6144,11 +6147,11 @@ L('auto10', { n: 'Город без водителей', tr: [['f', 14], ['bar',
 // Звёзды: доехать, без чекпойнтов, быстрее time (часы при продолжении с чекпойнта идут дальше).
 const TRIAL_TAIL = 10;   // ровного в конце участка — не больше
 
-// дорога уровня без его задания: колбы, образцы, метки и кнопки с земли убраны, длинный ровный хвост подрезан
+// дорога уровня без его задания: колбы, образцы, мишени тира и метки убраны, длинный ровный хвост подрезан
 function stageOps(lv) {
   const t = [];
   for (const o of lv.tr) {
-    if (o[0] === 'O' || o[0] === 'Y' || o[0] === 'm') continue;
+    if (o[0] === 'O' || o[0] === 'Y' || o[0] === 'm' || o[0] === 'tgt') continue;
     const p = t[t.length - 1];
     if (o[0] === 'f' && p && p[0] === 'f') p[1] += o[1]; else t.push(o.slice());
   }
@@ -6163,6 +6166,7 @@ function stageOf(w, i) {
   if (!STAGES[k]) {
     const lv = LEVELS[wkey('drive', w)][i - 1], ops = stageOps(lv), tr = buildTrack(ops);
     STAGES[k] = { i, lv, ops, len: tr.endX, n: { f: tr.ferries.length, q: tr.quakes.length, m: tr.mets.length, d: tr.doors.length, x: tr.presses.length, z: tr.lasers.length, lift: tr.lifts.length, rock: tr.rocks.length } };
+    for (const q in XCNT) STAGES[k].n[q] = XCNT[q](tr);
   }
   return STAGES[k];
 }
@@ -6176,7 +6180,8 @@ function glueStages(w, list) {
     for (const op of T.ops) tr.push(op);
     stages.push({ i, x0: x, x1: x + T.len });
     // эталон участка — сдвинуть отрезки и номера участков-механизмов
-    for (const k of ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'slow', 'stop']) for (const [a, b] of r[k] || []) add(k, [x + a, x + b]);
+    for (const k of ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'slow', 'stop', ...XHOLD]) if (r[k] === 1) add(k, [x, x + T.len]); else for (const [a, b] of r[k] || []) add(k, [x + a, x + b]);
+    for (const k of XPRESS) for (const a of r[k] || []) add(k, x + a);
     if (r.mag === 1) add('mag', [x, x + T.len]); else for (const [a, b] of r.mag || []) add('mag', [x + a, x + b]);
     for (const a of r.pop || []) add('pop', x + a);   // груза в испытаниях нет — tip и drop эталона не нужны
     for (const [a, b, xw, need, want] of r.wait || []) add('wait', [x + a, x + b, x + xw, need, want]);
@@ -6193,7 +6198,7 @@ LEVELS.trial = [];
 // На экране — номер no внутри своего мира; следующее испытание — trialNext (того же мира, потом следующего)
 const trialNext = (lv) => LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no + 1) || LEVELS.trial.find((x) => x.w > lv.w && x.no === 1) || null;
 const refM = (w, i) => LEVELS[wkey('drive', w)][i - 1].ref.m;
-const trialParts = (w) => (w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
+const trialParts = (w) => (WX[w] ? partsForX(w, 100, 'drive') : w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
 const trialGrid = (w) => ({ W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1] });
 function T(w, o) {
   const g = glueStages(w, o.st), i = LEVELS.trial.length + 1;
@@ -6325,10 +6330,11 @@ function resumeAt() {
 // Код SBX1.<звёзды>.<сумма>: по 3 бита на уровень (задание, детали, звёздочка), ряды — в порядке PROG_KEYS (список только дописывается).
 // Машинки и призраки в код не входят. Загрузка только добавляет звёзды, ничего не стирает.
 const CODE_N = 100;
+const CODE_ROWS = PROG_KEYS.map((k) => [k, 0]).concat([['trial', 100]]);   // ряд — 100 номеров; [ряд уровней, сколько номеров пропустить]: испытания 101–200 — отдельным рядом. Новые ряды — только в конец
 const codeSum = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 46656; return h.toString(36).padStart(3, '0'); };
 function progCode() {
-  const p = progGet(), by = new Uint8Array(Math.ceil(PROG_KEYS.length * CODE_N * 3 / 8));
-  PROG_KEYS.forEach((k, r) => { for (let i = 1; i <= CODE_N; i++) (p[k][i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
+  const p = progGet(), by = new Uint8Array(Math.ceil(CODE_ROWS.length * CODE_N * 3 / 8));
+  CODE_ROWS.forEach(([k, z], r) => { for (let i = 1; i <= CODE_N; i++) (p[k][z + i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
   let n = by.length; while (n > 1 && !by[n - 1]) n--;   // пустой хвост не пишем
   const s = btoa(String.fromCharCode(...by.subarray(0, n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `SBX1.${s}.${codeSum(s)}`;
@@ -6339,11 +6345,11 @@ function progRead(text) {
   if (!m || codeSum(m[1]) !== m[2]) return null;
   let raw; try { raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return null; }
   const p = progGet(); let add = 0;
-  PROG_KEYS.forEach((k, r) => {
+  CODE_ROWS.forEach(([k, z], r) => {
     for (let i = 1; i <= CODE_N; i++) {
-      const old = p[k][i] || [0, 0, 0];
+      const old = p[k][z + i] || [0, 0, 0];
       const now = old.map((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j, on = b >> 3 < raw.length && raw.charCodeAt(b >> 3) >> (b & 7) & 1; if (on && !v) add++; return v || on ? 1 : 0; });
-      if (now.some(Boolean)) p[k][i] = now;
+      if (now.some(Boolean)) p[k][z + i] = now;
     }
   });
   return { prog: p, add };
@@ -10758,7 +10764,7 @@ function saveRead(text) {
   // мелочи, которые не считаем: закрытые подсказки и место для «Продолжить»
   if (Object.keys(r.set).length) {
     const seen = Object.assign({}, store.get('seen', {})); let sn = false;
-    for (const k of Object.keys(src(d.seen))) if (/^((drive|auto)\d?|trial|endless):?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
+    for (const k of Object.keys(src(d.seen))) if (/^((drive|auto)\d{0,2}|trial|endless):?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
     if (sn) r.set.seen = seen;
     const l = src(d.last); if (!store.get('last', null) && PROG_KEYS.includes(l.k) && LEVELS[l.k][l.i - 1]) r.set.last = { k: l.k, i: l.i };
   }

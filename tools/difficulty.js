@@ -3,7 +3,7 @@
 // Экзамены (25, 50, 75, 100) и первые уровни новинок нарочно выделяются — это не ошибка.
 const G = require('../tests/load.js').load();
 const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
-for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5']) {
+for (const key of G.WORLDS.flatMap((W) => [G.wkey('drive', W.w), G.wkey('auto', W.w)])) {
   if (process.argv[2] && process.argv[2] !== key) continue;
   const mode = key.replace(/[2-5]$/, '');
   const R = G.LEVELS[key].map((lv) => {

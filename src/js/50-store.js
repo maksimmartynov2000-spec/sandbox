@@ -59,10 +59,11 @@ function resumeAt() {
 // Код SBX1.<звёзды>.<сумма>: по 3 бита на уровень (задание, детали, звёздочка), ряды — в порядке PROG_KEYS (список только дописывается).
 // Машинки и призраки в код не входят. Загрузка только добавляет звёзды, ничего не стирает.
 const CODE_N = 100;
+const CODE_ROWS = PROG_KEYS.map((k) => [k, 0]).concat([['trial', 100]]);   // ряд — 100 номеров; [ряд уровней, сколько номеров пропустить]: испытания 101–200 — отдельным рядом. Новые ряды — только в конец
 const codeSum = (s) => { let h = 7; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) % 46656; return h.toString(36).padStart(3, '0'); };
 function progCode() {
-  const p = progGet(), by = new Uint8Array(Math.ceil(PROG_KEYS.length * CODE_N * 3 / 8));
-  PROG_KEYS.forEach((k, r) => { for (let i = 1; i <= CODE_N; i++) (p[k][i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
+  const p = progGet(), by = new Uint8Array(Math.ceil(CODE_ROWS.length * CODE_N * 3 / 8));
+  CODE_ROWS.forEach(([k, z], r) => { for (let i = 1; i <= CODE_N; i++) (p[k][z + i] || []).forEach((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j; if (v && j < 3) by[b >> 3] |= 1 << (b & 7); }); });
   let n = by.length; while (n > 1 && !by[n - 1]) n--;   // пустой хвост не пишем
   const s = btoa(String.fromCharCode(...by.subarray(0, n))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `SBX1.${s}.${codeSum(s)}`;
@@ -73,11 +74,11 @@ function progRead(text) {
   if (!m || codeSum(m[1]) !== m[2]) return null;
   let raw; try { raw = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')); } catch (e) { return null; }
   const p = progGet(); let add = 0;
-  PROG_KEYS.forEach((k, r) => {
+  CODE_ROWS.forEach(([k, z], r) => {
     for (let i = 1; i <= CODE_N; i++) {
-      const old = p[k][i] || [0, 0, 0];
+      const old = p[k][z + i] || [0, 0, 0];
       const now = old.map((v, j) => { const b = (r * CODE_N + i - 1) * 3 + j, on = b >> 3 < raw.length && raw.charCodeAt(b >> 3) >> (b & 7) & 1; if (on && !v) add++; return v || on ? 1 : 0; });
-      if (now.some(Boolean)) p[k][i] = now;
+      if (now.some(Boolean)) p[k][z + i] = now;
     }
   });
   return { prog: p, add };

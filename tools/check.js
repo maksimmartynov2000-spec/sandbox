@@ -25,7 +25,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '22')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '23')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -878,11 +878,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '23');
+    put('2026-01-03·cccccccc', '24');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a023', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a024', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -891,7 +891,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '23' && tt[1] === 'Обновлено до версии\u00a023', `обновление: после обновления — «Обновлено до версии 23» (${tt.join(' | ')})`);
+    ok(tt[0] === '24' && tt[1] === 'Обновлено до версии\u00a024', `обновление: после обновления — «Обновлено до версии 24» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

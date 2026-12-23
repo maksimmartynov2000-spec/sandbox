@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·d4e1d96b">
-<meta name="app-version" content="22">
+<meta name="app-build" content="2026-12-23·0c78f53a">
+<meta name="app-version" content="23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -699,6 +699,8 @@ function seaBoom(S, x, y, R) {   // взрыв: завалы и мины ряд�
   for (const m of S.mines) if (!m.gone && Math.hypot(m.x - x, mineY(m.m, S.t) - y) < R + PHYS.mineR) { m.gone = true; m.t = S.t; if (R < 3) S.boomQ.push([m.x, mineY(m.m, S.t)]); }
   for (const t of S.targets) { const p = t.body.getPosition(); if (Math.abs(p.x - x) < R + 0.3 && Math.abs(p.y - y) < R + 1.2) t.body.applyLinearImpulse(pl.Vec2(6 * t.body.getMass(), 2 * t.body.getMass()), pl.Vec2(p.x, p.y + 0.8), true); }
 }
+// торпеды — по очереди с передней; у флажка испытаний — снова все
+function loadTorps(S) { S.torpQ = S.xp.torpedo.slice().sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]); for (const q of S.torpQ) q.gone = false; }
 WX[6] = {
   name: 'Океан', sub: 'Балласт, гребные винты, течения, торпеды, мины и раковины',
   g: PHYS.seaG, tq: 0.42, brake: true,
@@ -708,7 +710,7 @@ WX[6] = {
     const pl = planck, tr = S.tr;
     S.air = S.airMax = S.xp.ballast.length * PHYS.ballT;
     S.booms = []; S.boomQ = []; S.torps = [];
-    S.torpQ = S.xp.torpedo.slice().sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]);
+    loadTorps(S);
     S.rubs = tr.rubs.map(([x, y, h]) => { const b = S.world.createBody({ position: pl.Vec2(x + 0.6, y + h / 2) }); b.createFixture(pl.Box(0.6, h / 2), { friction: 0, userData: 'rub' }); return { x, y, h, body: b }; });
     S.mines = tr.mines.map((m) => ({ m, x: m[0], gone: false }));
     S.clams = tr.clams.map((c) => { const b = S.world.createBody({ position: pl.Vec2(c[0] + CLAM_W / 2, c[1]) }); const f = b.createFixture(pl.Polygon([pl.Vec2(-CLAM_W / 2, 0), pl.Vec2(-0.7, 1.1), pl.Vec2(0.7, 1.1), pl.Vec2(CLAM_W / 2, 0)]), { friction: 0.6, userData: 'clam' }); return { c, f, shut: null }; });
@@ -788,7 +790,7 @@ WX[6] = {
   keep: true,   // клешню датчики не разжимают
   see: (S, p, f) => S.mines.some((m) => { if (m.gone) return false; const dx = m.x - p.x, dy = mineY(m.m, S.t) - p.y, k = dx * f.x + dy * f.y; return k > 0 && k < PHYS.mineSee && Math.abs(dy * f.x - dx * f.y) < 0.7; }),   // датчик стены чует мину издали
   hud: (S) => [S.airMax ? `Воздух ${S.air.toFixed(1)} с` : '', S.xp.torpedo.length ? `Торпеды ${S.torpQ.length}` : ''],
-  refill(S) { S.air = S.airMax; },
+  refill(S) { S.air = S.airMax; loadTorps(S); },
   whyMap: { 'Колба осталась позади': 'Сундук остался позади', 'Колба упала в пропасть': 'Сундук упал в пропасть', 'Собраны не все образцы': 'Собраны не все жемчужины' },
   ico: '<path d="M2.5 9c2.4-2 4.7-2 7.1 0s4.7 2 7.1 0 3.6-1.8 4.8-1"/><path d="M4 16.5c2.6-3.2 8.6-3.6 11.6 0-3 3.6-9 3.2-11.6 0z"/><path d="M15.6 16.5l4.4-2.6v5.2z"/><circle cx="7.6" cy="15.9" r=".7" class="f"/>',
   words: { bring: 'Довезти сундук за флаг', collect: ['Взять жемчужину', 'Собрать жемчужины'], items: 'сундуки', gems: 'Жемчужины' },
@@ -3387,7 +3389,7 @@ function trailerRear(S) {
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
-// испытания: проехали чекпойнт — ракеты, баки и батареи снова полные, на бесконечной трассе прибавилось время
+// испытания: проехали чекпойнт — ракеты, баки, батареи и запасы новых миров снова полные, на бесконечной трассе прибавилось время
 function cpStep(S, c) {
   if (S.left !== null) S.left -= DT;
   const cps = S.lv.cps;
@@ -3395,6 +3397,7 @@ function cpStep(S, c) {
     S.cp++; S.events.push('cp');
     for (const r of S.rockets) r.fuel = PHYS.rocketFuel;
     S.fuel = Math.max(S.fuel, S.fuel0); S.charge = S.chargeMax;
+    if (S.X && S.X.refill) S.X.refill(S);   // воздух, торпеды, вода, мячи, заряд замедлителя
     if (S.left !== null) S.left += S.lv.allow[S.cp + 1] || 0;
   }
 }
@@ -11025,8 +11028,9 @@ const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol)
 const UPD_KEY = KEY + 'upd';
 let updNew = null, updAt = 0, updBusy = false, updGoing = false;
 
-// «Занят»: идёт заезд, открыто окно, рисуется трасса или в мастерской что-то делали последнюю минуту.
+// «Занят»: идёт заезд, открыто окно или в мастерской что-то делали последнюю минуту.
 // Машинка сохраняется после каждого действия, поэтому обновление её не теряет — только прерывает заезд.
+window.appBusy = () => !!UI.sheet || (UI.view === 'game' && !!G && ((G.phase === 'run' && G.S && G.S.state === 'run') || Date.now() - UI.touchAt < 60000));
 function isBusy() {
   const a = document.activeElement;
   if (a && (a.matches('input, textarea, select') || a.isContentEditable)) return true;

@@ -20,8 +20,9 @@ const UPD_ON = !!BUILD && BUILD !== 'dev' && /^https?:$/.test(location.protocol)
 const UPD_KEY = KEY + 'upd';
 let updNew = null, updAt = 0, updBusy = false, updGoing = false;
 
-// «Занят»: идёт заезд, открыто окно, рисуется трасса или в мастерской что-то делали последнюю минуту.
+// «Занят»: идёт заезд, открыто окно или в мастерской что-то делали последнюю минуту.
 // Машинка сохраняется после каждого действия, поэтому обновление её не теряет — только прерывает заезд.
+window.appBusy = () => !!UI.sheet || (UI.view === 'game' && !!G && ((G.phase === 'run' && G.S && G.S.state === 'run') || Date.now() - UI.touchAt < 60000));
 function isBusy() {
   const a = document.activeElement;
   if (a && (a.matches('input, textarea, select') || a.isContentEditable)) return true;

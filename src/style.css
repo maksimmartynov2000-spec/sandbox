@@ -107,9 +107,22 @@ svg .f { fill: currentColor; stroke: none; }
 .mc-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: #3A2A05; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .mcard:nth-child(2) .mc-ico { background: #8DB9D9; color: #12324A; }
 .mcard:nth-child(3) .mc-ico { background: #D9443A; color: #fff; }
+/* у каждого мира свой цвет значка */
+.wcard.w1 .mc-ico { background: var(--gold); color: #3A2A05; }
+.wcard.w2 .mc-ico { background: #8DB9D9; color: #12324A; }
+.wcard.w3 .mc-ico { background: #4A4F63; color: #F2F0E6; }
+.wcard.w4 .mc-ico { background: #E08A3C; color: #3A1E05; }
+.wcard.w5 .mc-ico { background: #6D5BB8; color: #fff; }
+.wcard.w6 .mc-ico { background: #1F7FA8; color: #fff; }
+.wcard.w7 .mc-ico { background: #C8402F; color: #fff; }
+.wcard.w8 .mc-ico { background: #D45A93; color: #fff; }
+.wcard.w9 .mc-ico { background: #3E8E4C; color: #fff; }
+.wcard.w10 .mc-ico { background: #22B5B0; color: #062E33; }
 .mc-ico svg { width: 32px; height: 32px; }
 .mc-t { flex: 1; min-width: 0; }
 .mc-t b { display: block; font-size: 21px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+.wcard { padding-top: 12px; padding-bottom: 12px; }
+.wcard .mc-t b { margin-top: 1px; }
 .mc-t small { display: block; color: var(--muted); font-size: 15px; line-height: 1.3; margin-top: 2px; }
 .mc-s { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
 .mc-s b { font-size: 18px; line-height: 1.1; }

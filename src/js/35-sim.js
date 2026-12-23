@@ -1356,7 +1356,7 @@ function trailerRear(S) {
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
-// испытания: проехали чекпойнт — ракеты, баки и батареи снова полные, на бесконечной трассе прибавилось время
+// испытания: проехали чекпойнт — ракеты, баки, батареи и запасы новых миров снова полные, на бесконечной трассе прибавилось время
 function cpStep(S, c) {
   if (S.left !== null) S.left -= DT;
   const cps = S.lv.cps;
@@ -1364,6 +1364,7 @@ function cpStep(S, c) {
     S.cp++; S.events.push('cp');
     for (const r of S.rockets) r.fuel = PHYS.rocketFuel;
     S.fuel = Math.max(S.fuel, S.fuel0); S.charge = S.chargeMax;
+    if (S.X && S.X.refill) S.X.refill(S);   // воздух, торпеды, вода, мячи, заряд замедлителя
     if (S.left !== null) S.left += S.lv.allow[S.cp + 1] || 0;
   }
 }

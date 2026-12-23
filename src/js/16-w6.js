@@ -52,6 +52,8 @@ function seaBoom(S, x, y, R) {   // взрыв: завалы и мины ряд�
   for (const m of S.mines) if (!m.gone && Math.hypot(m.x - x, mineY(m.m, S.t) - y) < R + PHYS.mineR) { m.gone = true; m.t = S.t; if (R < 3) S.boomQ.push([m.x, mineY(m.m, S.t)]); }
   for (const t of S.targets) { const p = t.body.getPosition(); if (Math.abs(p.x - x) < R + 0.3 && Math.abs(p.y - y) < R + 1.2) t.body.applyLinearImpulse(pl.Vec2(6 * t.body.getMass(), 2 * t.body.getMass()), pl.Vec2(p.x, p.y + 0.8), true); }
 }
+// торпеды — по очереди с передней; у флажка испытаний — снова все
+function loadTorps(S) { S.torpQ = S.xp.torpedo.slice().sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]); for (const q of S.torpQ) q.gone = false; }
 WX[6] = {
   name: 'Океан', sub: 'Балласт, гребные винты, течения, торпеды, мины и раковины',
   g: PHYS.seaG, tq: 0.42, brake: true,
@@ -61,7 +63,7 @@ WX[6] = {
     const pl = planck, tr = S.tr;
     S.air = S.airMax = S.xp.ballast.length * PHYS.ballT;
     S.booms = []; S.boomQ = []; S.torps = [];
-    S.torpQ = S.xp.torpedo.slice().sort((a, b) => b.q.p[0] - a.q.p[0] || b.q.p[1] - a.q.p[1]);
+    loadTorps(S);
     S.rubs = tr.rubs.map(([x, y, h]) => { const b = S.world.createBody({ position: pl.Vec2(x + 0.6, y + h / 2) }); b.createFixture(pl.Box(0.6, h / 2), { friction: 0, userData: 'rub' }); return { x, y, h, body: b }; });
     S.mines = tr.mines.map((m) => ({ m, x: m[0], gone: false }));
     S.clams = tr.clams.map((c) => { const b = S.world.createBody({ position: pl.Vec2(c[0] + CLAM_W / 2, c[1]) }); const f = b.createFixture(pl.Polygon([pl.Vec2(-CLAM_W / 2, 0), pl.Vec2(-0.7, 1.1), pl.Vec2(0.7, 1.1), pl.Vec2(CLAM_W / 2, 0)]), { friction: 0.6, userData: 'clam' }); return { c, f, shut: null }; });
@@ -141,7 +143,7 @@ WX[6] = {
   keep: true,   // клешню датчики не разжимают
   see: (S, p, f) => S.mines.some((m) => { if (m.gone) return false; const dx = m.x - p.x, dy = mineY(m.m, S.t) - p.y, k = dx * f.x + dy * f.y; return k > 0 && k < PHYS.mineSee && Math.abs(dy * f.x - dx * f.y) < 0.7; }),   // датчик стены чует мину издали
   hud: (S) => [S.airMax ? `Воздух ${S.air.toFixed(1)} с` : '', S.xp.torpedo.length ? `Торпеды ${S.torpQ.length}` : ''],
-  refill(S) { S.air = S.airMax; },
+  refill(S) { S.air = S.airMax; loadTorps(S); },
   whyMap: { 'Колба осталась позади': 'Сундук остался позади', 'Колба упала в пропасть': 'Сундук упал в пропасть', 'Собраны не все образцы': 'Собраны не все жемчужины' },
   ico: '<path d="M2.5 9c2.4-2 4.7-2 7.1 0s4.7 2 7.1 0 3.6-1.8 4.8-1"/><path d="M4 16.5c2.6-3.2 8.6-3.6 11.6 0-3 3.6-9 3.2-11.6 0z"/><path d="M15.6 16.5l4.4-2.6v5.2z"/><circle cx="7.6" cy="15.9" r=".7" class="f"/>',
   words: { bring: 'Довезти сундук за флаг', collect: ['Взять жемчужину', 'Собрать жемчужины'], items: 'сундуки', gems: 'Жемчужины' },

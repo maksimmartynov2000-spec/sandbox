@@ -339,6 +339,13 @@ if (base) {
   // океан: в водорослях винты не крутятся, балласт кончается
   const bal = at(lvx(6, [['f', 80]]), M6.SUB4, { scr: 1, up: [[5, 999]] }, 30, 25);
   ok(bal.cabPos().y > 3, `океан: с балластом машинка всплывает (${bal.cabPos().y.toFixed(1)} м)`);
+  // испытания: у флажка запасы снова полные — воздух, торпеды, вода, мячи, заряд замедлителя
+  const cpt = (w, m, ctl, get) => { const lv = lvx(w, w === 7 ? [['f', 18], ['lava', 6, 0], ['f', 70]] : [['f', 90]], { cps: [42], trial: 1 }), S = at(lv, m, ctl, 40), a = get(S), c = G.refCtl(ctl); while (S.state === 'run' && S.cp < 0) G.simStep(S, c(S)); return [a, get(S), S.cp]; };
+  for (const [w, m, ctl, get, full, what] of [[6, M6.SUB, { scr: 1, up: [[20, 24]] }, (S) => S.air, (S) => S.airMax, 'воздух'], [6, M6.TOR, { scr: 1, torp: [20] }, (S) => S.torpQ.length, (S) => S.xp.torpedo.length, 'торпеды'], [7, M7.CO, { cool: [[25, 36]] }, (S) => S.water, (S) => S.waterMax, 'вода'],
+    [8, M8.GNB, { fire: [18, 24] }, (S) => S.ammo, (S) => S.ammoMax, 'мячи'], [10, M10.CHB, { chron: [[16, 38]] }, (S) => S.chg, () => G.PHYS.chronT, 'заряд']]) {
+    const f = full(at(lvx(w, [['f', 60]]), m, {}, 15)), [a, b, cp] = cpt(w, m, ctl, get);
+    ok(cp === 0 && a < f && b === f, `мир ${w}: у флажка снова полный запас — ${what} (было ${a.toFixed(1)}, стало ${b.toFixed(1)} из ${f})`);
+  }
   // вулкан: вода в охладителе кончается, источник её возвращает
   const lake = (spr) => lvx(7, [['f', 26], ['lava', 14, 0], ['f', 12], ...(spr ? [['spr', 0]] : []), ['f', 6], ['lava', 14, 0], ['f', 40]]), wet = { cool: [[34, 48], [66, 80]] };
   ok(run(lake(1), M7.COB, wet).state === 'win' && run(lake(0), M7.COB, wet).state !== 'win', 'вулкан: воды на второе озеро хватает только после источника');

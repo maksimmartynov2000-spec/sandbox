@@ -256,7 +256,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') runStart(G.S.cp); }
   else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
+  else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
@@ -270,7 +270,7 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
-  if (G.lv.trial) renderTrials([G.lv.key, G.lv.i]); else renderLevels(G.wk, G.lv.i);
+  if (G.lv.trial) renderTrials(G.lv.w, [G.lv.key, G.lv.i]); else renderLevels(G.wk, G.lv.i);
 });
 function showInfo() {
   const lv = G.lv;

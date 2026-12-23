@@ -509,13 +509,21 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       // испытания: список, мастерская, листание трассы, заезд с флажками, продолжение с флажка, итог, бесконечная трасса
       const TN = await page.evaluate(() => LEVELS.trial.length);
       await page.click('[data-act="trials"]'); await page.waitForTimeout(80);
-      ok(await page.evaluate(() => document.querySelectorAll('.tr[data-act="trial"]').length) === TN && await page.evaluate(() => document.querySelectorAll('.tr[data-act="endless"]').length) === await page.evaluate(() => WORLDS.length), `${L}: в списке все испытания (${TN}) и бесконечная трасса у каждого мира`);
-      await layoutOk(page, L + ' испытания', w, h); await shot('7trials');
-      ok(await page.evaluate(() => [...document.querySelectorAll('.tr-n')].every((e) => e.scrollWidth <= e.clientWidth + 1)), `${L}: названия испытаний помещаются`);
+      ok(await page.evaluate(() => document.querySelectorAll('.wcard[data-act="trialw"]').length) === 10, `${L}: испытания — сначала выбор мира`);
+      await layoutOk(page, L + ' испытания, миры', w, h); await shot('7trials-w');
+      let nTr = 0;
+      for (let tw = 1; tw <= 10; tw++) {
+        await page.click(`[data-act="trialw"][data-w="${tw}"]`); await page.waitForTimeout(60);
+        const q = await page.evaluate(() => ({ n: document.querySelectorAll('.tr[data-act="trial"]').length, e: document.querySelectorAll('.tr[data-act="endless"]').length, cut: [...document.querySelectorAll('.tr-n')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) }));
+        nTr += q.n; ok(q.n >= 20 && q.e === 1 && !q.cut.length, `${L}: мир ${tw} — испытания (${q.n}) и бесконечная трасса в списке, названия помещаются ${q.cut.join(', ')}`);
+        if (tw === 1 || tw === 1 + (w % 10)) { await layoutOk(page, `${L} испытания мира ${tw}`, w, h); await shot('7trials-' + tw); }
+        await page.click('.hbar [data-act="trials"]'); await page.waitForTimeout(40);
+      }
+      ok(nTr === TN, `${L}: в списках все испытания (${nTr} из ${TN})`);
       for (let i = 1; i <= TN; i++) {
         if (!mineL() && i > 1) continue;
         await page.evaluate((i) => { window.__app.openLevel('trial', i); }, i); await page.waitForTimeout(50);
-        await layoutOk(page, `${L} испытание ${i}`, w, h); if (main && i % 5 === 1) await shot(`7trial-${i}`);
+        await layoutOk(page, `${L} испытание ${i}`, w, h); if (main && i % 9 === 1) await shot(`7trial-${i}`);
         await closeNote(page);
       }
       await page.evaluate(() => window.__app.openLevel('trial', 1)); await page.waitForTimeout(60); await closeNote(page);
@@ -557,6 +565,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.isVisible('.tr.done[data-i="1"]'), `${L}: из испытания — к списку, пройденное отмечено`);
       {
         const ew = 1 + (w % 10);   // на разных экранах — разные миры
+        await page.click('.hbar [data-act="trials"]'); await page.waitForTimeout(60); await page.click(`[data-act="trialw"][data-w="${ew}"]`); await page.waitForTimeout(60);
         await page.click(`.tr[data-act="endless"][data-w="${ew}"]`); await page.waitForTimeout(80);
         ok(!(await page.$('[data-g="preview"]')) && /Бесконечная трасса/.test(await page.textContent('#gTitle')), `${L}: бесконечная трасса открывается`);
         await layoutOk(page, L + ' бесконечная, мастерская', w, h); await closeNote(page);
@@ -573,6 +582,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         await layoutOk(page, L + ' бесконечная, итог', w, h); await shot('7endless-res');
         await page.click('#gRes [data-g="build"]'); await page.click('#gBack'); await page.waitForTimeout(80);
         ok(new RegExp(rec + ' м').test(await page.textContent(`.tr[data-act="endless"][data-w="${ew}"]`)), `${L}: рекорд виден в списке`);
+        await page.click('.hbar [data-act="trials"]'); await page.waitForTimeout(60);
       }
       await page.click('[data-act="home"]'); await page.waitForTimeout(80);
       ok(await page.evaluate(() => !document.querySelector('[data-act="sandbox"]') && !/Песочниц/.test(document.body.textContent)), `${L}: песочницы на главном экране нет`);

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·1bb85192">
+<meta name="app-build" content="2026-12-23·d4e1d96b">
 <meta name="app-version" content="22">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -136,9 +136,22 @@ svg .f { fill: currentColor; stroke: none; }
 .mc-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--gold); color: #3A2A05; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .mcard:nth-child(2) .mc-ico { background: #8DB9D9; color: #12324A; }
 .mcard:nth-child(3) .mc-ico { background: #D9443A; color: #fff; }
+/* у каждого мира свой цвет значка */
+.wcard.w1 .mc-ico { background: var(--gold); color: #3A2A05; }
+.wcard.w2 .mc-ico { background: #8DB9D9; color: #12324A; }
+.wcard.w3 .mc-ico { background: #4A4F63; color: #F2F0E6; }
+.wcard.w4 .mc-ico { background: #E08A3C; color: #3A1E05; }
+.wcard.w5 .mc-ico { background: #6D5BB8; color: #fff; }
+.wcard.w6 .mc-ico { background: #1F7FA8; color: #fff; }
+.wcard.w7 .mc-ico { background: #C8402F; color: #fff; }
+.wcard.w8 .mc-ico { background: #D45A93; color: #fff; }
+.wcard.w9 .mc-ico { background: #3E8E4C; color: #fff; }
+.wcard.w10 .mc-ico { background: #22B5B0; color: #062E33; }
 .mc-ico svg { width: 32px; height: 32px; }
 .mc-t { flex: 1; min-width: 0; }
 .mc-t b { display: block; font-size: 21px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+.wcard { padding-top: 12px; padding-bottom: 12px; }
+.wcard .mc-t b { margin-top: 1px; }
 .mc-t small { display: block; color: var(--muted); font-size: 15px; line-height: 1.3; margin-top: 2px; }
 .mc-s { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
 .mc-s b { font-size: 18px; line-height: 1.1; }
@@ -9472,21 +9485,26 @@ function contBtn() {
   return `<button type="button" class="mcard cont" data-act="cont"><span class="mc-ico">${ICO.play}</span>
       <span class="mc-t"><b>Продолжить</b><small>${lv.no || r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[lv.w - 1].name}</small></span></button>`;
 }
-// выбор мира после режима
-function renderWorlds(mode) {
-  UI.base = mode;
+// выбор мира после режима; у испытаний — такой же экран, со звёздами испытаний
+const worldIco = (W) => (WX[W.w] ? `<svg viewBox="0 0 24 24">${WX[W.w].ico}</svg>` : W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench);
+function renderWorlds(mode, from) {   // from — мир, из списка которого вернулись
+  const tl = mode === 'trial';
+  if (!tl) UI.base = mode;
   show('worlds');
   const card = (W) => {
-    const k = wkey(mode, W.w), n = LEVELS[k].length;
-    return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
-      <span class="mc-ico">${WX[W.w] ? `<svg viewBox="0 0 24 24">${WX[W.w].ico}</svg>` : W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
-      <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
-      <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
+    const k = wkey(mode, W.w), n = tl ? trialsOf(W.w).length : LEVELS[k].length;
+    return `<button type="button" class="mcard wcard w${W.w}" data-act="${tl ? 'trialw' : 'world'}" data-${tl ? `w="${W.w}"` : `k="${k}"`}>
+      <span class="mc-ico">${worldIco(W)}</span>
+      <span class="mc-t"><small>Мир ${W.w}</small><b>${W.name}</b><small>${W.sub}</small></span>
+      <span class="mc-s">${starSvg(true)}<b>${tl ? trialStars(W.w) : starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2><span></span></header>
+    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2>${tl ? `<span class="hs">${starSvg(true)} ${starTotal('trial')}</span>` : '<span></span>'}</header>
     <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
+  scrollIn(from && $('.wcard.w' + from));
 }
+// показать место в длинном списке, если оно ниже экрана
+function scrollIn(el) { const r = el && el.getBoundingClientRect(); if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2); }
 // список уровней: четвёрка блоков по 25, в конце каждого — экзамен; at — номер уровня, с которого вернулись
 function renderLevels(key, at) {
   const W = keyWorld(key), mode = keyMode(key);
@@ -9506,27 +9524,24 @@ function renderLevels(key, at) {
     }
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" data-w="${W}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
     <div class="lsecs">${html}</div></div>`;
   // сразу показать нужное место: уровень, с которого вернулись, или первый непройденный
-  const el = $(`.lt[data-i="${at || cur || 1}"]`), r = el && el.getBoundingClientRect();
-  if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
+  scrollIn($(`.lt[data-i="${at || cur || 1}"]`));
 }
-// испытания: длинные трассы по мирам, все открыты сразу; в конце каждого мира — бесконечная трасса с рекордом
+// испытания мира: длинные трассы, все открыты сразу; в конце — бесконечная трасса с рекордом
 // at — [ряд, номер], откуда вернулись
-function renderTrials(at) {
+const trialsOf = (w) => LEVELS.trial.filter((lv) => lv.w === w);
+const trialStars = (w) => trialsOf(w).reduce((a, lv) => a + starsOf('trial', lv.i).reduce((x, y) => x + y, 0), 0);
+function renderTrials(w, at) {
   show('levels');
-  const secs = WORLDS.map((W) => {
-    const list = LEVELS.trial.filter((lv) => lv.w === W.w), got = list.reduce((a, lv) => a + starsOf('trial', lv.i).reduce((x, y) => x + y, 0), 0), rec = runBest(W.w);
-    return `<section class="lsec"><div class="lsec-h"><span>${W.name}</span><span>${starSvg(true)} ${got} из ${list.length * 3}</span></div><div class="tlist">
-      ${list.map((lv) => `<button type="button" class="tr${starsOf('trial', lv.i)[0] ? ' done' : ''}" data-act="trial" data-i="${lv.i}"><b>${lv.no}</b><span class="tr-n">${esc(lv.n)}<small>${lv.len} м</small></span><span class="lt-s">${starsOf('trial', lv.i).map((v) => starSvg(v)).join('')}</span></button>`).join('')}
-      <button type="button" class="tr end" data-act="endless" data-w="${W.w}"><b>${ICO.road}</b><span class="tr-n">Бесконечная трасса</span>${rec ? `<span class="tr-r"><small>рекорд</small>${rec} м</span>` : ''}</button></div></section>`;
-  });
+  const W = WORLDS[w - 1], rec = runBest(w);
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>Испытания</h2><span class="hs">${starSvg(true)} ${starTotal('trial')}</span></header>
-    <div class="lsecs">${secs.join('')}</div></div>`;
-  const el = at && $(at[0] === 'endless' ? `.tr[data-w="${at[1]}"]` : `.tr[data-i="${at[1]}"]`), r = el && el.getBoundingClientRect();
-  if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
+    <header class="hbar"><button type="button" class="ib" data-act="trials" data-w="${w}" aria-label="Назад">${ICO.back}</button><h2>${W.name}<small>Испытания · Мир ${w}</small></h2><span class="hs">${starSvg(true)} ${trialStars(w)}</span></header>
+    <div class="lsecs"><section class="lsec"><div class="tlist">
+      ${trialsOf(w).map((lv) => `<button type="button" class="tr${starsOf('trial', lv.i)[0] ? ' done' : ''}" data-act="trial" data-i="${lv.i}"><b>${lv.no}</b><span class="tr-n">${esc(lv.n)}<small>${lv.len} м</small></span><span class="lt-s">${starsOf('trial', lv.i).map((v) => starSvg(v)).join('')}</span></button>`).join('')}
+      <button type="button" class="tr end" data-act="endless" data-w="${w}"><b>${ICO.road}</b><span class="tr-n">Бесконечная трасса</span>${rec ? `<span class="tr-r"><small>рекорд</small>${rec} м</span>` : ''}</button></div></section></div></div>`;
+  scrollIn(at && $(at[0] === 'endless' ? '.tr.end' : `.tr[data-i="${at[1]}"]`));
 }
 function renderSettings() {
   const th = store.get('theme', 'auto');
@@ -9582,14 +9597,15 @@ $('#app').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   sndUnlock();
   const a = b.dataset.act;
-  if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m);
+  if (a === 'mode' || a === 'worlds') renderWorlds(b.dataset.m, b.dataset.w);
   else if (a === 'world') renderLevels(b.dataset.k);
   else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
   else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
-  else if (a === 'trials') renderTrials();
+  else if (a === 'trials') renderWorlds('trial', b.dataset.w);
+  else if (a === 'trialw') renderTrials(+b.dataset.w);
   else if (a === 'trial') openLevel('trial', +b.dataset.i);
   else if (a === 'endless') openEndless(+b.dataset.w);
 });
@@ -9853,7 +9869,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') runStart(G.S.cp); }
   else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
+  else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
@@ -9867,7 +9883,7 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
-  if (G.lv.trial) renderTrials([G.lv.key, G.lv.i]); else renderLevels(G.wk, G.lv.i);
+  if (G.lv.trial) renderTrials(G.lv.w, [G.lv.key, G.lv.i]); else renderLevels(G.wk, G.lv.i);
 });
 function showInfo() {
   const lv = G.lv;

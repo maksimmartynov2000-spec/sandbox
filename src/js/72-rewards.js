@@ -116,7 +116,7 @@ const nBadge = (n) => (n ? `<em class="nb">${n}</em>` : '');
 function renderRewards(tab, from) {
   tab = tab || UI.rwTab || 'p'; UI.rwTab = tab; if (from !== undefined) UI.rwFrom = from;
   achCheck();
-  show('rewards'); UI.rwTab = tab;
+  show('rewards'); UI.rwTab = tab; UI.nav = ['rewards', tab, UI.rwFrom];
   const n = allStars(), nw = rwNew(), sel = skinGet(), nx = rwNext(n), D = achData(), had = store.get('ach', null) || {};
   const tabs = [['p', 'Раскраски'], ['h', 'Водитель'], ['a', 'Достижения']].map(([k, t]) => `<button type="button" data-act="rwtab" data-t="${k}" aria-pressed="${k === tab}">${t}${k === tab ? '' : nBadge(nw[k])}</button>`).join('');
   const seen = new Set(store.get('rwSeen', []) || []);

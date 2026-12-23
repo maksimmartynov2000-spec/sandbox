@@ -1,6 +1,7 @@
 // Работа без интернета: хранит копию страницы и значков.
 // Обычный запуск — сразу из копии (и тихо обновляем её из сети);
-// проверка обновления (?upd=…) всегда идёт в сеть; переход на новую сборку (?v=…) — из сети с запасным вариантом из копии.
+// проверка обновления (?upd=…) всегда идёт в сеть; переход на новую сборку (?v=метка) — из копии, если она уже там
+// (приложение скачивает её заранее, src/js/95-boot.js), иначе из сети с запасным вариантом из копии.
 const CACHE = 'btk-v1';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
@@ -16,10 +17,11 @@ async function fromNet(cache) {
   if (r && r.ok) await cache.put('./', r.clone());
   return r;
 }
-async function page(e, fresh) {
+async function page(e, v) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match('./');
-  if (hit && !fresh) {
+  if (hit && v && (await hit.clone().text()).slice(0, 4096).includes('content="' + v + '"')) return hit;
+  if (hit && !v) {
     e.waitUntil(fromNet(cache).catch(() => {}));
     return hit;
   }
@@ -42,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   const scope = new URL('./', self.location.href).pathname;
   if (!url.pathname.startsWith(scope)) return;
   const isPage = req.mode === 'navigate' || url.pathname === scope || url.pathname === scope + 'index.html';
-  if (isPage) { e.respondWith(page(e, url.searchParams.has('v'))); return; }
+  if (isPage) { e.respondWith(page(e, url.searchParams.get('v'))); return; }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
     if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return r;

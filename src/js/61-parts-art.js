@@ -593,6 +593,19 @@ function drawStar(c, x, y, t) {
   c.restore();
 }
 // флаг: полотнище колышется, если передано время t
+// флажок-чекпойнт: треугольный, синий; пройденный — зелёный
+function drawCheck(c, x, y, t, on) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.16, -0.03, 0.32, 0.1, 0.03); c.fillStyle = '#7E8691'; c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.022; c.stroke();
+  const wv = (u) => (t == null ? 0.03 * Math.sin(u * 5) : 0.07 * u * Math.sin(u * 5 - t * 5));
+  c.beginPath();
+  for (let k = 0; k <= 8; k++) { const u = k / 8; c.lineTo(0.04 + u * 1.05, 2.55 - u * 0.36 + wv(u)); }
+  for (let k = 8; k >= 0; k--) { const u = k / 8; c.lineTo(0.04 + u * 1.05, 1.83 + u * 0.36 + wv(u)); }
+  c.closePath(); c.fillStyle = on ? '#2F9E5A' : '#3F87C4'; c.fill(); c.strokeStyle = on ? '#1D6B3B' : '#285E8E'; c.lineWidth = 0.03; c.lineJoin = 'round'; c.stroke();
+  rrect(c, -0.04, 0, 0.08, 2.62, 0.03); c.fillStyle = '#C5CAD1'; c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.02; c.stroke();
+  disc(c, 0, 2.67, 0.07, '#F2B630', '#A87410', 0.02);
+  c.restore();
+}
 function drawFlag(c, x, y, t) {
   c.save(); c.translate(x, y);
   rrect(c, -0.2, -0.03, 0.4, 0.12, 0.04); c.fillStyle = '#7E8691'; c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.025; c.stroke();

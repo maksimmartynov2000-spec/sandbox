@@ -65,7 +65,8 @@ function machineGeom(m) {
   return el;
 }
 
-function simCreate(lv, m, mode) {
+// opt.cp — начать с чекпойнта (номер в lv.cps) — в испытаниях
+function simCreate(lv, m, mode, opt) {
   const pl = planck;
   const g = lv.w === 3 ? PHYS.moonG : PHYS.g;   // на Луне тяжесть втрое слабее
   const world = new pl.World({ gravity: pl.Vec2(0, -g) });
@@ -270,7 +271,9 @@ function simCreate(lv, m, mode) {
 
   // машинка: поднимаем так, чтобы самая нижняя точка была чуть над землёй
   const box = machineBox(m);
-  const X0 = 0;
+  S.cpFrom = opt && opt.cp != null ? opt.cp : -1;
+  S.cp = S.cpFrom;   // последний пройденный чекпойнт
+  const X0 = S.cp >= 0 ? lv.cps[S.cp] : 0;
   let gmax = -Infinity;
   for (let x = X0 + box.x0; x <= X0 + box.x1 + 0.001; x += 0.25) { const g = groundAt(tr, x); if (g !== null) gmax = Math.max(gmax, g); }
   const Y0 = (gmax === -Infinity ? 0 : gmax) + 0.03 - box.y0;
@@ -506,7 +509,8 @@ function simCreate(lv, m, mode) {
   }
   S.mass = S.bodies.reduce((a, b) => a + b.body.getMass(), 0) + S.wheels.concat(S.skis, S.legs).reduce((a, w) => a + w.body.getMass(), 0);
   // Луна: сильный удар (скачок скорости кабины за шаг больше PHYS.crashDv) — машинка разбилась; пружины и ноги смягчают (в simStep)
-  S.charge = S.chargeMax;
+  S.charge = S.chargeMax; S.fuel0 = S.fuel;
+  S.left = lv.allow ? lv.allow[0] : null;   // бесконечная трасса: секунд до конца
   S.zone = lv.zone || null;
   S.cabLP = pl.Vec2(m.cab[0] + 0.5, m.cab[1] + 0.5);
   S.cabPos = () => S.cab.getWorldPoint(S.cabLP);
@@ -858,7 +862,7 @@ function simStep(S, inp) {
   for (const k of S.gems) if (!k.got && S.state === 'run' && touchesPoint(S, k.x, k.y)) { k.got = true; S.events.push('gem'); }
   for (const k of S.chargers) if (S.state === 'run' && S.charge < S.chargeMax - 0.3 && touchesPoint(S, k.x, k.y)) { S.charge = S.chargeMax; S.events.push('charge'); }
 
-  const c = S.cabPos();
+  const c = S.cabPos(), lv0 = S.lv;
   if (S.tr.lakes.length) { const wy = waterAt(S.tr, c.x); S.wet = wy !== null && c.y < wy - 0.3 ? S.wet + DT : 0; }
   // стекло на прицепе бьётся от тряски платформы: скачки её вертикальной скорости за 3 шага в сумме больше PHYS.trailer.jolt.
   // Колёса прицепа на пружинах тряску гасят (так стекло считается по платформе, а не по случайным подскокам самого стекла)
@@ -869,6 +873,7 @@ function simStep(S, inp) {
     const j = sec.jh[0] + (sec.jh[1] || 0) + (sec.jh[2] || 0);
     if (S.state === 'run') { S.joltMax = Math.max(S.joltMax || 0, j); if (j > PHYS.trailer.jolt && !S.broke) { S.broke = true; S.brokeAt = sec.glass.getPosition().clone(); } }
   }
+  if (lv0.cps && S.state === 'run') cpStep(S, c);
   if (S.state === 'run') {
     if (c.x > S.best + 0.25) { S.best = c.x; S.bestT = S.t; }
     const lv = S.lv;
@@ -888,7 +893,8 @@ function simStep(S, inp) {
     else win = c.x >= S.flagX && (S.lv.w < 2 || nearGround(S, c));   // во втором и третьем мире пролететь высоко над флагом мало — надо приземлиться
     if (lv.time && S.t > lv.time) win = false;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
-    else if (c.y < S.tr.killY) fail(S, 'Машинка упала');
+    else if (c.y < (lv.cps ? killAt(S, c.x) : S.tr.killY)) fail(S, 'Машинка упала');
+    else if (S.left !== null && S.left <= 0) fail(S, 'Время вышло');
     else if (S.crash) fail(S, 'Слишком жёсткий удар — машинка разбилась');
     else if (S.metHit) fail(S, 'Метеорит попал в кабину');
     else if (S.pressHit) fail(S, 'Пресс опустился на машинку');
@@ -1334,11 +1340,30 @@ function trailerRear(S) {
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
+// испытания: проехали чекпойнт — ракеты, баки и батареи снова полные, на бесконечной трассе прибавилось время
+function cpStep(S, c) {
+  if (S.left !== null) S.left -= DT;
+  const cps = S.lv.cps;
+  while (S.cp + 1 < cps.length && c.x >= cps[S.cp + 1]) {
+    S.cp++; S.events.push('cp');
+    for (const r of S.rockets) r.fuel = PHYS.rocketFuel;
+    S.fuel = Math.max(S.fuel, S.fuel0); S.charge = S.chargeMax;
+    if (S.left !== null) S.left += S.lv.allow[S.cp + 1] || 0;
+  }
+}
+// на длинной трассе «упала» считается от земли рядом, а не от самой низкой точки всей трассы
+function killAt(S, x) {
+  let lo = Infinity;
+  for (let d = -24; d <= 24; d += 4) { const g = groundAt(S.tr, x + d); if (g !== null) lo = Math.min(lo, g); }
+  return lo === Infinity ? S.tr.killY : lo - 8;
+}
 function fail(S, why) { S.state = 'fail'; S.why = why; S.endT = S.t; S.events.push('fail'); }
 
 // Итог заезда: какие звёзды заработаны
 function simStars(S) {
   const won = S.state === 'win' || S.state === 'won';
+  // испытание: доехал, без чекпойнтов, быстрее времени (S.t0 — сколько секунд прошло до продолжения с чекпойнта)
+  if (S.lv.trial) return { goal: won, budget: won && S.cpFrom < 0, pick: won && (S.t0 || 0) + S.endT <= S.lv.limT };
   return { goal: won, budget: won && mCount(S.m) <= S.lv.lim, pick: won && (!S.lv.star || S.picked) };
 }
 

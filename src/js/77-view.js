@@ -34,6 +34,7 @@ function camBuild() {
   const r = viewRect(), W = G.grid.W, H = G.grid.H, land = VW > VH;
   if (G.preview) {
     const tr = G.tr || (G.tr = buildTrack(curLv().tr));
+    if (longTrack()) return camLong(r, tr);
     const x0 = -4, x1 = tr.endX + 10, y0 = Math.min(tr.lo, 0) - 1.5, y1 = Math.max(tr.hi, BUILD_Y + H) + 4;
     const s = Math.min(r.w / (x1 - x0), r.h / (y1 - y0));
     return { s, ox: r.x + (r.w - (x1 - x0) * s) / 2 - x0 * s, oy: r.y + r.h - (r.h - (y1 - y0) * s) / 2 + y0 * s };
@@ -46,6 +47,16 @@ function camBuild() {
   return { s, ox: gx, oy: gy + BUILD_Y * s };
 }
 const curLv = () => (G.sbx ? G.sbxLv : G.lv);
+const longTrack = () => !G.sbx && !!G.lv.trial;
+// «Вся трасса» испытания: она слишком длинная, чтобы поместиться целиком, — её листают пальцем (G.pvx — что посередине)
+function camLong(r, tr) {
+  const s = clamp(r.w / 60, 8, 22), half = r.w / s / 2;
+  G.pvx = clamp(G.pvx == null ? half - 4 : G.pvx, half - 6, Math.max(half - 6, tr.endX + 12 - half));
+  let g = 0, n = 0;
+  for (let k = -3; k <= 3; k++) { const y = groundAt(tr, G.pvx + k * half / 4); if (y !== null) { g += y; n++; } }
+  g = n ? g / n : 0;
+  return { s, ox: r.x + r.w / 2 - G.pvx * s, oy: r.y + r.h * 0.6 + (g + 1) * s };
+}
 function toScreen(cam, x, y) { return [cam.ox + x * cam.s, cam.oy - y * cam.s]; }
 function toWorld(cam, sx, sy) { return [(sx - cam.ox) / cam.s, (cam.oy - sy) / cam.s]; }
 function setCam(c, cam) { c.setTransform(cam.s * DPR, 0, 0, -cam.s * DPR, cam.ox * DPR, cam.oy * DPR); }
@@ -73,10 +84,10 @@ const FLY_HOLD = 0.7, FLY_ZOOM = 0.9;   // секунд: постоять у ф�
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function flyStart() {
-  if (!G || window.__noFly || reduceMotion()) return false;
+  if (!G || window.__noFly || reduceMotion() || (!G.sbx && G.lv.endless)) return false;
   const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
   const x1 = lv.flag != null ? lv.flag : tr.endX + 3, x0 = G.grid.W / 2;
-  const pan = clamp((x1 - x0) / 16, 1.4, 4.2);   // длинная трасса — дольше, но не утомительно
+  const pan = longTrack() ? clamp((x1 - x0) / 40, 4.2, 12) : clamp((x1 - x0) / 16, 1.4, 4.2);   // длинная трасса — дольше, но не утомительно
   G.fly = { t0: performance.now(), x0, x1, pan, dur: FLY_HOLD + pan + FLY_ZOOM };
   G.dirty = true;
   return true;
@@ -149,11 +160,24 @@ function drawParty(cam, now) {
   c.restore();
 }
 
+// длинная трасса уходит вверх и вниз на десятки метров — дальний план держится у её средней высоты (сглажено по 160 м), а не у нуля
+const BACKY = new WeakMap();
+function backY(tr, x) {
+  let H = BACKY.get(tr);
+  if (!H) {
+    const g = [], N = Math.ceil(tr.endX / 10) + 1; let last = 0;
+    for (let k = 0; k <= N; k++) { const y = groundAt(tr, k * 10); if (y !== null) last = y; g.push(last); }
+    H = g.map((_, k) => { let a = 0; for (let j = -8; j <= 8; j++) a += g[clamp(k + j, 0, N)]; return a / 17; });
+    BACKY.set(tr, H);
+  }
+  const u = clamp(x / 10, 0, H.length - 1.001), k = Math.floor(u);
+  return H[k] + (H[k + 1] - H[k]) * (u - k);
+}
 function drawScene(cam, t) {
   const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4, w5 = lv.w === 5;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
-  const base = cam.oy - 0.5 * cam.s;
+  const base = cam.oy - (0.5 + (lv.trial ? backY(G.tr || (G.tr = buildTrack(lv.tr)), (VW / 2 - cam.ox) / cam.s) : 0)) * cam.s;
   if (w3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
     c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
@@ -192,7 +216,7 @@ function drawScene(cam, t) {
   }
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  const tr = G.tr || (G.tr = buildTrack(lv.tr));
+  let tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
   if (!G.sbx && G.mode === 'auto') {
     // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
@@ -208,14 +232,30 @@ function drawScene(cam, t) {
     for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
+  if (longTrack()) tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
   drawWinds(c, tr, t);
-  drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1 });
+  drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1, y0: (cam.oy - VH) / cam.s - 1 });
   drawMoonStatic(c, tr, t);
   drawFactoryStatic(c, tr, t);
   drawLabStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
-  drawFlag(c, flagX, groundAt(tr, flagX) || 0, G.phase === 'run' && !reduceMotion() ? t : null);
+  const ft = G.phase === 'run' && !reduceMotion() ? t : null, fy = groundAt(G.tr, flagX) || 0;
+  (lv.cps || []).forEach((x, k) => { if (Math.abs(x - (VW / 2 - cam.ox) / cam.s) < VW / cam.s) drawCheck(c, x, groundAt(G.tr, x) || 0, ft, G.phase === 'run' && k <= G.S.cp); });
+  drawFlag(c, flagX, fy, ft);
   return { tr, flagX };
+}
+
+// длинная трасса: рисуем только то, что рядом с экраном (x0…x1). Участок пересчитывается раз в 30 м
+function trackPart(tr, x0, x1) {
+  const a = Math.floor((x0 - 30) / 30) * 30, b = Math.ceil((x1 + 30) / 30) * 30, P = G.part;
+  if (P && P.of === tr && P.a === a && P.b === b) return P.tr;
+  const out = Object.assign({}, tr);
+  for (const k in tr) if (Array.isArray(tr[k]) && k !== 'segs' && k !== 'tops') out[k] = tr[k].filter((e) => !Array.isArray(e) || typeof e[0] !== 'number' || (e[0] >= a - 90 && e[0] <= b));   // механизмы короче 90 м
+  const cut = (s) => { let i = 0, j = s.length - 1; while (i < j && s[i + 1][0] < a) i++; while (j > i && s[j - 1][0] > b) j--; return s.slice(i, j + 1); };
+  out.segs = tr.segs.map(cut).filter((s) => s.length > 1 && s[s.length - 1][0] >= a && s[0][0] <= b);
+  out.tops = tr.tops.map(cut).filter((s) => s.length > 1 && s[s.length - 1][0] >= a && s[0][0] <= b);
+  G.part = { of: tr, a, b, tr: out };
+  return out;
 }
 
 function render(now) {
@@ -299,7 +339,7 @@ function render(now) {
   // заезд
   const S = G.S;
   const cam = camRun();
-  drawScene(cam, t);
+  const trp = drawScene(cam, t).tr;
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
   for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
   for (const w of S.walls) if (w.body) drawWall(c, w.x + 0.22, w.y + w.h / 2, w.h);
@@ -325,17 +365,18 @@ function render(now) {
   if (G.ghost) drawGhost(c, S, G.ghost);
   if (!reduceMotion()) { if (!G.fx || G.fx.S !== S) G.fx = { S, ps: [], t: S.t, w: [] }; fxStep(G.fx, S); drawFx(c, G.fx); }
   drawSim(c, S, { noSki: true });
-  drawSnow(c, S.tr);
+  drawSnow(c, trp);
   drawSkis(c, S);
-  drawLakes(c, S.tr, S.t);
+  drawLakes(c, trp, S.t);
   for (const a of S.avs) if (a.front !== null) drawAvalanche(c, S.tr, a.x0, a.front, S.t);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
-  drawShade(c, S.tr);
+  drawShade(c, trp);
   if (G.party) drawParty(cam, now);
 }
 
 // уровень на время: в шапке — сколько секунд осталось; с двигателями — сколько топлива
 function runTimer(S) {
+  if (S.lv.trial) { runTrial(S); return; }
   const left = S.lv.time ? Math.max(0, S.lv.time - (S.state === 'run' ? S.t : S.endT)) : null;
   const parts = [];
   if (left !== null) parts.push(`Осталось ${left.toFixed(1)} с из ${S.lv.time}`);
@@ -345,6 +386,16 @@ function runTimer(S) {
   const el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
   el.classList.toggle('hurry', S.state === 'run' && left !== null && left < 3);
+}
+// испытание: сколько прошло и который флажок; бесконечная трасса: сколько осталось и сколько проехали
+function runTrial(S) {
+  const lv = S.lv, parts = [];
+  if (lv.endless) parts.push(`Осталось ${Math.max(0, S.left).toFixed(1)} с`, `${runMeters(S)} м`);
+  else { parts.push(`${(S.t0 + (S.state === 'run' ? S.t : S.endT)).toFixed(1)} с из ${lv.limT}`, `Флажки ${S.cp + 1} из ${lv.cps.length}`); }
+  if (S.jets.length) parts.push(`Топливо ${S.fuel.toFixed(1)} с`);
+  const txt = parts.join(' · '), el = $('#gTask');
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('hurry', S.state === 'run' && lv.endless && S.left < 4);
 }
 function loop() {
   if (!G) return;
@@ -362,12 +413,13 @@ function loop() {
         if (ev === 'star') sfx('star');
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
+        else if (ev === 'cp') { sfx('gem'); toast(S.lv.endless ? `Флажок! +${Math.round(S.lv.allow[S.cp + 1] || 0)} с` : 'Флажок!', 1300); const b = $('#gCp'); if (b) b.hidden = false; }
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
         else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash' || ev === 'rock' || ev === 'geyser' || ev === 'avalanche' || ev === 'winch' || ev === 'fuel' || ev === 'gem' || ev === 'meteor' || ev === 'quake' || ev === 'door') sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.jetOn && S.state === 'run' && S.jets.length > 0) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
-      if ((S.lv.time && !G.sbx) || S.jets.length || (S.gems && S.gems.length)) runTimer(S);
+      if ((S.lv.time && !G.sbx) || S.lv.trial || S.jets.length || (S.gems && S.gems.length)) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {
@@ -470,6 +522,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (!G || G.phase !== 'build') return;
   sndUnlock(); UI.touchAt = Date.now();
   if (G.fly) { flyEnd(); return; }
+  if (G.preview && longTrack()) { G.pvd = { id: e.pointerId, x: e.clientX, at: G.pvx, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } return; }
   if (G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ }
   const p = gridPt(e);
@@ -481,6 +534,17 @@ cv.addEventListener('pointerdown', (e) => {
   } else if (G.tool === 'erase') { G.drag = { erase: true, any: eraseAt(p, true), id: e.pointerId }; }
   else G.drag = { tap: p, id: e.pointerId };
   G.dirty = true;
+});
+// листание длинной трассы; касание без движения — обратно к мастерской
+cv.addEventListener('pointermove', (e) => {
+  if (!G || !G.pvd || G.pvd.id !== e.pointerId) return;
+  const d = e.clientX - G.pvd.x; if (Math.abs(d) > 6) G.pvd.moved = true;
+  if (G.pvd.moved) { G.pvx = G.pvd.at - d * 1.5 / G.camB.s; G.dirty = true; }
+});
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => {
+  if (!G || !G.pvd || G.pvd.id !== e.pointerId) return;
+  const tap = !G.pvd.moved && ev === 'pointerup'; G.pvd = null;
+  if (tap && G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; }
 });
 cv.addEventListener('pointermove', (e) => {
   if (!G || !G.drag || G.drag.id !== e.pointerId) return;

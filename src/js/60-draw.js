@@ -362,7 +362,7 @@ function drawCaves(c, tr) {
 // --- земля ---
 function drawTrack(c, tr, o) {
   o = o || {};
-  const deep = tr.lo - PIT - 5;
+  const deep = Math.min(tr.lo - PIT - 5, o.y0 == null ? 0 : o.y0);
   for (const s of tr.segs) {
     c.beginPath(); c.moveTo(s[0][0], deep);
     for (const p of s) c.lineTo(p[0], p[1]);

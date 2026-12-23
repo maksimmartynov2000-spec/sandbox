@@ -1,7 +1,7 @@
 // ===================== «Сохранить прогресс»: файл со всем прогрессом =====================
 // Нужен, чтобы перейти на другое устройство или вернуть игру после удаления с экрана «Домой» (вместе с ней пропадает и её хранилище).
 // Файл — JSON (расширение .txt: его понимают и «Файлы», и мессенджеры):
-//   { app: 'sandbox', v: 1, ver, date, prog, last, seen, m: { 'drive:1': машинка }, sbx, g: { 'drive:1': призрак } }
+//   { app: 'sandbox', v: 1, ver, date, prog, last, seen, m: { 'drive:1': машинка }, sbx, g: { 'drive:1': призрак }, e: { 1: рекорд бесконечной трассы мира, м } }
 // Загрузка только добавляет: звёзды объединяются, машинки ставятся на уровни, где своей ещё нет, рекорд — если он быстрее.
 // Файл мог прийти откуда угодно, поэтому каждое поле проверяется (saveRead), и неизвестное отбрасывается.
 const SAVE_MAX = 8e6;
@@ -12,12 +12,13 @@ function saveData() {
     const x = store.get('m:' + k + ':' + i, null); if (x && x.parts && x.parts.length) m[k + ':' + i] = x;
     const y = ghostGet(k, i); if (y) g[k + ':' + i] = y;
   }
-  return { app: 'sandbox', v: 1, ver: +VER || 0, date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, sbx: sbxGet(), g };
+  for (const W of WORLDS) { const x = store.get('m:endless:' + W.w, null); if (x && x.parts && x.parts.length) m['endless:' + W.w] = x; }
+  return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, sbx: sbxGet(), g };
 }
 
 // игра пустая (новое устройство или игру удаляли) — сохранять нечего, нужна загрузка
 function saveEmpty() {
-  if (PROG_KEYS.some((k) => starTotal(k))) return false;
+  if (PROG_KEYS.some((k) => starTotal(k)) || WORLDS.some((W) => runBest(W.w))) return false;
   const s = sbxGet(); if (s.machines.length || s.tracks.length || s.cur.m.parts.length) return false;
   try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(KEY + 'm:') && ((store.get(localStorage.key(i).slice(KEY.length), null) || {}).parts || []).length) return false; } catch (e) { /* нет хранилища */ }
   return true;
@@ -84,6 +85,14 @@ function saveRead(text) {
       }
     }
   }
+  // бесконечные трассы: своя машинка остаётся, рекорд — больший
+  const run = Object.assign({}, store.get('endless', {})); let rn = false;
+  for (const { w } of WORLDS) {
+    const id = 'endless:' + w, old = store.get('m:' + id, null), m = gm[id] && cleanMachine(gm[id], levelGrid(trialGrid(w))), v = src(d.e)[w];
+    if (m && m.parts.length && !(old && old.parts && old.parts.length)) { r.set['m:' + id] = m; r.mach++; }
+    if (Number.isInteger(v) && v > runBest(w) && v < 1e5) { run[w] = v; rn = true; r.recs++; }
+  }
+  if (rn) r.set.endless = run;
   if (fresh.length) r.set.gidx = fresh.concat(idx);
   // песочница: сохранённые машинки и свои трассы
   const s = src(d.sbx), cur = sbxGet(), ids = {};
@@ -112,7 +121,7 @@ function saveRead(text) {
   // мелочи, которые не считаем: закрытые подсказки и место для «Продолжить»
   if (Object.keys(r.set).length) {
     const seen = Object.assign({}, store.get('seen', {})); let sn = false;
-    for (const k of Object.keys(src(d.seen))) if (/^(drive|auto)\d?:?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
+    for (const k of Object.keys(src(d.seen))) if (/^((drive|auto)\d?|trial|endless):?\d{1,3}$/.test(k) && !seen[k]) { seen[k] = 1; sn = true; }
     if (sn) r.set.seen = seen;
     const l = src(d.last); if (!store.get('last', null) && PROG_KEYS.includes(l.k) && LEVELS[l.k][l.i - 1]) r.set.last = { k: l.k, i: l.i };
   }
@@ -191,7 +200,7 @@ function renderSave() {
     if (rd.newer) { rd = null; return say('<p class="muted">Файл сохранён в более новой версии. Сначала обновите игру.</p>'); }
     const from = rd.date ? ` от ${dayTxt(rd.date)}` : '';
     if (!rd.any) return say(`<p class="muted">В файле${from} нет ничего нового: всё это у вас уже есть.</p>`);
-    const li = [['Звёзды', rd.stars], ['Машинки на уровнях', rd.mach], ['Машинки в песочнице', rd.own], ['Свои трассы', rd.tracks], ['Рекорды с призраком', rd.recs]].filter((x) => x[1]).map((x) => `<li><span>${x[0]}</span><b>+${x[1]}</b></li>`).join('');
+    const li = [['Звёзды', rd.stars], ['Машинки уровней', rd.mach], ['Машинки в песочнице', rd.own], ['Свои трассы', rd.tracks], ['Рекорды', rd.recs]].filter((x) => x[1]).map((x) => `<li><span>${x[0]}</span><b>+${x[1]}</b></li>`).join('');
     say(`<p>Из файла${from} добавится:</p><ul class="svl">${li}</ul>${none ? '' : '<p class="muted">Ваши машинки останутся как есть, ничего не сотрётся.</p>'}`, true);
   });
 }

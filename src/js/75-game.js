@@ -110,6 +110,7 @@ for (const w in WX) { Object.assign(WHY_TIP, WX[w].why); Object.assign(WHY_AUTO,
 const whyTip = (S) => (S.mode === 'auto' && WHY_AUTO[S.why]) || WHY_TIP[S.why] || '';
 
 function gameStart(o) {
+  if (G) cancelAnimationFrame(G.raf);   // «Дальше» открывает уровень поверх прежнего: без этого кадр рисовался бы дважды, трижды…
   G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
   show('game');
   buildPalette();

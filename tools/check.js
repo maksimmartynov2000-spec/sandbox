@@ -155,6 +155,14 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.click('[data-g="next"]');
       await page.waitForTimeout(150);
       ok(await page.evaluate(() => window.__app.game().lv.i) === 2, `${L}: «Дальше» — уровень 2`);
+      // уровни подряд без выхода в меню: кадр рисуется один раз, а не по разу за каждый открытый уровень
+      const per = await page.evaluate(async () => {
+        for (let i = 3; i < 9; i++) openLevel('drive', i); openLevel('drive', 2);
+        const R = window.requestAnimationFrame; let n = 0, f = 0; window.requestAnimationFrame = (q) => { n++; return R.call(window, q); };
+        await new Promise((q) => { const t = () => { if (++f < 12) R.call(window, t); else q(); }; R.call(window, t); });
+        window.requestAnimationFrame = R; return n / f;
+      });
+      ok(per > 0.5 && per < 1.3, `${L}: после нескольких уровней подряд кадр рисуется один раз (${per.toFixed(1)})`);
       ok(await nparts(page) > 0, `${L}: на новом уровне — машинка с прошлого`);
 
       // мастерская всех уровней обоих режимов и всех миров

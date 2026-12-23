@@ -8,7 +8,10 @@
 //   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
 //   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js); btk:savedN — сколько звёзд тогда было
 //   btk:endless         — рекорды бесконечных трасс, метры: { 1: 342, … } (номер мира); машинка — btk:m:endless:<мир>, испытаний — btk:m:trial:<N>
-//   btk:theme, btk:sound
+//   btk:garage          — свои машинки: [{ id, n, m, w, at }] (73-garage.js)
+//   btk:skin            — выбранные раскраска и наряд водителя: { p, h }; btk:stat — счётчики заездов, btk:ach — достижения, btk:rwSeen — что из наград уже видели (72-rewards.js)
+//   btk:tut             — обучение на первом уровне пройдено или пропущено (74-tutor.js)
+//   btk:theme, btk:sound, btk:music
 const KEY = 'btk:';
 const store = {
   get(k, def) { try { const v = localStorage.getItem(KEY + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
@@ -32,6 +35,7 @@ function saveStars(mode, i, st) {
 const runBest = (w) => { const v = (store.get('endless', {}) || {})[w]; return Number.isInteger(v) && v > 0 ? v : 0; };
 function saveRun(w, m) { const old = runBest(w); if (m <= old) return null; const d = store.get('endless', {}) || {}; d[w] = m; store.set('endless', d); return old; }
 function starTotal(mode) { const p = progGet()[mode]; let n = 0; for (const k in p) n += p[k].reduce((a, b) => a + b, 0); return n; }
+const allStars = () => { const p = progGet(); let n = 0; for (const r of PROG_KEYS) for (const i in p[r]) for (const v of p[r][i]) n += v; return n; };
 function levelOpen(mode, i) { return i === 1 || mode === 'trial' || starsOf(mode, i - 1)[0] === 1; }
 
 // ---------- «Продолжить» ----------

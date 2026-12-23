@@ -10,6 +10,12 @@ const ICO = {
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   redo: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>',
+  redo2: '<svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" class="f"/><rect x="14" y="5" width="4" height="14" rx="1.2" class="f"/></svg>',
+  garage: '<svg viewBox="0 0 24 24"><path d="M3 20V9.5L12 4l9 5.5V20"/><path d="M7 20v-7.5h10V20M7 16h10"/></svg>',
+  medal: '<svg viewBox="0 0 24 24"><path d="M8 3l2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="6"/><path d="M12 12.2l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" class="f"/></svg>',
+  vol: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  mute: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
   save: '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" class="f"/></svg>',
@@ -61,35 +67,14 @@ function closeSheet() { $('#sheet').hidden = true; $('#veil').hidden = true; UI.
 
 // ---------- экраны меню ----------
 function show(view) {
+  if (UI.view !== view) { clearTimeout(toastTm); $('#toast').hidden = true; $('#toast').classList.remove('on'); }   // надпись прошлого экрана на новый не едет
   UI.view = view;
   const game = view === 'game';
   $('#game').hidden = !game; $('#app').hidden = game;
   document.body.classList.toggle('in-game', game);
+  $('#app').dataset.view = view;
+  homeStop();
   if (!game) { gameStop(); window.scrollTo(0, 0); }
-}
-function logoSvg() {
-  return `<svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="24" fill="#F2B630" stroke="#C68E17" stroke-width="4"/>
-  <path d="M60 24l31 18v36L60 96 29 78V42z" fill="#C5CAD1" stroke="#7D848E" stroke-width="3.5" stroke-linejoin="round"/>
-  <circle cx="48" cy="56" r="7" fill="#fff"/><circle cx="72" cy="56" r="7" fill="#fff"/><circle cx="49.5" cy="56.5" r="4" fill="#2B2D31"/><circle cx="73.5" cy="56.5" r="4" fill="#2B2D31"/>
-  <path d="M50 72q10 7 20 0" fill="none" stroke="#2B2D31" stroke-width="3.5" stroke-linecap="round"/></svg>`;
-}
-function renderHome() {
-  show('home');
-  const card = (mode) => {
-    const ks = WORLDS.map((W) => wkey(mode, W.w)), n = ks.reduce((a, k) => a + LEVELS[k].length, 0), st = ks.reduce((a, k) => a + starTotal(k), 0);   // все миры
-    return `<button type="button" class="mcard" data-act="mode" data-m="${mode}">
-      <span class="mc-ico">${mode === 'drive' ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10 12.5l-6.5 2M14 12.5l6.5 2"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9.5" cy="13" r="1.3" class="f"/><circle cx="14.5" cy="13" r="1.3" class="f"/></svg>'}</span>
-      <span class="mc-t"><b>${MODES[mode].name}</b></span>
-      <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
-  };
-  $('#app').innerHTML = `<div class="home">
-    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span>${saveBadge()}</button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
-    <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
-    ${contBtn()}
-    <div class="mcards">${card('drive')}${card('auto')}
-      <button type="button" class="mcard" data-act="trials"><span class="mc-ico">${ICO.flag}</span><span class="mc-t"><b>Испытания</b></span>
-        <span class="mc-s">${starSvg(true)}<b>${starTotal('trial')}</b><small>из ${LEVELS.trial.length * 3}</small></span></button>
-    </div></div>`;
 }
 // «Продолжить» — сразу в мастерскую последнего уровня (или следующего, если он пройден)
 function contBtn() {
@@ -105,16 +90,16 @@ function renderWorlds(mode, from) {   // from — мир, из списка ко
   if (!tl) UI.base = mode;
   show('worlds');
   const card = (W) => {
-    const k = wkey(mode, W.w), n = tl ? trialsOf(W.w).length : LEVELS[k].length;
+    const k = wkey(mode, W.w), n = tl ? trialsOf(W.w).length : LEVELS[k].length, st = tl ? trialStars(W.w) : starTotal(k);
     return `<button type="button" class="mcard wcard w${W.w}" data-act="${tl ? 'trialw' : 'world'}" data-${tl ? `w="${W.w}"` : `k="${k}"`}>
-      <span class="mc-ico">${worldIco(W)}</span>
-      <span class="mc-t"><small>Мир ${W.w}</small><b>${W.name}</b><small>${W.sub}</small></span>
-      <span class="mc-s">${starSvg(true)}<b>${tl ? trialStars(W.w) : starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
+      <span class="wpic"><canvas data-wp="${W.w}" aria-hidden="true"></canvas><span class="mc-ico">${worldIco(W)}</span></span>
+      <span class="mc-t"><small>Мир ${W.w}</small><b>${W.name}</b><small>${W.sub}</small>
+      <span class="wst">${starSvg(true)}<b>${st}</b> из ${n * 3}</span>${bar(st, n * 3)}</span></button>`;
   };
   $('#app').innerHTML = `<div class="levels">
     <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>${MODES[mode].name}</h2>${tl ? `<span class="hs">${starSvg(true)} ${starTotal('trial')}</span>` : '<span></span>'}</header>
     <div class="mcards">${WORLDS.map(card).join('')}</div></div>`;
-  scrollIn(from && $('.wcard.w' + from));
+  scrollIn(from && $('.wcard.w' + from)); drawWpics();
 }
 // показать место в длинном списке, если оно ниже экрана
 function scrollIn(el) { const r = el && el.getBoundingClientRect(); if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2); }
@@ -161,16 +146,18 @@ function renderSettings() {
   sheet(`<h3>Настройки</h3>
     <div class="set-row"><span>Тема</span><div class="seg">${[['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([k, t]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${th === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Звук</span><div class="seg">${[['1', 'Включён'], ['0', 'Выключен']].map(([k, t]) => `<button type="button" data-act="sound" data-v="${k}" aria-pressed="${String(SND.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
+    <div class="set-row"><span>Музыка</span><div class="seg">${[['1', 'Включена'], ['0', 'Выключена']].map(([k, t]) => `<button type="button" data-act="music" data-v="${k}" aria-pressed="${(MUS.on ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Призрак лучшего заезда</span><div class="seg">${[['1', 'Показывать'], ['0', 'Нет']].map(([k, t]) => `<button type="button" data-act="ghost" data-v="${k}" aria-pressed="${(ghostOn() ? '1' : '0') === k}">${t}</button>`).join('')}</div></div>
     <div class="set-row"><span>Прогресс</span><div class="set-b"><button type="button" class="btn ghost sm" data-act="save">Сохранить или загрузить</button><button type="button" class="btn ghost sm danger" data-act="reset">Сбросить звёзды</button></div></div>
     <p class="ver">Версия ${esc(VER || '—')}</p>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Готово</button></div>`, (act, b) => {
     if (act === 'theme') { store.set('theme', b.dataset.v); applyTheme(b.dataset.v); renderSettings(); }
-    else if (act === 'sound') { SND.on = b.dataset.v === '1'; store.set('sound', SND.on); if (!SND.on) sndStop(); renderSettings(); }
+    else if (act === 'sound') { setSound(b.dataset.v === '1'); renderSettings(); }
+    else if (act === 'music') { setMusic(b.dataset.v === '1'); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
     else if (act === 'save') renderSave();
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); ghostClearAll(); skinApply(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });
@@ -215,6 +202,10 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'cont') { const r = resumeAt(); if (r) openLevel(r.k, r.i); }
   else if (a === 'home') renderHome();
   else if (a === 'settings') renderSettings();
+  else if (a === 'rewards') renderRewards(b.dataset.t, null);
+  else if (a === 'rwtab') renderRewards(b.dataset.t);
+  else if (a === 'rwpick') rwPick(b.dataset.k, b.dataset.id);
+  else if (a === 'rwback') { const f = UI.rwFrom; if (!f) renderHome(); else if (f[0] === 'trial' || f[0] === 'endless') renderTrials(f[2], f); else renderLevels(f[0], f[1]); }
   else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
   else if (a === 'trials') renderWorlds('trial', b.dataset.w);

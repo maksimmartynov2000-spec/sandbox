@@ -1,0 +1,3 @@
+// prof.js <мир>: сколько миллисекунд занимает шаг физики на бесконечной трассе
+const { G } = require('./lib.js'); const w = +process.argv[2]; const lv = G.endlessLv(w, 101), S = G.simCreate(lv, G.ENDLESS[w].m, 'drive'), c = G.refCtl(lv.ref); let n = 0, aw = 0; const t0 = process.hrtime.bigint(); while (S.state === 'run' && n < 6000) { G.simStep(S, c(S)); n++; } const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+let b = S.world.getBodyList(), k = 0, a = 0, by = {}; for (; b; b = b.getNext()) { k++; if (b.isDynamic()) { by.dyn = (by.dyn || 0) + 1; if (b.isAwake()) a++; } } console.log('мир', w, 'мс на шаг', (ms / n).toFixed(3), 'тел', k, 'динамических', by.dyn, 'не спят', a, 'шарниров', S.world.getJointCount());

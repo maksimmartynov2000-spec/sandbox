@@ -80,6 +80,46 @@ function removePart(m, part) {
   }
 }
 
+// Перенести деталь на [dx, dy] клеток (q — 'cab' или деталь машинки m). Колесо едет вместе с мотором.
+// Прежняя машинка не меняется: { ok, why, m — новая машинка, q — деталь на новом месте }.
+function movePart(m, q, dx, dy, grid) {
+  const out = { cab: m.cab.slice(), parts: m.parts.slice() }, sh = (p) => [p[0] + dx, p[1] + dy];
+  if (q === 'cab') {
+    const c = sh(m.cab);
+    if (c[0] < 0 || c[1] < 0 || c[0] >= grid.W || c[1] >= grid.H) return { ok: false, why: 'За пределами сетки' };
+    if (m.parts.some((x) => x.c && sameNode(x.c, c))) return { ok: false, why: 'Здесь пластина' };
+    out.cab = c;
+    return { ok: true, m: out, q: { c } };
+  }
+  const i = out.parts.indexOf(q);
+  if (i < 0 || q.tw != null) return { ok: false, why: 'Эта деталь не переносится' };
+  const mo = PARTS[q.t].slot === 'wheel' ? partAt(m, 'motor', q.p) : null;
+  const put = (x) => { const y = plain(x); for (const k of ['a', 'b', 'p', 'c']) if (y[k]) y[k] = sh(y[k]); return y; };
+  const nq = put(q);
+  out.parts = out.parts.filter((x) => x !== q && x !== mo);
+  for (const x of mo ? [nq, put(mo)] : [nq]) {
+    const r = canPlace(out, x, grid);
+    if (!r.ok) return r;
+    out.parts.push(x);
+  }
+  // деталь остаётся на своём месте в списке — порядок сборки не меняется
+  const rest = m.parts.filter((x) => x !== q && x !== mo), at = m.parts.slice(0, i).filter((x) => x !== mo).length;
+  out.parts = rest.slice(0, at).concat(mo ? [nq, put(mo)] : [nq], rest.slice(at));
+  return { ok: true, m: out, q: nq };
+}
+// Поставить готовую машинку («Гараж») на сетку другого уровня: сначала сдвинуть, чтобы поместилась, потом убрать лишнее.
+// { m, miss: { вид детали: сколько не встало } }
+function bringMachine(src, grid, allowed) {
+  let i0 = src.cab[0], i1 = src.cab[0] + 1, j0 = src.cab[1], j1 = src.cab[1] + 1;
+  for (const q of src.parts) for (const p of [q.a, q.b, q.p, q.c, q.c && [q.c[0] + 1, q.c[1] + 1]]) if (p) { i0 = Math.min(i0, p[0]); i1 = Math.max(i1, p[0]); j0 = Math.min(j0, p[1]); j1 = Math.max(j1, p[1]); }
+  const fit = (a, b, n) => (a < 0 ? -a : b > n ? Math.max(-a, n - b) : 0), dx = fit(i0, i1, grid.W), dy = fit(j0, j1, grid.H);
+  const sh = (p) => [p[0] + dx, p[1] + dy];
+  const m = fitMachine({ cab: sh(src.cab), parts: src.parts.map((q) => { const y = plain(q); for (const k of ['a', 'b', 'p', 'c']) if (y[k]) y[k] = sh(y[k]); return y; }) }, grid, allowed);
+  const miss = {}, n = (list, t) => list.filter((q) => q.t === t).length;
+  for (const t of new Set(src.parts.map((q) => q.t))) { const d = n(src.parts, t) - n(m.parts, t); if (d > 0) miss[t] = d; }
+  return { m, miss };
+}
+
 // Подогнать машинку под сетку уровня: убрать то, что вылезает, и детали, которых нет в уровне.
 function fitMachine(m, grid, allowed) {
   const out = { cab: m.cab.slice(), parts: [] };

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·1036424a">
+<meta name="app-build" content="2026-12-23·f83282e0">
 <meta name="app-version" content="23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -8819,6 +8819,7 @@ PARTS.cooler.x.draw = (c, x, y, q, o) => {
   drawDropIco(c, 0.03, 0, 0.13);
   c.restore();
 };
+PARTS.drill.x.icx = -0.3;   // значок — по центру палитры
 PARTS.drill.x.draw = (c, x, y, q, o) => {
   const e = xState(o, q), on = !!(e && e.on), t = o && o.t || 0, ph = on ? (t * 6) % 1 : 0.2;
   c.save(); c.translate(x, y);

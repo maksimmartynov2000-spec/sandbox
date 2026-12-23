@@ -143,6 +143,7 @@ PARTS.cooler.x.draw = (c, x, y, q, o) => {
   drawDropIco(c, 0.03, 0, 0.13);
   c.restore();
 };
+PARTS.drill.x.icx = -0.3;   // значок — по центру палитры
 PARTS.drill.x.draw = (c, x, y, q, o) => {
   const e = xState(o, q), on = !!(e && e.on), t = o && o.t || 0, ph = on ? (t * 6) % 1 : 0.2;
   c.save(); c.translate(x, y);

@@ -426,7 +426,8 @@ if (!only.length || only[0] === 'trial') {
   const won = (S) => S.state === 'won' || S.state === 'win', KS = ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'mag'];
   // эталон, у которого все нажатия сдвинуты на d метров
   const shift = (ref, d) => Object.assign({}, ref, Object.fromEntries(KS.filter((k) => Array.isArray(ref[k])).map((k) => [k, ref[k].map(([a, b]) => [a + d, b + d])])), ref.pop ? { pop: ref.pop.map((x) => x + d) } : {});
-  const run = (lv, m, ref, opt) => { const S = G.simCreate(lv, m, 'drive', opt), ctl = G.refCtl(ref); while (S.state === 'run' && S.t < (lv.endless ? 600 : 300)) G.simStep(S, ctl(S)); while (S.state === 'win') G.simStep(S, ctl(S)); return S; };
+  // opt.idle — сколько кадров машинка стоит на старте, прежде чем нажали «Газ» (игрок не обязан стартовать сразу)
+  const run = (lv, m, ref, opt) => { const S = G.simCreate(lv, m, 'drive', opt), ctl = G.refCtl(ref); for (let k = 0; opt && k < (opt.idle || 0); k++) G.simStep(S, { gas: 0 }); while (S.state === 'run' && S.t < (lv.endless ? 600 : 300)) G.simStep(S, ctl(S)); while (S.state === 'win') G.simStep(S, ctl(S)); return S; };
   const names = new Set();
   for (const lv of G.LEVELS.trial) {
     if (only[1] && +only[1] !== lv.w) continue;
@@ -441,6 +442,7 @@ if (!only.length || only[0] === 'trial') {
     ok(t <= lv.limT * 0.95 && t >= lv.limT * 0.7, tag + ': время третьей звезды — с запасом, но не слишком большим');
     ok(run(lv, m, lv.ref).endT === t, tag + ': повторяется один в один');
     for (const d of [-0.5, 0.5]) ok(won(run(lv, m, shift(lv.ref, d))), tag + `: нажатия на полметра ${d < 0 ? 'раньше' : 'позже'} — тоже проходит`);
+    for (const idle of [40, 80]) { const I = run(lv, m, lv.ref, { idle }); ok(won(I), tag + `: постояли на старте ${(idle / 60).toFixed(1)} с — тоже проходит (${I.state} ${I.why || ''} x=${I.cabPos().x.toFixed(0)})`); }
     lv.cps.forEach((x, cp) => {
       const C = run(lv, m, lv.ref, { cp }), sc = G.simStars(C);
       ok(sc.goal && !sc.budget, tag + `: с чекпойнта ${cp + 1} доезжает, звезда «без чекпойнтов» не даётся (${C.state} ${C.why || ''} x=${C.cabPos().x.toFixed(0)})`);

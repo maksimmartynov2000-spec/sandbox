@@ -488,8 +488,8 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
         await page.mouse.click(w * 0.6, h * 0.5); await page.waitForTimeout(60);
         ok(!(await page.evaluate(() => window.__app.game().preview)), `${L}: касание — обратно к мастерской`);
       }
-      // проехать эталоном до точки (или до конца заезда)
-      const ride = (x) => page.evaluate((x) => { const G = window.__app.game(), c = refCtl(G.lv.ref); let n = 0; while (G.S.state === 'run' && G.S.cabPos().x < x && n++ < 30000) { simStep(G.S, c(G.S)); ghostRec(G.S); } while (G.S.state === 'win' && n++ < 30000) simStep(G.S, { gas: 0 }); return [G.S.state, G.S.why, G.S.cp]; }, x);
+      // проехать эталоном до точки (или до конца заезда); btn — сначала нажать кнопку: сразу, без пауз, иначе на занятом компьютере машинка успевает постоять и эталон едет иначе
+      const ride = (x, btn) => page.evaluate(([x, btn]) => { if (btn) document.querySelector(btn).click(); const G = window.__app.game(), c = refCtl(G.lv.ref); let n = 0; while (G.S.state === 'run' && G.S.cabPos().x < x && n++ < 30000) { simStep(G.S, c(G.S)); ghostRec(G.S); } while (G.S.state === 'win' && n++ < 30000) simStep(G.S, { gas: 0 }); return [G.S.state, G.S.why, G.S.cp]; }, [x, btn]);
       await page.evaluate(() => { const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); G.dirty = true; });
       await page.click('[data-g="go"]'); await page.waitForTimeout(60);
       ok(!(await page.isVisible('#gCp')), `${L}: до первого флажка вернуться некуда`);
@@ -502,10 +502,10 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await layoutOk(page, L + ' испытание, проигрыш', w, h); await shot('7trial-fail');
       await page.click('#gRes [data-g="cp"]'); await page.waitForTimeout(60);
       ok(await page.evaluate((x) => { const G = window.__app.game(); return Math.abs(G.S.X0 - x) < 0.01 && G.S.t0 > 5 && !G.ghost; }, cp1), `${L}: продолжение — с флажка, часы идут дальше`);
-      const r1 = await ride(1e9); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+      const r1 = await ride(1e9, '#gCp'); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
       ok(r1[0] === 'won' && JSON.stringify(await page.evaluate(() => starsOf('trial', 1).slice(0, 2))) === '[1,0]', `${L}: доехал с флажка — звезда за финиш есть, «без флажков» нет (${r1})`);
       await layoutOk(page, L + ' испытание, итог', w, h);
-      await page.click('#gRes [data-g="again"]'); await page.waitForTimeout(60); await ride(1e9); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+      await ride(1e9, '#gRes [data-g="again"]'); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
       ok(JSON.stringify(await page.evaluate(() => starsOf('trial', 1))) === '[1,1,1]' && await page.evaluate(() => !!ghostGet('trial', 1)), `${L}: одним заездом — все три звезды и призрак`);
       await shot('7trial-won');
       await page.click('#gRes [data-g="next"]'); await page.waitForTimeout(80);

@@ -6,7 +6,7 @@ function drawLabBack(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
   c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
   // плитка
-  const t = 1.2 * s, ox = ((cam.ox * k) % t + t) % t;
+  const t = 1.2 * s, ox = ((-cam.ox * k) % t + t) % t;
   c.strokeStyle = THEME_COL.tile; c.lineWidth = 1;
   c.beginPath();
   for (let x = -ox; x < VW + t; x += t) { c.moveTo(x, 0); c.lineTo(x, base); }
@@ -16,9 +16,9 @@ function drawLabBack(c, cam, base) {
   c.fillStyle = THEME_COL.stripe; c.fillRect(0, base - 4.2 * s, VW, 0.35 * s);
   // шкафы с колбами и экраны
   const step = 9;
-  const x0 = Math.floor((cam.ox * k) / (step * s)) - 1;
+  const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
   for (let n = x0; n < x0 + VW / (step * s) + 3; n++) {
-    const x = n * step * s - cam.ox * k, sd = Math.sin(n * 12.9898) * 0.5 + 0.5;
+    const x = n * step * s + cam.ox * k, sd = Math.sin(n * 12.9898) * 0.5 + 0.5;
     if (sd > 0.45) {   // шкаф
       c.fillStyle = THEME_COL.far2; c.fillRect(x, base - 3.4 * s, 2.6 * s, 2.9 * s);
       c.fillStyle = THEME_COL.win; c.fillRect(x + 0.15 * s, base - 3.25 * s, 2.3 * s, 1.2 * s);
@@ -78,16 +78,6 @@ function drawCharger(c, x, y, used) {
   c.fillStyle = used ? 'rgba(90,208,106,.35)' : '#5AD06A'; c.fillRect(x - 0.38, y + 0.1, 0.76, 0.05);
   c.save(); c.globalAlpha = used ? 0.4 : 1; boltIcon(c, x, y + 0.55, 0.35); c.restore();
 }
-// образец: колба с зелёной жидкостью (x, y — центр тела)
-function drawFlask(c, x, y, ang) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  c.beginPath(); c.moveTo(-0.07, 0.35); c.lineTo(-0.07, 0.08); c.lineTo(-0.2, -0.28); c.quadraticCurveTo(-0.2, -0.35, -0.13, -0.35); c.lineTo(0.13, -0.35); c.quadraticCurveTo(0.2, -0.35, 0.2, -0.28); c.lineTo(0.07, 0.08); c.lineTo(0.07, 0.35); c.closePath();
-  c.fillStyle = 'rgba(200,230,245,.55)'; c.fill();
-  c.save(); c.clip(); c.fillStyle = '#5AD06A'; c.fillRect(-0.25, -0.4, 0.5, 0.3); c.fillStyle = 'rgba(255,255,255,.6)'; disc(c, -0.06, -0.22, 0.03, 'rgba(255,255,255,.7)'); c.restore();
-  c.strokeStyle = '#4E93BE'; c.lineWidth = 0.035; c.stroke();
-  c.fillStyle = '#7D848E'; c.fillRect(-0.09, 0.3, 0.18, 0.07);
-  c.restore();
-}
 function drawLabStatic(c, tr, t) {
   if (!tr.steel) return;
   drawFields(c, tr, t);
@@ -111,41 +101,3 @@ function drawLabRun(c, S) {
 }
 
 // --- детали ---
-// магнит: стальной сердечник в медной обмотке; включён и тянет — синее свечение
-function drawMagnet(c, x, y, on) {
-  if (on) { c.beginPath(); c.arc(x, y, 0.42, 0, Math.PI * 2); c.fillStyle = 'rgba(95,140,235,.28)'; c.fill(); }
-  rrect(c, x - 0.24, y - 0.24, 0.48, 0.48, 0.07); c.fillStyle = '#B87333'; c.fill(); c.strokeStyle = '#7A4A1E'; c.lineWidth = 0.035; c.stroke();
-  c.strokeStyle = 'rgba(122,74,30,.7)'; c.lineWidth = 0.025;
-  for (let k = -0.16; k <= 0.17; k += 0.08) { c.beginPath(); c.moveTo(x - 0.22, y + k); c.lineTo(x + 0.22, y + k); c.stroke(); }
-  disc(c, x, y, 0.11, on ? '#7FA8F0' : PAINT.labSteel, PAINT.labSteelEdge, 0.03);
-}
-// батарея: зелёный элемент, полоска — сколько заряда (k — доля, null — полная)
-function drawBattery(c, x, y, k) {
-  rrect(c, x - 0.17, y - 0.26, 0.34, 0.5, 0.06); c.fillStyle = '#2B2E33'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.03; c.stroke();
-  c.fillStyle = '#7D848E'; c.fillRect(x - 0.07, y + 0.24, 0.14, 0.06);
-  const f = k == null ? 1 : clamp(k, 0, 1);
-  c.fillStyle = f > 0.25 ? '#5AD06A' : '#E8743B'; c.fillRect(x - 0.11, y - 0.2, 0.22, 0.38 * f);
-}
-// клешня: две губки; closed — сжаты
-function drawClaw(c, x, y, closed) {
-  c.save(); c.translate(x, y);
-  const o = closed ? 0.13 : 0.26;
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.1; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(0, 0.06); c.quadraticCurveTo(o + 0.12, 0.06, o, 0.36); c.moveTo(0, -0.06); c.quadraticCurveTo(o + 0.12, -0.06, o, -0.36); c.stroke();
-  c.strokeStyle = '#E8743B'; c.lineWidth = 0.05; c.stroke();
-  disc(c, 0, 0, 0.12, PAINT.steel, PAINT.steelEdge, 0.03);
-  c.restore();
-}
-// поршень: цилиндр от основания a на половину длины, шток до подушки b
-function drawPiston(c, a, b, L) {
-  const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) return;
-  const ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, ang = Math.atan2(uy, ux), cl = (L || d) / 2;
-  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
-  c.fillStyle = PAINT.steel; c.fillRect(cl - 0.1, -0.06, d - cl + 0.1, 0.12);
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.025; c.strokeRect(cl - 0.1, -0.06, d - cl + 0.1, 0.12);
-  rrect(c, -0.05, -0.15, cl + 0.05, 0.3, 0.07); c.fillStyle = '#3E7CC9'; c.fill(); c.strokeStyle = '#2B5590'; c.lineWidth = 0.035; c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0.05, 0.05, cl - 0.15, 0.04);
-  rrect(c, d - 0.09, -0.21, 0.16, 0.42, 0.04); c.fillStyle = '#2B2E33'; c.fill();
-  disc(c, 0, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
-  c.restore();
-}

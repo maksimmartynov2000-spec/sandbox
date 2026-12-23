@@ -8,9 +8,9 @@ function drawHall(c, cam, base) {
   c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
   // колонны и окна в два ряда
   const step = 6;
-  const x0 = Math.floor((cam.ox * k) / (step * s)) - 1;
+  const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
   for (let n = x0; n < x0 + VW / (step * s) + 3; n++) {
-    const x = n * step * s - cam.ox * k;
+    const x = n * step * s + cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.fillRect(x - 0.35 * s, 0, 0.7 * s, base - 0.5 * s);
     for (const [y, h] of [[base - 5.6 * s, 2.4 * s], [base - 9.4 * s, 2.4 * s]]) {
       c.fillStyle = THEME_COL.win; c.fillRect(x + 0.9 * s, y, 4.2 * s, h);
@@ -23,7 +23,7 @@ function drawHall(c, cam, base) {
   const ty = Math.min(base - 12 * s, VH * 0.08);
   c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.14 * s);
   c.beginPath(); c.moveTo(0, ty); c.lineTo(VW, ty); c.moveTo(0, ty + 1.2 * s); c.lineTo(VW, ty + 1.2 * s);
-  const st = 1.5 * s, o = ((cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
+  const st = 1.5 * s, o = ((-cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
   for (let x = -o - 2 * st; x < VW + 2 * st; x += st) { c.moveTo(x, ty); c.lineTo(x + st, ty + 1.2 * s); c.moveTo(x + st, ty); c.lineTo(x, ty + 1.2 * s); }
   c.stroke();
   // полоса пола у стены
@@ -55,7 +55,7 @@ function drawFactoryStatic(c, tr, t) {
   }
   // масло (лёд в цехе): чёрные блестящие лужи
   // (сама корка льда рисуется в drawTrack, поверх — пятна)
-  for (const [a, b] of tr.ice || []) for (let x = a + 0.4; x < b - 0.3; x += 1.3) {
+  if (curLv().w === 4) for (const [a, b] of tr.ice || []) for (let x = a + 0.4; x < b - 0.3; x += 1.3) {
     const y = groundAt(tr, x); if (y === null) continue;
     c.beginPath(); c.ellipse(x, y + 0.04, 0.45 + 0.15 * Math.sin(x * 2.1), 0.07, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(20,22,26,.75)'; c.fill();
     c.beginPath(); c.ellipse(x - 0.12, y + 0.07, 0.14, 0.025, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(160,190,230,.6)'; c.fill();

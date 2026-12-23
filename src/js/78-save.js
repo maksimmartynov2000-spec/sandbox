@@ -138,7 +138,7 @@ const dayTxt = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'lo
 function saveFileName() { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `Sandbox ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.txt`; }
 function saveToFile() {
   const text = JSON.stringify(saveData()), name = saveFileName();
-  const done = () => { store.set('saved', Date.now()); toast('Прогресс сохранён', 2600); const el = $('#svLast'); if (el) el.textContent = savedTxt(); };
+  const done = () => { store.set('saved', Date.now()); store.set('savedN', allStars()); toast('Прогресс сохранён', 2600); const el = $('#svLast'); if (el) el.textContent = savedTxt(); };
   const down = () => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); done();
@@ -148,7 +148,17 @@ function saveToFile() {
   if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).then(done, (e) => { if (!e || e.name !== 'AbortError') down(); });
   else down();
 }
-const savedTxt = () => { const t = store.get('saved', 0); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' : 'Вы ещё ни разу не сохраняли.'; };
+const savedTxt = () => { const t = store.get('saved', 0), n = newStars(); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' + (n ? ` С тех пор — ${n} ${plural(n, 'новая звезда', 'новые звезды', 'новых звёзд')}.` : '') : 'Вы ещё ни разу не сохраняли.'; };
+// напоминание: сколько звёзд прибавилось с последнего сохранения; от SAVE_NUDGE — метка на кнопке главного экрана
+const SAVE_NUDGE = 25;
+const allStars = () => PROG_KEYS.reduce((a, k) => a + starTotal(k), 0);
+function newStars() {
+  const n = allStars(); let was = store.get('savedN', null);
+  if (was === null && store.get('saved', 0)) store.set('savedN', was = n);   // сохраняли в версии 20, счёта ещё не было — считаем с этого дня
+  if (was !== null && was > n) store.set('savedN', was = n);                 // звёзды сбросили
+  return n - (was || 0);
+}
+const saveBadge = () => { const n = newStars(); return n >= SAVE_NUDGE ? `<i>+${n} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></i>` : ''; };
 function renderSave() {
   let rd = null, no = 0;
   const none = saveEmpty();
@@ -166,6 +176,7 @@ function renderSave() {
     else if (act === 'code') renderCode();
     else if (act === 'load' && rd && rd.any) {
       if (!saveApply(rd)) { toast('На устройстве не хватило места. Ничего не изменилось', 3600); return; }
+      if (rd.stars) store.set('savedN', (store.get('savedN', 0) || 0) + rd.stars);   // эти звёзды уже есть в файле
       closeSheet(); toast('Прогресс загружен', 2600); if (UI.view === 'home') renderHome();
     }
   });

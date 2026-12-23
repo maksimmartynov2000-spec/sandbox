@@ -11,7 +11,8 @@ function drawSeaBack(c, cam, base) {
   c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   // лучи с поверхности
   const t = performance.now() / 1000, still = reduceMotion() ? 0 : t;
-  c.fillStyle = THEME_COL.ray;
+  const rg = c.createLinearGradient(0, 0, 0, VH * 0.85); rg.addColorStop(0, THEME_COL.ray); rg.addColorStop(0.45, THEME_COL.ray); rg.addColorStop(1, THEME_COL.ray.replace(/[\d.]+\)$/, '0)'));   // к глубине луч тает
+  c.fillStyle = rg;
   for (let k = 0; k < 6; k++) {
     const x = ((k * 0.19 * VW * 1.2 + cam.ox * 0.05) % (VW * 1.25) + VW * 1.25) % (VW * 1.25) - VW * 0.1, w = VW * (0.04 + 0.03 * hash1(k)) * (1 + 0.25 * Math.sin(still * 0.5 + k * 2));
     c.beginPath(); c.moveTo(x, -5); c.lineTo(x + w, -5); c.lineTo(x + w * 2.6 - VW * 0.12, VH * 0.85); c.lineTo(x - VW * 0.16, VH * 0.85); c.closePath(); c.fill();

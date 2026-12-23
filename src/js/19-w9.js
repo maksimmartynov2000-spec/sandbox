@@ -41,6 +41,11 @@ function trimCar(S, k, m) {
 }
 // пластина ли в этой точке машинки
 const plateAt = (S, p) => S.bodies.some((B) => { const q = B.body.getLocalPoint(p); return B.draw.some((e) => e.k === 'plate' && q.x > e.q.c[0] - 0.05 && q.x < e.q.c[0] + 1.05 && q.y > e.q.c[1] - 0.05 && q.y < e.q.c[1] + 1.05); });
+// длинные трассы: мосты дальше 45 м от машинки «спят» (не считаются) — иначе на бесконечной трассе десяток мостов качается сразу
+function vbrNear(S) {
+  const x = S.cabPos().x;
+  for (const B of S.vbrs) { const on = B.x0 < x + 45 && B.x1 > x - 45; if (on !== B.on) { B.on = on; for (const q of B.list) q.b.setActive(on); } }
+}
 WX[9] = {
   name: 'Джунгли', sub: 'Прыгун, когтистые колёса, кошка на лианах, болото, стрелы и валуны',
   base: ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight'],
@@ -121,6 +126,7 @@ WX[9] = {
       if (S.state === 'run' && q.b.getLinearVelocity().y < -2) { const u = S.cab.getWorldVector(pl.Vec2(0, 1)), rx = p.x - c.x, ry = p.y - c.y, h = rx * u.x + ry * u.y, z = Math.abs(rx * u.y - ry * u.x); if (h > 0.2 && h < 0.6 + PHYS.nutR && z < 0.5 + PHYS.nutR * 0.8) S.nutHit = true; }
       return true;
     });
+    if (S.lv.cps) vbrNear(S);
     for (const B of S.vbrs) {
       const on = S.wheels.some((w) => { const p = w.body.getPosition(); return p.x > B.x0 + 0.3 && p.x < B.x1 && p.y > B.y - 3; });
       if (B.t0 === null) { if (on) { B.t0 = S.t; S.events.push('creak'); } } else if (B.T && !B.cut && S.t - B.t0 > B.T) { B.cut = true; S.world.destroyJoint(B.j0); S.events.push('snap'); }

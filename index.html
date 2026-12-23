@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·84b3018a">
+<meta name="app-build" content="2026-12-23·1036424a">
 <meta name="app-version" content="23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -1204,6 +1204,11 @@ function trimCar(S, k, m) {
 }
 // пластина ли в этой точке машинки
 const plateAt = (S, p) => S.bodies.some((B) => { const q = B.body.getLocalPoint(p); return B.draw.some((e) => e.k === 'plate' && q.x > e.q.c[0] - 0.05 && q.x < e.q.c[0] + 1.05 && q.y > e.q.c[1] - 0.05 && q.y < e.q.c[1] + 1.05); });
+// длинные трассы: мосты дальше 45 м от машинки «спят» (не считаются) — иначе на бесконечной трассе десяток мостов качается сразу
+function vbrNear(S) {
+  const x = S.cabPos().x;
+  for (const B of S.vbrs) { const on = B.x0 < x + 45 && B.x1 > x - 45; if (on !== B.on) { B.on = on; for (const q of B.list) q.b.setActive(on); } }
+}
 WX[9] = {
   name: 'Джунгли', sub: 'Прыгун, когтистые колёса, кошка на лианах, болото, стрелы и валуны',
   base: ['beam', 'wheel', 'motor', 'big', 'spring', 'hinge', 'plate', 'weight'],
@@ -1284,6 +1289,7 @@ WX[9] = {
       if (S.state === 'run' && q.b.getLinearVelocity().y < -2) { const u = S.cab.getWorldVector(pl.Vec2(0, 1)), rx = p.x - c.x, ry = p.y - c.y, h = rx * u.x + ry * u.y, z = Math.abs(rx * u.y - ry * u.x); if (h > 0.2 && h < 0.6 + PHYS.nutR && z < 0.5 + PHYS.nutR * 0.8) S.nutHit = true; }
       return true;
     });
+    if (S.lv.cps) vbrNear(S);
     for (const B of S.vbrs) {
       const on = S.wheels.some((w) => { const p = w.body.getPosition(); return p.x > B.x0 + 0.3 && p.x < B.x1 && p.y > B.y - 3; });
       if (B.t0 === null) { if (on) { B.t0 = S.t; S.events.push('creak'); } } else if (B.T && !B.cut && S.t - B.t0 > B.T) { B.cut = true; S.world.destroyJoint(B.j0); S.events.push('snap'); }
@@ -5485,7 +5491,7 @@ L('drive8', { n: 'Барабаны', tr: [['f', 26], ['drum', 4, -3], ['f', 52]]
 L('drive8', { n: 'Барабаны и петля', tr: [['f', 24], ['drum', 4, -3], ['f', 26], ['loop', 3, 1], ['f', 42]], hint: 'После барабанов снова разгонитесь.', star: [54, 1.5], lim: 7, ref: { m: M8.TUB, turbo: [69.4] }, bad: [B(M8.TUB), { m: M8.TU, turbo: [69.4] }, B(M8.CAR), B(M8.BIG)] });
 L('drive8', { n: 'Маятник', tr: [['f', 28], ['pend', 6, 0], ['f', 54]], hint: 'Маятник ходит над самой дорогой. Дождитесь, пока пройдёт, и проезжайте.', star: [36.3, 1], lim: 6, ref: { m: M8.CAR, hold: [[29, 36, 'pend', 0, 1.11, 2.1]] }, bad: [B(M8.CAR)] });
 L('drive8', { n: 'Качели', tr: [['f', 24], ['see', 10, 1.8], ['f', 28], ['loop', 3, 1], ['f', 42]], hint: 'Проехали середину доски — она перекинется.', star: [59.3, 1.5], lim: 7, ref: { m: M8.TUB, turbo: [71] }, bad: [B(M8.TUB), B(M8.CAR), B(M8.BIG)] });
-L('drive8', { n: 'Маятник и батут', tr: [['f', 26], ['pend', 6, 0], ['f', 24], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 40]], hint: 'Сначала терпение, потом гироскоп.', star: [48.9, 1.5], lim: 7, ref: { m: M8.GYB, hold: [[27, 34, 'pend', 0, 4.11, 4.5]], gyro: [[63.4, 71.4]] }, bad: [B(M8.GYB), B(M8.CAR), B(M8.BIG)] });
+L('drive8', { n: 'Маятник и батут', tr: [['f', 26], ['pend', 6, 0], ['f', 24], ['tramp', 10, 2.5], ['f', 4], ['w', 3.2], ['f', 40]], hint: 'Сначала терпение, потом гироскоп.', star: [48.9, 1.5], lim: 7, ref: { m: M8.GYB, hold: [[27, 34, 'pend', 0, 4.11, 4.5]], gyro: [[63.4, 71.4]] }, bad: [B(M8.GYB), B(M8.CAR), B(M8.BIG)] });
 L('drive8', { n: 'Тир', task: 'shoot', tr: [['f', 30], ['tgt', 1.2, 0], ['f', 22], ['tgt', 1.2, 0], ['f', 34]], hint: 'Собьёте обе мишени — можно финишировать. Мячей четыре.', star: [43.9, 1.5], lim: 7, ref: { m: M8.GNB, fire: [34, 56] }, bad: [B(M8.GNB)] });
 L('drive8', { n: 'Мишень наверху', task: 'shoot', tr: [['f', 30], ['tgt', 4.5, 0], ['f', 24], ['tgt', 5.5, 0], ['f', 36]], hint: 'Нажмите мячемётом на него ещё раз — и он будет стрелять вверх.', star: [45.7, 1.5], lim: 7, ref: { m: M8.GNBU, fire: [34, 54] }, bad: [B(M8.GNBU), { m: M8.GNB, fire: [34, 54] }, B(M8.CAR), B(M8.BIG)] });
 L('drive8', { n: 'Ворота-клоун', tr: [['f', 30], ['gate8', 1.2], ['f', 24], ['gate8', 1.2], ['f', 34]], hint: 'Попадите клоуну в нос — ворота откроются.', star: [44.8, 1.5], lim: 7, ref: { m: M8.GNB, fire: [33, 57] }, bad: [B(M8.GNB), { m: M8.GNBU, fire: [33, 57] }, B(M8.CAR), B(M8.BIG)] });

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·73b5eeb9">
+<meta name="app-build" content="2026-12-23·14e206c9">
 <meta name="app-version" content="23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -10712,7 +10712,7 @@ function runTrial(S) {
   if (S.X && S.X.hud) parts.push(...S.X.hud(S).filter(Boolean));
   const txt = parts.join(' · '), el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
-  el.classList.toggle('hurry', S.state === 'run' && lv.endless && S.left < 4);
+  el.classList.toggle('hurry', S.state === 'run' && !!lv.endless && S.left < 4);   // !! — с undefined toggle просто переключает туда-сюда
 }
 function loop() {
   if (!G) return;

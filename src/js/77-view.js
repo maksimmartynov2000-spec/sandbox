@@ -405,7 +405,7 @@ function runTrial(S) {
   if (S.X && S.X.hud) parts.push(...S.X.hud(S).filter(Boolean));
   const txt = parts.join(' · '), el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
-  el.classList.toggle('hurry', S.state === 'run' && lv.endless && S.left < 4);
+  el.classList.toggle('hurry', S.state === 'run' && !!lv.endless && S.left < 4);   // !! — с undefined toggle просто переключает туда-сюда
 }
 function loop() {
   if (!G) return;

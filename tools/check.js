@@ -556,6 +556,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await ride(cp1 + 3); await page.waitForTimeout(150);
       ok(await page.isVisible('#gCp') && /Флажки 2 из \d/.test(await page.textContent('#gTask')), `${L}: в шапке — сколько флажков пройдено (${await page.textContent('#gTask')})`);
       await layoutOk(page, L + ' испытание, заезд', w, h); await shot('7trial-run');
+      ok(await page.evaluate(() => { const S = window.__app.game().S; for (let k = 0; k < 3; k++) { runTimer(S); if (document.querySelector('#gTask').classList.contains('hurry')) return false; } return true; }), `${L}: в испытании время в шапке не мигает красным`);
       await page.evaluate(() => { const S = window.__app.game().S; fail(S, 'Машинка упала'); }); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
       ok(await page.isVisible('#gRes [data-g="cp"]') && await page.isVisible('#gRes [data-g="again"]'), `${L}: после проигрыша — «С флажка» или «Сначала»`);
       ok(/Не хватило скорости/.test(await page.textContent('#gRes')) && await page.evaluate(() => { const t = (w, mode) => whyTip({ lv: { w }, mode, why: 'Машинка упала' }); return [2, 3, 4, 5, 6, 7].every((w) => t(w, 'drive') === t(1, 'drive')) && new Set([1, 8, 9, 10].map((w) => t(w, 'drive'))).size === 4 && new Set([1, 8, 9, 10].map((w) => t(w, 'auto'))).size === 4; }), `${L}: совет после проигрыша — своего мира, а не чужого`);

@@ -46,8 +46,8 @@ function camBuild() {
   const gy = r.y + (r.h + H * s) / 2 + s * 0.35;   // экранный y нижнего ряда сетки
   return { s, ox: gx, oy: gy + BUILD_Y * s };
 }
-const curLv = () => (G.sbx ? G.sbxLv : G.lv);
-const longTrack = () => !G.sbx && !!G.lv.trial;
+const curLv = () => G.lv;
+const longTrack = () => !!G.lv.trial;
 // «Вся трасса» испытания: она слишком длинная, чтобы поместиться целиком, — её листают пальцем (G.pvx — что посередине)
 function camLong(r, tr) {
   const s = clamp(r.w / 60, 8, 22), half = r.w / s / 2;
@@ -84,7 +84,7 @@ const FLY_HOLD = 0.7, FLY_ZOOM = 0.9;   // секунд: постоять у ф�
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function flyStart() {
-  if (!G || window.__noFly || reduceMotion() || (!G.sbx && G.lv.endless)) return false;
+  if (!G || window.__noFly || reduceMotion() || G.lv.endless) return false;
   const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
   const x1 = lv.flag != null ? lv.flag : tr.endX + 3, x0 = G.grid.W / 2;
   const pan = longTrack() ? clamp((x1 - x0) / 40, 4.2, 12) : clamp((x1 - x0) / 16, 1.4, 4.2);   // длинная трасса — дольше, но не утомительно
@@ -145,7 +145,7 @@ function drawParty(cam, now) {
     c.globalAlpha = 1;
   }
   // надпись: выпрыгивает и держится, пока не появится итог
-  const plv = G.sbx ? G.sbxLv : G.lv;
+  const plv = G.lv;
   const txt = plv.task === 'target' && targetsOf(plv).length > 1 ? 'Мишени сбиты!' : PARTY_TXT[plv.task] || 'Финиш!';
   const u = clamp(t / 0.35, 0, 1);
   const sc = 0.55 + 0.45 * (1 - Math.pow(1 - u, 3)) + 0.12 * Math.sin(u * Math.PI);
@@ -174,11 +174,12 @@ function backY(tr, x) {
   return H[k] + (H[k + 1] - H[k]) * (u - k);
 }
 function drawScene(cam, t) {
-  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4, w5 = lv.w === 5;
+  const c = cx2, lv = curLv(), w2 = lv.w === 2, w3 = lv.w === 3, w4 = lv.w === 4, w5 = lv.w === 5, X = WX[lv.w];
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
-  const base = cam.oy - (0.5 + (lv.trial ? backY(G.tr || (G.tr = buildTrack(lv.tr)), (VW / 2 - cam.ox) / cam.s) : 0)) * cam.s;
-  if (w3) {
+  const base = cam.oy - (0.5 + (lv.trial || X ? backY(G.tr || (G.tr = buildTrack(lv.tr)), (VW / 2 - cam.ox) / cam.s) : 0)) * cam.s;
+  if (X) X.look.back(c, cam, base);
+  else if (w3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
     c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
     const sx = -cam.ox * 0.03;   // фон отстаёт от трассы, а не бежит вперёд
@@ -218,7 +219,7 @@ function drawScene(cam, t) {
   c.lineCap = 'round'; c.lineJoin = 'round';
   let tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
-  if (!G.sbx && G.mode === 'auto') {
+  if (G.mode === 'auto') {
     // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
     const zone = (z, col, ico) => {
       drawZone(c, z, tr.lo, tr.hi, col);
@@ -238,6 +239,7 @@ function drawScene(cam, t) {
   drawMoonStatic(c, tr, t);
   drawFactoryStatic(c, tr, t);
   drawLabStatic(c, tr, t);
+  if (X && X.look.stat) X.look.stat(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
   const ft = G.phase === 'run' && !reduceMotion() ? t : null, fy = groundAt(G.tr, flagX) || 0;
   (lv.cps || []).forEach((x, k) => { if (Math.abs(x - (VW / 2 - cam.ox) / cam.s) < VW / cam.s) drawCheck(c, x, groundAt(G.tr, x) || 0, ft, G.phase === 'run' && k <= G.S.cp); });
@@ -289,6 +291,9 @@ function render(now) {
     drawMoonBuild(c, tr, t);
     drawFactoryBuild(c, tr, t);
     drawLabBuild(c, tr);
+    const X = WX[lv.w];
+    if (X && X.look.build) X.look.build(c, tr, t);
+    if (X && X.look.front) X.look.front(c, tr, t, null);
     drawShade(c, tr);
     // доска мастерской
     const W = G.grid.W, H = G.grid.H;
@@ -359,6 +364,7 @@ function render(now) {
   drawMoonRun(c, S);
   drawFactoryRun(c, S);
   drawLabRun(c, S);
+  if (S.X && S.X.look.run) S.X.look.run(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
   drawShadow(c, S);
@@ -370,6 +376,7 @@ function render(now) {
   drawLakes(c, trp, S.t);
   for (const a of S.avs) if (a.front !== null) drawAvalanche(c, S.tr, a.x0, a.front, S.t);
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
+  if (S.X && S.X.look.front) S.X.look.front(c, trp, S.t, S);
   drawShade(c, trp);
   if (G.party) drawParty(cam, now);
 }
@@ -381,7 +388,9 @@ function runTimer(S) {
   const parts = [];
   if (left !== null) parts.push(`Осталось ${left.toFixed(1)} с из ${S.lv.time}`);
   if (S.jets.length) parts.push(`Топливо ${S.fuel.toFixed(1)} с`);
-  if (S.gems && S.gems.length) parts.push(`Образцы ${S.gems.filter((g) => g.got).length} из ${S.gems.length}`);
+  if (S.X && S.X.hud) parts.push(...S.X.hud(S).filter(Boolean));
+  if (S.gems && S.gems.length) parts.push(`${S.X ? S.X.words.gems : 'Образцы'} ${S.gems.filter((g) => g.got).length} из ${S.gems.length}`);
+  if (!parts.length) return;
   const txt = parts.join(' · ');
   const el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
@@ -393,6 +402,7 @@ function runTrial(S) {
   if (lv.endless) parts.push(`Осталось ${Math.max(0, S.left).toFixed(1)} с`, `${runMeters(S)} м`);
   else { parts.push(`${(S.t0 + (S.state === 'run' ? S.t : S.endT)).toFixed(1)} с из ${lv.limT}`, `Флажки ${S.cp + 1} из ${lv.cps.length}`); }
   if (S.jets.length) parts.push(`Топливо ${S.fuel.toFixed(1)} с`);
+  if (S.X && S.X.hud) parts.push(...S.X.hud(S).filter(Boolean));
   const txt = parts.join(' · '), el = $('#gTask');
   if (el.textContent !== txt) el.textContent = txt;
   el.classList.toggle('hurry', S.state === 'run' && lv.endless && S.left < 4);
@@ -415,11 +425,11 @@ function loop() {
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'cp') { sfx('gem'); toast(S.lv.endless ? `Флажок! +${Math.round(S.lv.allow[S.cp + 1] || 0)} с` : 'Флажок!', 1300); const b = $('#gCp'); if (b) b.hidden = false; }
         else if (ev === 'zone') toast('Молния! Ракеты включились', 1400);
-        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash' || ev === 'rock' || ev === 'geyser' || ev === 'avalanche' || ev === 'winch' || ev === 'fuel' || ev === 'gem' || ev === 'meteor' || ev === 'quake' || ev === 'door') sfx(ev);
+        else if (ev === 'pop' || ev === 'drop' || ev === 'crash' || ev === 'crack' || ev === 'click' || ev === 'gate' || ev === 'lift' || ev === 'crumble' || ev === 'splash' || ev === 'rock' || ev === 'geyser' || ev === 'avalanche' || ev === 'winch' || ev === 'fuel' || ev === 'gem' || ev === 'meteor' || ev === 'quake' || ev === 'door' || WX_SND[ev]) sfx(ev);
       }
       let rate = 0; for (const w of S.wheels) if (w.motor) rate = Math.max(rate, Math.abs(w.body.getAngularVelocity()));
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.jetOn && S.state === 'run' && S.jets.length > 0) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0));
-      if ((S.lv.time && !G.sbx) || S.lv.trial || S.jets.length || (S.gems && S.gems.length)) runTimer(S);
+      if (S.lv.time || S.lv.trial || S.jets.length || S.X || (S.gems && S.gems.length)) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); }
       render(now);
     } else {
@@ -453,8 +463,8 @@ function commit(part) {
   remember(); G.m.parts.push(part); popStart(part); sfx('put'); saved();
   return true;
 }
-// прицеп в мастерской (уровень или песочница со сцепкой)
-function trlSpec() { const lv = curLv(); return lv.trailer || (G.sbx && G.m.parts.some((q) => q.t === 'hitch') ? {} : null); }
+// прицеп в мастерской 
+function trlSpec() { const lv = curLv(); return lv.trailer || null; }
 // номер колеса прицепа под пальцем (или -1)
 function trlWheelAt(p) {
   const sp = trlSpec(); if (!sp) return -1;
@@ -492,11 +502,11 @@ function tapAt(p) {
     if (G.pend) { const a = G.pend; G.pend = null; commit({ t, a, b: n }); return; }
     G.pend = n; G.dirty = true; sfx('turn'); return;
   }
-  // узловые детали: повторное нажатие — повернуть ракету или снять деталь (мотор в Лаборатории и песочнице: сначала — обратный)
+  // узловые детали: повторное нажатие — повернуть ракету или снять деталь (мотор в Лаборатории: сначала — обратный)
   const same = t === 'motor' ? partAt(G.m, 'motor', n) : G.m.parts.find((q) => q.t === t && q.p && sameNode(q.p, n));
   if (same) {
     remember();
-    if (t === 'motor' && !same.d && (G.sbx || curLv().w === 5)) { same.d = 1; sfx('turn'); toast('Мотор крутит назад — для колёс, которые едут по потолку. Ещё раз — снять', 2400); }
+    if (t === 'motor' && !same.d && curLv().w === 5) { same.d = 1; sfx('turn'); toast('Мотор крутит назад — для колёс, которые едут по потолку. Ещё раз — снять', 2400); }
     else if (PARTS[t].dir) {
       same.d = ((same.d || 0) + 1) % (PARTS[t].dirs || 4); sfx('turn');
       if (t === 'servo') toast(same.d ? 'Серво: поворот по часовой стрелке' : 'Серво: поворот против часовой стрелки', 1800);

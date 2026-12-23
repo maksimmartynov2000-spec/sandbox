@@ -5,6 +5,7 @@
 //   f i j d — вентилятор (d как у ракеты), v — винт, q — крюк с ящиком, u — зонт, L — лыжа, P — поплавок, X — лебёдка, j i j d — двигатель, t — бак, l — нога, a i j d — серво (d: 0 против часовой, 1 по часовой), e i j d — датчик (d: 0 стена, 1 обрыв, 2 полёт, 3 метка); S k — пружина на колесо прицепа номер k;
 //   Лаборатория: M — магнит, B — батарея, K — клешня (одна точка), T — поршень (две точки, от основания к концу), m i j 1 — обратный мотор.
 const MK = { b: 'beam', s: 'spring', w: 'wheel', W: 'big', m: 'motor', h: 'hinge', g: 'weight', r: 'rocket', o: 'balloon', k: 'wing', c: 'hitch', p: 'plate', f: 'fan', v: 'prop', q: 'hook', u: 'umbrella', L: 'ski', P: 'float', X: 'winch', j: 'jet', t: 'tank', l: 'leg', a: 'servo', e: 'sensor', M: 'magnet', B: 'battery', K: 'claw', T: 'piston' };
+Object.assign(MK, XCODE);
 function mkM(cab, spec) {
   const m = { cab: cab.slice(), parts: [] };
   for (const s of spec.split(';').map((x) => x.trim()).filter(Boolean)) {

@@ -50,6 +50,7 @@ function canPlace(m, part, grid, extra) {
     if (!w) return { ok: false, why: 'Мотор ставится на колесо' };
     if (w.t === 'ski') return { ok: false, why: 'Мотор не ставится на лыжу — только на колесо' };
     if (w.t === 'leg') return { ok: false, why: 'Мотор не ставится на ногу — только на колесо' };
+    if (!isWheelT(w.t)) return { ok: false, why: 'Мотор ставится на колесо' };
     if (partAt(m, 'motor', part.p)) return { ok: false, why: 'Мотор здесь уже есть' };
     return { ok: true };
   }
@@ -114,6 +115,11 @@ function partHit(m, x, y, tol) {
   return best;
 }
 
+// место детали новых миров на сетке: [x, y, полуширина, полувысота] (с учётом поворота)
+function xBox(q) {
+  const X = PARTS[q.t].x, hb = X.r ? [X.r, X.r] : X.hb, v = X.turn && ROCKET_DIRS[q.d || 0][1] !== 0;
+  return [q.p[0], q.p[1] + (X.dy || 0), v ? hb[1] : hb[0], v ? hb[0] : hb[1]];
+}
 // Габариты машинки в клетках (для показа и для подъёма над землёй)
 function machineBox(m) {
   let x0 = m.cab[0], y0 = m.cab[1], x1 = m.cab[0] + 1, y1 = m.cab[1] + 1;
@@ -121,7 +127,8 @@ function machineBox(m) {
   for (const q of m.parts) {
     if (q.a) { add(q.a[0], q.a[1], 0.11); add(q.b[0], q.b[1], 0.11); }
     else if (q.c) { add(q.c[0], q.c[1], 0); add(q.c[0] + 1, q.c[1] + 1, 0); }
-    else if (q.t === 'wheel' || q.t === 'big') add(q.p[0], q.p[1], PARTS[q.t].r);
+    else if (isWheelT(q.t)) add(q.p[0], q.p[1], PARTS[q.t].r);
+    else if (PARTS[q.t].x) { const b = xBox(q); add(b[0] - b[2], b[1] - b[3], 0); add(b[0] + b[2], b[1] + b[3], 0); }
     else if (q.t === 'rocket' || q.t === 'wing') add(q.p[0], q.p[1], q.t === 'wing' ? 0.2 : 0.45);
     else if (q.t === 'weight') add(q.p[0], q.p[1], 0.3);
     else if (q.t === 'ski') { add(q.p[0] - 0.8, q.p[1] - 0.51, 0); add(q.p[0] + 1.05, q.p[1], 0); }
@@ -163,7 +170,7 @@ function topAt(m, x) {
         top = Math.max(top, q.a[1] + t * (q.b[1] - q.a[1]) + 0.11);
       }
     } else if (q.p) {
-      const r = q.t === 'wheel' || q.t === 'big' ? PARTS[q.t].r : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'sensor' ? 0.2 : q.t === 'magnet' || q.t === 'battery' ? 0.26 : q.t === 'claw' ? 0.2 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
+      const r = isWheelT(q.t) ? PARTS[q.t].r : PARTS[q.t].x ? xBox(q)[3] + (PARTS[q.t].x.dy || 0) : q.t === 'weight' ? 0.3 : q.t === 'rocket' ? 0.45 : q.t === 'wing' ? 0.06 : q.t === 'fan' ? 0.32 : q.t === 'jet' ? 0.42 : q.t === 'tank' ? 0.3 : q.t === 'sensor' ? 0.2 : q.t === 'magnet' || q.t === 'battery' ? 0.26 : q.t === 'claw' ? 0.2 : q.t === 'prop' ? 0.2 : q.t === 'umbrella' ? 1 : q.t === 'float' ? PHYS.floatR : 0;
       if (r && over(q.p[0] - r, q.p[0] + r)) top = Math.max(top, q.p[1] + r);
     }
   }

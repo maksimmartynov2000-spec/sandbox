@@ -556,6 +556,7 @@ function drawBox(c, x, y, ang) {
 }
 // колба с зелёным раствором (x, y — центр тела)
 function drawFlask(c, x, y, ang) {
+  const X = G && WX[curLv().w]; if (X && X.look.item) { X.look.item(c, x, y, ang); return; }   // в мирах с шестого груз свой
   c.save(); c.translate(x, y); c.rotate(ang || 0);
   const body = () => { c.beginPath(); c.moveTo(-0.07, 0.33); c.lineTo(-0.07, 0.1); c.lineTo(-0.21, -0.26); c.quadraticCurveTo(-0.22, -0.35, -0.13, -0.35); c.lineTo(0.13, -0.35); c.quadraticCurveTo(0.22, -0.35, 0.21, -0.26); c.lineTo(0.07, 0.1); c.lineTo(0.07, 0.33); c.closePath(); };
   body();

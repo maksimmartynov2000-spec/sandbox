@@ -1,7 +1,7 @@
 // ===================== «Сохранить прогресс»: файл со всем прогрессом =====================
 // Нужен, чтобы перейти на другое устройство или вернуть игру после удаления с экрана «Домой» (вместе с ней пропадает и её хранилище).
 // Файл — JSON (расширение .txt: его понимают и «Файлы», и мессенджеры):
-//   { app: 'sandbox', v: 1, ver, date, prog, last, seen, m: { 'drive:1': машинка }, sbx, g: { 'drive:1': призрак }, e: { 1: рекорд бесконечной трассы мира, м } }
+//   { app: 'sandbox', v: 1, ver, date, prog, last, seen, m: { 'drive:1': машинка }, g: { 'drive:1': призрак }, e: { 1: рекорд бесконечной трассы мира, м } }
 // Загрузка только добавляет: звёзды объединяются, машинки ставятся на уровни, где своей ещё нет, рекорд — если он быстрее.
 // Файл мог прийти откуда угодно, поэтому каждое поле проверяется (saveRead), и неизвестное отбрасывается.
 const SAVE_MAX = 8e6;
@@ -13,13 +13,12 @@ function saveData() {
     const y = ghostGet(k, i); if (y) g[k + ':' + i] = y;
   }
   for (const W of WORLDS) { const x = store.get('m:endless:' + W.w, null); if (x && x.parts && x.parts.length) m['endless:' + W.w] = x; }
-  return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, sbx: sbxGet(), g };
+  return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, g };
 }
 
 // игра пустая (новое устройство или игру удаляли) — сохранять нечего, нужна загрузка
 function saveEmpty() {
   if (PROG_KEYS.some((k) => starTotal(k)) || WORLDS.some((W) => runBest(W.w))) return false;
-  const s = sbxGet(); if (s.machines.length || s.tracks.length || s.cur.m.parts.length) return false;
   try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(KEY + 'm:') && ((store.get(localStorage.key(i).slice(KEY.length), null) || {}).parts || []).length) return false; } catch (e) { /* нет хранилища */ }
   return true;
 }
@@ -42,8 +41,6 @@ function cleanMachine(m, grid) {
   }
   return fitMachine({ cab: m.cab, parts }, grid);
 }
-const cleanName = (s, def) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, 30) : def);
-const cleanHeights = (h) => (Array.isArray(h) && h.length === TRACK_LEN + 1 && h.every((v) => v === null || (Number.isFinite(v) && Math.abs(v) <= 50)) ? h.slice() : null);
 function cleanGhost(g, k, i) {
   if (!isObj(g) || !(g.t > 0) || !isPt2(g.o) || !Array.isArray(g.f) || g.f.length < 6 || g.f.length > 20000 || g.f.length % 3 || !g.f.every(Number.isFinite)) return null;
   const m = cleanMachine(g.m, levelGrid(LEVELS[k][i - 1])); if (!m || !ghostFits(g, k, i)) return null;
@@ -53,12 +50,12 @@ function cleanGhost(g, k, i) {
 const isPt2 = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Прочитать файл и посчитать, что изменится: { set: { ключ: значение }, stars, mach, own, tracks, recs, date } ; не наш файл — null
+// Прочитать файл и посчитать, что изменится: { set: { ключ: значение }, stars, mach, recs, date } ; не наш файл — null
 function saveRead(text) {
   let d; try { d = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return null; }
   if (!isObj(d) || d.app !== 'sandbox' || !isObj(d.prog)) return null;
   if (d.v > 1) return { newer: true };
-  const r = { set: {}, stars: 0, mach: 0, own: 0, tracks: 0, recs: 0, date: typeof d.date === 'string' && !isNaN(new Date(d.date)) ? new Date(d.date) : null };
+  const r = { set: {}, stars: 0, mach: 0, recs: 0, date: typeof d.date === 'string' && !isNaN(new Date(d.date)) ? new Date(d.date) : null };
   const src = (x) => (isObj(x) ? x : {});
   // звёзды
   const p = progGet();
@@ -94,30 +91,6 @@ function saveRead(text) {
   }
   if (rn) r.set.endless = run;
   if (fresh.length) r.set.gidx = fresh.concat(idx);
-  // песочница: сохранённые машинки и свои трассы
-  const s = src(d.sbx), cur = sbxGet(), ids = {};
-  const freeId = (list, id) => (typeof id === 'string' && /^[a-z0-9]{1,24}$/.test(id) && !list.some((x) => x.id === id) ? id : newId());
-  for (const t of Array.isArray(s.tracks) ? s.tracks.slice(0, 200) : []) {
-    const h = isObj(t) && cleanHeights(t.h); if (!h) continue;
-    const old = cur.tracks.find((x) => same(x.h, h));
-    if (old) { ids[t.id] = old.id; continue; }
-    const id = freeId(cur.tracks.concat(TRACKS), t.id); ids[t.id] = id;
-    cur.tracks.push({ id, name: cleanName(t.name, 'Трасса'), h }); r.tracks++;
-  }
-  const addOwn = (m, name, id) => {
-    if (!m || !m.parts.length || cur.machines.some((x) => same(x.m, m)) || same(cur.cur.m, m)) return;
-    cur.machines.push({ id: freeId(cur.machines, id), name, m }); r.own++;
-  };
-  const w = src(s.cur), wm = cleanMachine(w.m, SBX_GRID);
-  for (const x of Array.isArray(s.machines) ? s.machines.slice(0, 500) : []) if (isObj(x)) addOwn(cleanMachine(x.m, SBX_GRID), cleanName(x.name, 'Машинка'), x.id);
-  if (wm && wm.parts.length) {
-    if (!cur.cur.m.parts.length) {
-      const nm = cur.machines.find((x) => same(x.m, wm));
-      const tr = ids[w.track] || (TRACKS.some((t) => t.id === w.track) ? w.track : cur.cur.track);
-      cur.cur = { m: wm, track: tr, id: nm ? nm.id : null }; if (!nm) r.own++;
-    } else addOwn(wm, 'Машинка из файла');
-  }
-  if (r.own || r.tracks) r.set.sbx = cur;
   // мелочи, которые не считаем: закрытые подсказки и место для «Продолжить»
   if (Object.keys(r.set).length) {
     const seen = Object.assign({}, store.get('seen', {})); let sn = false;
@@ -125,7 +98,7 @@ function saveRead(text) {
     if (sn) r.set.seen = seen;
     const l = src(d.last); if (!store.get('last', null) && PROG_KEYS.includes(l.k) && LEVELS[l.k][l.i - 1]) r.set.last = { k: l.k, i: l.i };
   }
-  r.any = !!(r.stars || r.mach || r.own || r.tracks || r.recs);
+  r.any = !!(r.stars || r.mach || r.recs);
   return r;
 }
 // Записать всё или ничего: не хватило места — вернуть как было
@@ -172,13 +145,13 @@ function renderSave() {
   let rd = null, no = 0;
   const none = saveEmpty();
   sheet(`<h3>${none ? 'Загрузить' : 'Сохранить'} прогресс</h3>${none ? '' : `
-    <p class="muted">Звёзды, машинки, песочница и рекорды — в одном файле. Пригодится, чтобы перейти на другое устройство или вернуть игру, если её удалили с экрана: сохраните файл заранее.</p>
+    <p class="muted">Звёзды, машинки и рекорды — в одном файле. Пригодится, чтобы перейти на другое устройство или вернуть игру, если её удалили с экрана: сохраните файл заранее.</p>
     <button type="button" class="btn wide" data-act="file">${ICO.save} Сохранить в файл</button>
     <p class="muted" id="svLast">${savedTxt()}</p>
     <h4>Загрузить</h4>`}
     <input type="file" id="svIn" hidden>
     <button type="button" class="btn${none ? '' : ' ghost'} wide" data-act="pick">Выбрать файл</button>
-    <div id="svMsg" role="status"><p class="muted">${none ? 'Выберите файл, который сохранили раньше: вернутся звёзды, машинки, песочница и рекорды.' : 'Прогресс из файла добавится к вашему, ничего не сотрётся.'}</p></div>
+    <div id="svMsg" role="status"><p class="muted">${none ? 'Выберите файл, который сохранили раньше: вернутся звёзды, машинки и рекорды.' : 'Прогресс из файла добавится к вашему, ничего не сотрётся.'}</p></div>
     <div class="sh-btns"><button type="button" class="btn ghost" data-act="code" id="svCode">Код вместо файла</button><button type="button" class="btn" data-act="close" id="svClose">Готово</button><button type="button" class="btn" data-act="load" id="svLoad" hidden>Загрузить</button></div>`, (act) => {
     if (act === 'file') saveToFile();
     else if (act === 'pick') $('#svIn').click();
@@ -200,7 +173,7 @@ function renderSave() {
     if (rd.newer) { rd = null; return say('<p class="muted">Файл сохранён в более новой версии. Сначала обновите игру.</p>'); }
     const from = rd.date ? ` от ${dayTxt(rd.date)}` : '';
     if (!rd.any) return say(`<p class="muted">В файле${from} нет ничего нового: всё это у вас уже есть.</p>`);
-    const li = [['Звёзды', rd.stars], ['Машинки уровней', rd.mach], ['Машинки в песочнице', rd.own], ['Свои трассы', rd.tracks], ['Рекорды', rd.recs]].filter((x) => x[1]).map((x) => `<li><span>${x[0]}</span><b>+${x[1]}</b></li>`).join('');
+    const li = [['Звёзды', rd.stars], ['Машинки уровней', rd.mach], ['Рекорды', rd.recs]].filter((x) => x[1]).map((x) => `<li><span>${x[0]}</span><b>+${x[1]}</b></li>`).join('');
     say(`<p>Из файла${from} добавится:</p><ul class="svl">${li}</ul>${none ? '' : '<p class="muted">Ваши машинки останутся как есть, ничего не сотрётся.</p>'}`, true);
   });
 }

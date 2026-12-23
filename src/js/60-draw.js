@@ -35,8 +35,9 @@ const COL5 = {
   dark: Object.assign({}, COL.dark, { bg: '#13171D', ground: '#353B44', groundTop: '#6C7C92', groundDeep: '#2C3139', cave: '#0E1013', far: '#1C2129', far2: '#252B35', wall: '#1A1F26', tile: '#232932', stripe: '#2F4A6E', win: '#2A3E52', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672' })
 };
 let THEME_COL = COL.light, THEME_DARK = false;
-// цвета под мир уровня
-function themeFor(w) { THEME_COL = (w === 5 ? COL5 : w === 4 ? COL4 : w === 3 ? COL3 : w === 2 ? COL2 : COL)[THEME_DARK ? 'dark' : 'light']; }
+// цвета под мир уровня; у миров с шестого — COLX[w] = { light, dark } в файле рисунка мира
+const COLX = {};
+function themeFor(w) { THEME_COL = (COLX[w] || (w === 5 ? COL5 : w === 4 ? COL4 : w === 3 ? COL3 : w === 2 ? COL2 : COL))[THEME_DARK ? 'dark' : 'light']; }
 
 function rrect(c, x, y, w, h, r) {
   c.beginPath();
@@ -111,6 +112,7 @@ function drawGeyser(c, x, y, g, t) {
 // лавина: снежный вал, передний край — front (до x1), за ним — снег до самого начала участка
 // знак «лавиноопасно» перед склоном, где сойдёт лавина
 function drawAvSign(c, tr, x0) {
+  const X = G && WX[curLv().w]; if (X && X.look.avSign) { X.look.avSign(c, tr, x0); return; }
   const sx = x0 - 1.2, g = groundAt(tr, sx) ?? 0;
   c.save();
   c.beginPath(); c.moveTo(sx, g); c.lineTo(sx, g + 1.3); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.stroke();
@@ -121,6 +123,7 @@ function drawAvSign(c, tr, x0) {
   c.restore();
 }
 function drawAvalanche(c, tr, x0, front, t) {
+  const X = G && WX[curLv().w]; if (X && X.look.av) { X.look.av(c, tr, x0, front, t); return; }
   const a = Math.max(x0 - 12, front - 14), n = Math.max(4, Math.ceil((front - a) / 0.35));
   const gy = (x) => groundAt(tr, x) ?? 0;
   const hgt = (x) => { const u = (front - x); return u < 0 ? 0 : Math.min(2.6, 0.9 + u * 0.9) * (u < 1.2 ? Math.sqrt(u / 1.2) : 1) + 0.15 * Math.sin(x * 3 + t * 6); };
@@ -129,8 +132,8 @@ function drawAvalanche(c, tr, x0, front, t) {
   for (let k = 0; k <= n; k++) { const x = a + (front - a) * k / n; c.lineTo(x, gy(x) + hgt(x)); }
   c.lineTo(front + 0.2, gy(front + 0.2));
   for (let k = n; k >= 0; k--) { const x = a + (front - a) * k / n; c.lineTo(x, gy(x) - 0.1); }
-  c.closePath(); c.fillStyle = THEME_COL.drift || '#fff'; c.fill(); c.strokeStyle = THEME_COL.driftEdge || '#ccd'; c.lineWidth = 0.06; c.stroke();
-  for (let i = 0; i < 7; i++) { const u = ((t * 1.7 + i / 7) % 1), x = front - 0.4 - u * 2.2; disc(c, x + 0.3, gy(x) + hgt(x) + 0.2 + u * 0.7, 0.25 * (1 - u) + 0.08, THEME_COL.drift || '#fff'); }
+  c.closePath(); c.fillStyle = THEME_COL.av || THEME_COL.drift || '#fff'; c.fill(); c.strokeStyle = THEME_COL.avEdge || THEME_COL.driftEdge || '#ccd'; c.lineWidth = 0.06; c.stroke();
+  for (let i = 0; i < 7; i++) { const u = ((t * 1.7 + i / 7) % 1), x = front - 0.4 - u * 2.2; disc(c, x + 0.3, gy(x) + hgt(x) + 0.2 + u * 0.7, 0.25 * (1 - u) + 0.08, THEME_COL.av || THEME_COL.drift || '#fff'); }
   c.restore();
 }
 const ZONE_COL = { fan: '95,168,211', drop: '192,138,78', pop: '232,106,106', jet: '232,140,60' };
@@ -210,8 +213,8 @@ function drawSock(c, x, y, k, dir, t) {
 // тонкий лёд: голубая плита над пропастью; под весом идут трещины (k — нагрузка от порога)
 function drawThin(c, x0, x1, y, k) {
   const T = PHYS.thinT;
-  rrect(c, x0 - 0.05, y - T, x1 - x0 + 0.1, T, 0.06); c.fillStyle = PAINT.ice; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1;
-  c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.05; c.stroke();
+  rrect(c, x0 - 0.05, y - T, x1 - x0 + 0.1, T, 0.06); c.fillStyle = THEME_COL.thin || PAINT.ice; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1;
+  c.strokeStyle = THEME_COL.thinEdge || PAINT.iceEdge; c.lineWidth = 0.05; c.stroke();
   c.beginPath(); for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.7) { c.moveTo(x, y - 0.06); c.lineTo(x + 0.4, y - 0.06); } c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 0.05; c.stroke();
   if (k > 0.45) {   // трещины тем длиннее, чем ближе вес к пределу
     const q = clamp((k - 0.45) / 0.55, 0, 1), n = Math.max(2, Math.round((x1 - x0) / 2.2));
@@ -222,7 +225,7 @@ function drawThin(c, x0, x1, y, k) {
       c.moveTo(cx - L * 0.4, y - T * 0.5); c.lineTo(cx - L, y - T * 0.6);
       c.moveTo(cx, y); c.lineTo(cx + L * 0.5, y - T * 0.7);
     }
-    c.strokeStyle = PAINT.iceEdge; c.lineWidth = 0.045; c.globalAlpha = 0.5 + q * 0.5; c.stroke(); c.globalAlpha = 1;
+    c.strokeStyle = THEME_COL.thinEdge || PAINT.iceEdge; c.lineWidth = 0.045; c.globalAlpha = 0.5 + q * 0.5; c.stroke(); c.globalAlpha = 1;
   }
 }
 function drawShard(c, b, hw) {
@@ -430,20 +433,24 @@ function drawMachine(c, m, opts) {
   for (const q of m.parts) if (q.t === 'hook') drawDrop(c, q.p[0], q.p[1] - 0.6, 0);
   drawElems(c, el, opts);
   for (const q of m.parts) if (q.t === 'spring' && q.tw == null) drawSpring(c, q.a, q.b);   // пружины колёс прицепа рисуются у прицепа
-  for (const q of m.parts) if (q.t === 'wheel' || q.t === 'big') { const mo = partAt(m, 'motor', q.p); drawWheel(c, q.p[0], q.p[1], PARTS[q.t].r, 0, !!mo, 0, !!(mo && mo.d)); }
+  for (const q of m.parts) if (isWheelT(q.t)) { const mo = partAt(m, 'motor', q.p); drawWheelT(c, q.t, q.p[0], q.p[1], PARTS[q.t].r, 0, !!mo, !!(mo && mo.d)); }
   for (const q of m.parts) if (q.t === 'ski') drawSki(c, q.p[0], q.p[1], 0);
   for (const q of m.parts) if (q.t === 'leg') drawLeg(c, q.p[0], q.p[1], 0, 0);
   for (const q of m.parts) if (q.t === 'float') drawFloat(c, q.p[0], q.p[1]);   // поплавок — поверх колеса, иначе его не видно
   for (const e of el) if (e.k === 'winch') drawWinch(c, e.q.p[0], e.q.p[1], opts.winch, opts.t || 0);   // лебёдка — тоже поверх колеса
   for (const e of el) if (e.k === 'sensor') drawSensor(c, e.q.p[0], e.q.p[1], e.q.d || 0, opts.sense, opts.guide);   // датчик — тоже
+  drawOver(c, el, new Set(m.parts.filter((q) => isWheelT(q.t)).map((q) => nkey(q.p[0], q.p[1]))), opts);
   drawBolts(c, el, hinges, true);
   for (const q of m.parts) if (q.t === 'servo') drawServo(c, q.p[0], q.p[1], q.d || 0, false);
   for (const q of m.parts) if (q.t === 'piston') drawPiston(c, q.a, q.b);
   for (const q of m.parts) if (q.t === 'hitch') drawHitch(c, q.p[0], q.p[1]);
 }
+// колесо любого мира; детали новых миров в узле колеса рисуются ещё раз — поверх него, иначе их не видно
+function drawWheelT(c, t, x, y, r, ang, motor, rev) { const X = PARTS[t].x; if (X && X.wheel) X.wheel(c, x, y, r, ang, motor, rev); else drawWheel(c, x, y, r, ang, motor, 0, rev); }
+function drawOver(c, el, on, opts) { for (const e of el) if (PARTS[e.k] && PARTS[e.k].x && e.q.p && on.has(nkey(e.q.p[0], e.q.p[1]))) PARTS[e.k].x.draw(c, e.q.p[0], e.q.p[1], e.q, opts); }
 function drawElems(c, el, opts) {
   const ord = { umbrella: -1, plate: 0, wing: 1, beam: 2, weight: 3, float: 3, tank: 3, rocket: 4, jet: 4, fan: 4, prop: 4, hook: 4, winch: 4, sensor: 4, magnet: 4, battery: 3, claw: 4, cab: 5 };
-  const list = el.slice().sort((a, b) => ord[a.k] - ord[b.k]);
+  const od = (k) => (PARTS[k] && PARTS[k].x ? PARTS[k].x.ord : ord[k]), list = el.slice().sort((a, b) => od(a.k) - od(b.k));
   for (const e of list) {
     if (e.k === 'plate') drawPlate(c, e.q.c[0], e.q.c[1]);
     else if (e.k === 'beam') drawBeam(c, e.q.a, e.q.b);
@@ -461,6 +468,7 @@ function drawElems(c, el, opts) {
     else if (e.k === 'magnet') drawMagnet(c, e.q.p[0], e.q.p[1], opts.mag && opts.mag.has(e.q));
     else if (e.k === 'battery') drawBattery(c, e.q.p[0], e.q.p[1], opts.charge);
     else if (e.k === 'claw') drawClaw(c, e.q.p[0], e.q.p[1], opts.claws && opts.claws.has(e.q));
+    else if (PARTS[e.k] && PARTS[e.k].x) PARTS[e.k].x.draw(c, e.q.p[0], e.q.p[1], e.q, opts);
   }
 }
 function drawBolts(c, el, hinges, all) {
@@ -505,7 +513,7 @@ function drawSim(c, S, o) {
   for (const { body, draw } of S.bodies) {
     const p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle());
-    drawElems(c, draw, { fire, t, face, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on), sense: S.sense, mag: magSet, charge: S.chargeMax ? S.charge / S.chargeMax : null, claws: clawSet });
+    drawElems(c, draw, { fire, t, face, S, fan: S.fanOn, jet: S.jetOn && S.state === 'run', winch: S.winches.some((w) => w.a && w.on), sense: S.sense, mag: magSet, charge: S.chargeMax ? S.charge / S.chargeMax : null, claws: clawSet });
     c.restore();
   }
   for (const s of S.springs) {
@@ -515,7 +523,7 @@ function drawSim(c, S, o) {
     else { A = s.joint.getAnchorA(); B = s.joint.getAnchorB(); }
     drawSpring(c, [A.x, A.y], [B.x, B.y]);
   }
-  for (const w of S.wheels) { const p = w.body.getPosition(); drawWheel(c, p.x, p.y, w.r, w.body.getAngle(), w.motor, 0, w.rev); }
+  for (const w of S.wheels) { const p = w.body.getPosition(); drawWheelT(c, w.q ? w.q.t : 'wheel', p.x, p.y, w.r, w.body.getAngle(), w.motor, w.rev); }
   if (!o || !o.noSki) drawSkis(c, S);
   for (const w of S.legs) {   // нога: стойка от узла до подошвы
     const hb = w.joint ? w.joint.getBodyA() : null, top = hb ? hb.getWorldPoint(planck.Vec2(w.q.p[0], w.q.p[1])) : null, p = w.body.getPosition();
@@ -526,6 +534,8 @@ function drawSim(c, S, o) {
   if (S.hitch) { const p = S.hitch.body.getWorldPoint(S.hitch.lp); drawHitch(c, p.x, p.y); }
   // лебёдка — поверх колёс (в узле колеса её иначе не видно)
   const won = S.winches.some((w) => w.a && w.on);
+  const hub = S.X ? new Set(S.wheels.filter((w) => w.q).map((w) => nkey(w.q.p[0], w.q.p[1]))) : null;
+  if (hub) for (const { body, draw } of S.bodies) { const p = body.getPosition(); c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle()); drawOver(c, draw, hub, { t, S, face }); c.restore(); }
   for (const { body, draw } of S.bodies) {
     if (!draw.some((e) => e.k === 'winch' || e.k === 'sensor')) continue;
     const p = body.getPosition();

@@ -36,12 +36,13 @@ function taskTxt(lv) {
   if (lv.task === 'dump') { const n = (lv.cargo || []).length, b = buildTrack(lv.tr).hoppers.length; return lv.fill ? 'Сбросить по ящику в каждый бункер' + (lv.time ? ` за ${lv.time} с` : '') : (n > 1 ? `Высыпать ${n === 2 ? 'оба' : 'все'} ящика` : 'Высыпать груз') + (b > 1 ? ' в бункеры' : ' в бункер') + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'drop') return (lv.drops > 1 ? `Сбросить ящики в корзину (${lv.drops})` : 'Сбросить ящик в корзину');
   if (lv.task === 'land') return 'Сесть на площадку';
-  if (lv.task === 'collect') { const n = buildTrack(lv.tr).gems.length; return n > 1 ? `Собрать образцы (${n}) и доехать до флага` : 'Взять образец и доехать до флага'; }
+  if (lv.task === 'collect') { const n = buildTrack(lv.tr).gems.length; const X = WX[lv.w], q = X ? X.words.collect : ['Взять образец', 'Собрать образцы']; return (n > 1 ? `${q[1]} (${n})` : q[0]) + ' и доехать до флага' + (lv.time ? ` за ${lv.time} с` : ''); }
+  if (lv.time && WX[lv.w] && WX[lv.w].words[lv.task]) return `${WX[lv.w].words[lv.task]} за ${lv.time} с`;
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
-  if (lv.task === 'bring') { const n = buildTrack(lv.tr).items.length; return (n > 1 ? `Довезти все колбы (${n}) за флаг` : TASK_TXT.bring) + (lv.time ? ` за ${lv.time} с` : ''); }
+  if (lv.task === 'bring') { const n = buildTrack(lv.tr).items.length; return (n > 1 ? `Довезти все ${WX[lv.w] ? WX[lv.w].words.items : 'колбы'} (${n}) за флаг` : (WX[lv.w] && WX[lv.w].words.bring) || TASK_TXT.bring) + (lv.time ? ` за ${lv.time} с` : ''); }
   if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
-  return TASK_TXT[lv.task];
+  return (WX[lv.w] && WX[lv.w].words[lv.task]) || TASK_TXT[lv.task];
 }
 
 let toastTm = 0;
@@ -88,7 +89,6 @@ function renderHome() {
     <div class="mcards">${card('drive')}${card('auto')}
       <button type="button" class="mcard" data-act="trials"><span class="mc-ico">${ICO.flag}</span><span class="mc-t"><b>Испытания</b></span>
         <span class="mc-s">${starSvg(true)}<b>${starTotal('trial')}</b><small>из ${LEVELS.trial.length * 3}</small></span></button>
-      <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b></span><span class="mc-s"></span></button>
     </div></div>`;
 }
 // «Продолжить» — сразу в мастерскую последнего уровня (или следующего, если он пройден)
@@ -105,7 +105,7 @@ function renderWorlds(mode) {
   const card = (W) => {
     const k = wkey(mode, W.w), n = LEVELS[k].length;
     return `<button type="button" class="mcard wcard w${W.w}" data-act="world" data-k="${k}">
-      <span class="mc-ico">${W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
+      <span class="mc-ico">${WX[W.w] ? `<svg viewBox="0 0 24 24">${WX[W.w].ico}</svg>` : W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench}</span>
       <span class="mc-t"><b>Мир ${W.w} · ${W.name}</b><small>${W.sub}</small></span>
       <span class="mc-s">${starSvg(true)}<b>${starTotal(k)}</b><small>из ${n * 3}</small></span></button>`;
   };
@@ -218,6 +218,4 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'trials') renderTrials();
   else if (a === 'trial') openLevel('trial', +b.dataset.i);
   else if (a === 'endless') openEndless(+b.dataset.w);
-  else if (a === 'sandbox') renderSandbox();
-  else if (typeof sandboxAct === 'function') sandboxAct(a, b);
 });

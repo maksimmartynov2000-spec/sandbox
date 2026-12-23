@@ -21,9 +21,12 @@ function noiseBuf() {
   let s = 7; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
   return b;
 }
+// звуки миров с шестого: WX_SND[событие] = () => tone(…)
+const WX_SND = {};
 function sfx(name) {
   if (!SND.on) return;
   sndInit(); if (!SND.ctx) return;
+  if (WX_SND[name]) { WX_SND[name](); return; }
   if (name === 'put') { tone(1400, 0.05, 'square', 0.05, 900); tone(320, 0.06, 'triangle', 0.08, 200); }
   else if (name === 'del') tone(500, 0.08, 'triangle', 0.08, 220);
   else if (name === 'turn') tone(900, 0.05, 'square', 0.04, 1200);

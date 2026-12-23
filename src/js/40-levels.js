@@ -46,8 +46,8 @@ const WORLDS = [
   { w: 5, name: 'Лаборатория', sub: 'Магниты, стальные стены и потолки, поршни и клешни' }
 ];
 const wkey = (mode, w) => (w > 1 ? mode + w : mode);
-const keyWorld = (key) => (/[2-5]$/.test(key) ? +key.slice(-1) : 1);
-const keyMode = (key) => key.replace(/[2-5]$/, '');
+const keyWorld = (key) => +((/\d+$/.exec(key) || [1])[0]);
+const keyMode = (key) => key.replace(/\d+$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -110,12 +110,16 @@ function pickParts(lv, all) {
 }
 
 const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [], drive5: [], auto5: [] };
+// миры с шестого описаны в WX (15-wx.js): детали и порядок их появления — там же
+for (const w in WX) { LEVELS['drive' + w] = []; LEVELS['auto' + w] = []; WORLDS.push({ w: +w, name: WX[w].name, sub: WX[w].sub }); }
+function partsForX(w, n, mode) { const X = WX[w], out = X.base.slice(0, 3); for (const [k, ids] of X.unlock[mode]) if (n >= k) out.push(...ids); return out.concat(X.base.slice(3)); }
+function newAtX(w, n, mode) { const u = WX[w].unlock[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.all = o.parts || (w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.all = o.parts || (WX[w] ? partsForX(w, n, mode) : w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = WX[w] ? newAtX(w, n, mode) : w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   lv.parts = o.parts || pickParts(lv, lv.all);
   LEVELS[key].push(lv);
 }

@@ -8,6 +8,7 @@
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
 //   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
 //   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js); btk:savedN — сколько звёзд тогда было
+//   btk:endless         — рекорды бесконечных трасс, метры: { 1: 342, … } (номер мира); машинка — btk:m:endless:<мир>, испытаний — btk:m:trial:<N>
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {
@@ -16,7 +17,7 @@ const store = {
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 
-const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5'];
+const PROG_KEYS = ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5', 'trial'];
 function progGet() { const p = store.get('prog', null) || {}; for (const k of PROG_KEYS) if (!p[k] || typeof p[k] !== 'object') p[k] = {}; return p; }
 function starsOf(mode, i) { return progGet()[mode][i] || [0, 0, 0]; }
 // записать звёзды заезда (объединяя с прежними); вернуть, какие звёзды новые
@@ -28,8 +29,11 @@ function saveStars(mode, i, st) {
   store.set('prog', p);
   return now.map((v, k) => v && !old[k]);
 }
+// рекорд бесконечной трассы: метры; saveRun — записать, вернуть прежний рекорд, если его побили, иначе null
+const runBest = (w) => { const v = (store.get('endless', {}) || {})[w]; return Number.isInteger(v) && v > 0 ? v : 0; };
+function saveRun(w, m) { const old = runBest(w); if (m <= old) return null; const d = store.get('endless', {}) || {}; d[w] = m; store.set('endless', d); return old; }
 function starTotal(mode) { const p = progGet()[mode]; let n = 0; for (const k in p) n += p[k].reduce((a, b) => a + b, 0); return n; }
-function levelOpen(mode, i) { return i === 1 || starsOf(mode, i - 1)[0] === 1; }
+function levelOpen(mode, i) { return i === 1 || mode === 'trial' || starsOf(mode, i - 1)[0] === 1; }
 
 // ---------- «Продолжить» ----------
 // первый непройденный уровень ряда (начиная с i); всё пройдено — null
@@ -45,6 +49,7 @@ function resumeAt() {
   }
   let i = l.i;
   if (starsOf(l.k, i)[0]) i = firstOpen(l.k, i) || firstOpen(l.k);
+  if (!i && l.k === 'trial') return null;
   // весь мир пройден — следующий мир того же режима
   if (!i) { const m = keyMode(l.k), k = WORLDS.map((W) => wkey(m, W.w)).find((q) => firstOpen(q)); if (!k) return null; l = { k }; i = firstOpen(k); }
   while (i > 1 && !levelOpen(l.k, i)) i--;   // звёзды сбросили — ближайший открытый

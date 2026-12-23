@@ -96,7 +96,7 @@ svg .f { fill: currentColor; stroke: none; }
   .home .mcards { gap: 10px; }
 }
 .levels .mcards { margin-top: 12px; }
-@media (min-width: 700px) { .mcards { grid-template-columns: 1fr 1fr; } .mcards .mcard:last-child { grid-column: 1 / -1; } }
+@media (min-width: 700px) { .mcards { grid-template-columns: 1fr 1fr; } .mcards .mcard:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .mcard {
   display: flex; align-items: center; gap: 16px; width: 100%; text-align: left;
   padding: 18px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
@@ -377,3 +377,17 @@ svg .f { fill: currentColor; stroke: none; }
   .sp-bar { margin-top: 10px; }
   .sp-tap { margin-top: 6px; }
 }
+
+/* ---------- испытания ---------- */
+.tlist { display: grid; gap: 8px; }
+.tr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px 8px 10px; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); text-align: left; }
+.tr > b { width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: var(--card2); display: flex; align-items: center; justify-content: center; font-size: 18px; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+.tr.done > b { background: var(--gold); color: #3A2A05; }
+.tr.end > b { background: #3F87C4; color: #fff; }
+.tr.end svg { width: 24px; height: 24px; }
+.tr-n { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.2; }
+.tr small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.tr-r { text-align: right; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.tr .lt-s .st { width: 20px; height: 20px; }
+.tr:active { transform: scale(.985); }
+.rc h3.rmet { font-size: 40px; }

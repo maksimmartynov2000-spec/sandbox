@@ -15,16 +15,20 @@ const ICO = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" class="f"/></svg>',
   wrench: '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  flag: '<svg viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>',
+  road: '<svg viewBox="0 0 24 24"><path d="M12 12c-2-3-3.6-4.2-5.5-4.2a4.2 4.2 0 0 0 0 8.4C8.4 16.2 10 15 12 12s3.6-4.2 5.5-4.2a4.2 4.2 0 0 1 0 8.4C15.6 16.2 14 15 12 12z"/></svg>',
   pencil: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>'
 };
 const starSvg = (on) => `<svg class="st${on ? ' on' : ''}" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`;
 const MODES = {
   drive: { name: 'Водитель' },
-  auto: { name: 'Автопилот' }
+  auto: { name: 'Автопилот' },
+  trial: { name: 'Испытания' }
 };
 const TASK_TXT = { flag: 'Доехать до флага', cargo: 'Довезти груз за флаг', target: 'Сбить мишень', time: 'Доехать до флага', tow: 'Довезти прицеп за флаг', dump: 'Высыпать груз в бункер', bring: 'Довезти колбу за флаг' };
 const LOAD_TXT = { glass: 'Довезти стекло за флаг', ball: 'Довезти мяч за флаг' };
 function taskTxt(lv) {
+  if (lv.endless) return 'Проехать как можно дальше';
   if (lv.task === 'tow') {
     const n = (lv.trailer && lv.trailer.cargo) || 0, what = { glass: 'стеклом', ball: 'мячом' }[lv.load] || (n > 1 ? 'ящиками' : 'ящиком');
     return (lv.trailer && lv.trailer.heavy ? 'Довезти тяжёлый прицеп' : 'Довезти прицеп') + (n ? (what === 'стеклом' ? ' со ' : ' с ') + what : '') + ' за флаг' + (lv.time ? ` за ${lv.time} с` : '');
@@ -82,6 +86,8 @@ function renderHome() {
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
+      <button type="button" class="mcard" data-act="trials"><span class="mc-ico">${ICO.flag}</span><span class="mc-t"><b>Испытания</b></span>
+        <span class="mc-s">${starSvg(true)}<b>${starTotal('trial')}</b><small>из ${LEVELS.trial.length * 3}</small></span></button>
       <button type="button" class="mcard" data-act="sandbox"><span class="mc-ico">${ICO.wrench}</span><span class="mc-t"><b>Песочница</b></span><span class="mc-s"></span></button>
     </div></div>`;
 }
@@ -90,7 +96,7 @@ function contBtn() {
   const r = resumeAt(); if (!r) return '';
   const lv = LEVELS[r.k][r.i - 1];
   return `<button type="button" class="mcard cont" data-act="cont"><span class="mc-ico">${ICO.play}</span>
-      <span class="mc-t"><b>Продолжить</b><small>${r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[keyWorld(r.k) - 1].name}</small></span></button>`;
+      <span class="mc-t"><b>Продолжить</b><small>${lv.no || r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[lv.w - 1].name}</small></span></button>`;
 }
 // выбор мира после режима
 function renderWorlds(mode) {
@@ -132,6 +138,22 @@ function renderLevels(key, at) {
   const el = $(`.lt[data-i="${at || cur || 1}"]`), r = el && el.getBoundingClientRect();
   if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
 }
+// испытания: длинные трассы по мирам, все открыты сразу; в конце каждого мира — бесконечная трасса с рекордом
+// at — [ряд, номер], откуда вернулись
+function renderTrials(at) {
+  show('levels');
+  const secs = WORLDS.map((W) => {
+    const list = LEVELS.trial.filter((lv) => lv.w === W.w), got = list.reduce((a, lv) => a + starsOf('trial', lv.i).reduce((x, y) => x + y, 0), 0), rec = runBest(W.w);
+    return `<section class="lsec"><div class="lsec-h"><span>${W.name}</span><span>${starSvg(true)} ${got} из ${list.length * 3}</span></div><div class="tlist">
+      ${list.map((lv) => `<button type="button" class="tr${starsOf('trial', lv.i)[0] ? ' done' : ''}" data-act="trial" data-i="${lv.i}"><b>${lv.no}</b><span class="tr-n">${esc(lv.n)}<small>${lv.len} м</small></span><span class="lt-s">${starsOf('trial', lv.i).map((v) => starSvg(v)).join('')}</span></button>`).join('')}
+      <button type="button" class="tr end" data-act="endless" data-w="${W.w}"><b>${ICO.road}</b><span class="tr-n">Бесконечная трасса</span>${rec ? `<span class="tr-r"><small>рекорд</small>${rec} м</span>` : ''}</button></div></section>`;
+  });
+  $('#app').innerHTML = `<div class="levels">
+    <header class="hbar"><button type="button" class="ib" data-act="home" aria-label="Назад">${ICO.back}</button><h2>Испытания</h2><span class="hs">${starSvg(true)} ${starTotal('trial')}</span></header>
+    <div class="lsecs">${secs.join('')}</div></div>`;
+  const el = at && $(at[0] === 'endless' ? `.tr[data-w="${at[1]}"]` : `.tr[data-i="${at[1]}"]`), r = el && el.getBoundingClientRect();
+  if (r && r.bottom > innerHeight - 24) window.scrollTo(0, window.scrollY + r.top - (innerHeight - r.height) / 2);
+}
 function renderSettings() {
   const th = store.get('theme', 'auto');
   sheet(`<h3>Настройки</h3>
@@ -146,7 +168,7 @@ function renderSettings() {
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
     else if (act === 'save') renderSave();
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); ghostClearAll(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });
@@ -193,6 +215,9 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'settings') renderSettings();
   else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
+  else if (a === 'trials') renderTrials();
+  else if (a === 'trial') openLevel('trial', +b.dataset.i);
+  else if (a === 'endless') openEndless(+b.dataset.w);
   else if (a === 'sandbox') renderSandbox();
   else if (typeof sandboxAct === 'function') sandboxAct(a, b);
 });

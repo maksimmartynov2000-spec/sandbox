@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const NAMES = ['partsFor2', 'partsFor3', 'currentAt', 'geyserOn', 'GEY_T', 'PARTS', 'PART_IDS', 'PHYS', 'newMachine', 'canPlace', 'placePart', 'removePart', 'partHit', 'fitMachine', 'machineBox', 'topAt', 'onIce', 'targetsOf', 'mCount', 'trailerAt', 'hitchOf', 'levelGrid', 'trlSprings', 'trailerSpan',
+const NAMES = ['T', 'ENDLESS', 'endlessLv', 'glueStages', 'stageOf', 'stageOps', 'partsFor2', 'partsFor3', 'currentAt', 'geyserOn', 'GEY_T', 'PARTS', 'PART_IDS', 'PHYS', 'newMachine', 'canPlace', 'placePart', 'removePart', 'partHit', 'fitMachine', 'machineBox', 'topAt', 'onIce', 'targetsOf', 'mCount', 'trailerAt', 'hitchOf', 'levelGrid', 'trlSprings', 'trailerSpan',
   'buildTrack', 'groundAt', 'heightsToTrack', 'flatHeights', 'simCreate', 'simStep', 'simStars', 'simRun', 'refCtl', 'roofAt', 'windAt', 'gustK', 'onSnow', 'liftY', 'waterAt', 'cableY', 'inSpan', 'ferryX', 'quakeOn', 'FERRY_W', 'QUAKE_T', 'LEVELS', 'M3', 'M4', 'M5', 'steelNear', 'W5_UNLOCK', 'partsFor5', 'pressH', 'laserOn', 'PRESS_W', 'beltAt', 'inHopper', 'L', 'B', 'TRACKS', 'REFS', 'mkM', 'SPLASH', 'SPLASH_RUN', 'splashLevel', 'splashCtl', 'DT'];
 function load() {
   const root = path.join(__dirname, '..', 'src');

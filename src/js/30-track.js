@@ -251,7 +251,10 @@ function onIce(tr, x) { for (const [a, b] of tr.ice || []) if (x >= a && x <= b)
 function groundAt(tr, x) {
   let best = null;
   for (const t of tr.tops) {
-    for (let k = 0; k + 1 < t.length; k++) {
+    const n = t.length; if (n < 2 || x < t[0][0] || x > t[n - 1][0]) continue;
+    let lo = 0, hi = n - 2;   // первый отрезок, который доходит до x (точки идут слева направо) — на длинной трассе перебирать все дорого
+    while (lo < hi) { const m = (lo + hi) >> 1; if (t[m + 1][0] < x) lo = m + 1; else hi = m; }
+    for (let k = lo; k + 1 < n && t[k][0] <= x; k++) {
       const a = t[k], b = t[k + 1];
       if (x < a[0] || x > b[0]) continue;
       const y = a[0] === b[0] ? Math.max(a[1], b[1]) : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);

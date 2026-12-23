@@ -5,19 +5,28 @@ let G = null;
 
 // G.mode — режим ('drive' | 'auto'), G.wk — ряд уровней (режим или режим + '2' во втором мире)
 function machineKey(G) { return G.sbx ? null : 'm:' + G.wk + ':' + G.lv.i; }
-const seenKey = (lv) => (lv.w > 1 ? lv.key + ':' + lv.i : lv.mode + lv.i);
+const seenKey = (lv) => (lv.trial ? lv.key + ':' + lv.i : lv.w > 1 ? lv.key + ':' + lv.i : lv.mode + lv.i);
 
 function openLevel(key, i) {
-  const lv = LEVELS[key][i - 1];
+  const lv = LEVELS[key][i - 1], prev = lv.trial ? LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no - 1) : LEVELS[key][i - 2];
   store.set('last', { k: key, i });
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
-  const own = store.get('m:' + key + ':' + i, null), saved = own || (i > 1 ? store.get('m:' + key + ':' + (i - 1), null) : null);
+  const own = store.get('m:' + key + ':' + i, null), saved = own || (prev ? store.get('m:' + key + ':' + prev.i, null) : null);
   // своя машинка могла быть собрана, когда деталей на уровне было больше, — её детали остаются доступны
   const parts = own ? lv.all.filter((t) => lv.parts.includes(t) || own.parts.some((q) => q.t === t)) : lv.parts;
   const m = saved ? fitMachine(saved, grid, parts) : newMachine(grid);
   gameStart({ mode: lv.mode, wk: key, lv, grid, m, parts });
   if (!own && saved && m.parts.length < saved.parts.length) toast('Машинка с прошлого уровня. Деталей, которых здесь нет, на ней не осталось', 3600);
+}
+
+// бесконечная трасса мира w: своя машинка, а если её ещё нет — машинка с последнего испытания этого мира
+const newSeed = () => Math.floor(Math.random() * 1e9);
+function openEndless(w) {
+  const lv = endlessLv(w, newSeed()), grid = levelGrid(lv);
+  let saved = store.get('m:endless:' + w, null);
+  for (const t of LEVELS.trial.filter((x) => x.w === w).reverse()) if (!saved) { const m = store.get('m:trial:' + t.i, null); if (m && m.parts.length) saved = m; }
+  gameStart({ mode: 'drive', wk: 'endless', lv, grid, m: saved ? fitMachine(saved, grid, lv.parts) : newMachine(grid), parts: lv.parts });
 }
 
 // ---------- неудачи и подсказка ----------
@@ -26,7 +35,7 @@ const HINT_AFTER = 3;
 const failKey = () => G.wk + ':' + G.lv.i;
 const failsOf = () => store.get('fails', {})[failKey()] || 0;
 function addFail() {
-  if (G.sbx) return;
+  if (G.sbx || G.lv.endless) return;
   const f = store.get('fails', {}); f[failKey()] = (f[failKey()] || 0) + 1; store.set('fails', f);
   if (f[failKey()] === HINT_AFTER && !G.resShown) toast('Открылась подсказка — кнопка «i» в мастерской', 3600);
 }
@@ -133,20 +142,20 @@ function setPhase(ph) {
   G.phase = ph;
   const build = ph === 'build';
   $('#game').dataset.phase = ph;
-  $('#gTitle').textContent = G.sbx ? 'Песочница · ' + G.trackName : `${G.lv.i}. ${G.lv.n}`;
+  $('#gTitle').textContent = G.sbx ? 'Песочница · ' + G.trackName : G.lv.endless ? `${G.lv.n} · ${WORLDS[G.lv.w - 1].name}` : `${G.lv.no || G.lv.i}. ${G.lv.n}`;
   $('#gTask').textContent = partsLine();
   const tools = build
-    ? `<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">${ICO.eye}</button>
+    ? `${!G.sbx && G.lv.endless ? '' : '<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">' + ICO.eye + '</button>'}
        <button type="button" class="ib" data-g="undo" aria-label="Отменить" title="Отменить">${ICO.undo}</button>
        <button type="button" class="ib" data-g="clear" aria-label="Очистить" title="Очистить">${ICO.trash}</button>
        ${G.sbx ? `<button type="button" class="ib" data-g="save" aria-label="Сохранить машинку" title="Сохранить машинку">${ICO.save}</button>` : `<button type="button" class="ib" data-g="info" aria-label="Задание и детали" title="Задание и детали">${ICO.info}</button>`}`
-    : `<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>`;
+    : `${!G.sbx && G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>`;
   $('#gTools').innerHTML = tools;
   $('#gBack').setAttribute('aria-label', build ? 'Назад' : 'В мастерскую');
   $('#gBack').innerHTML = build ? ICO.back : ICO.wrench;
   $('#pal').hidden = !build;
   const foot = $('#gFoot');
-  if (build) { foot.innerHTML = `${G.sbx ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
+  if (build) { foot.innerHTML = `${G.sbx || G.lv.trial ? '' : '<div class="pcount" id="gCount" role="status"></div>'}<button type="button" class="go" data-g="go">${ICO.play}<span>Пуск</span></button>`; updCount(); }
   else if (G.mode === 'auto') foot.innerHTML = '<div class="autolbl">Автопилот</div>';
   else {
     // кнопки штучек — только для тех, что есть на машинке
@@ -243,11 +252,12 @@ $('#game').addEventListener('click', (e) => {
   const a = b.dataset.g;
   if (a === 'go') runStart();
   else if (a === 'again') { quitRun(); runStart(); }
+  else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') runStart(G.S.cp); }
   else if (a === 'hint') showHint();
   else if (a === 'build') setPhase('build');
-  else if (a === 'next') { const i = G.lv.i + 1; if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
+  else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
-  else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); G.dirty = true; }
+  else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
   else if (a === 'clear') {
     if (!G.m.parts.length) { toast('Сетка и так пустая'); return; }
@@ -260,14 +270,15 @@ $('#game').addEventListener('click', (e) => {
 $('#gBack').addEventListener('click', () => {
   if (!G) return;
   if (G.phase === 'run') { quitRun(); setPhase('build'); return; }
-  if (G.sbx) renderSandbox(); else renderLevels(G.wk, G.lv.i);
+  if (G.sbx) renderSandbox(); else if (G.lv.trial) renderTrials([G.lv.key, G.lv.i]); else renderLevels(G.wk, G.lv.i);
 });
 function showInfo() {
   const lv = G.lv;
-  const rows = [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
-  sheet(`<h3>${lv.i}. ${esc(lv.n)}</h3>
+  const rows = lv.endless ? [`<li>${ICO.road} Проехать как можно дальше</li>`] : lv.trial ? [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Без продолжения с флажков</li>`, `<li>${starSvg(true)} Быстрее ${lv.limT} с</li>`] : [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
+  sheet(`<h3>${lv.endless ? '' : (lv.no || lv.i) + '. '}${esc(lv.n)}</h3>
     <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : lv.w === 5 ? ' «Магнит» — пока держите, магниты липнут к синей стали (заряд — от батарей), «Поршни» выдвигаются, пока держите, «Сброс» открывает клешню. Колёса, которые едут по потолку, крутите обратным мотором (нажмите на мотор ещё раз).' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
+    ${lv.trial ? `<p class="muted">${lv.endless ? 'Время даётся на каждый участок, и чем дальше, тем его меньше.' : 'Проиграли — можно продолжить с последнего флажка. Часы при этом идут дальше.'} У флажка ракеты, баки и батареи снова полные.</p>` : ''}
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${hintOpen() ? hintParts() : ''}
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
@@ -302,11 +313,16 @@ function autoTxt(lv) {
   return t;
 }
 // ---------- заезд ----------
-function runStart() {
+// cp — в испытании: продолжить с этого чекпойнта (часы идут дальше: t0 — сколько секунд уже прошло)
+function runStart(cp) {
   sfx('go');
-  G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode);
-  G.ghost = !G.sbx && ghostOn() ? ghostGet(G.wk, G.lv.i) : null;
-  if (!G.sbx) ghostRecStart(G.S);
+  const on = Number.isInteger(cp), was = G.S, t0 = on ? (was.t0 || 0) + (was.state === 'run' ? was.t : was.endT) : 0;
+  if (!G.sbx && G.lv.endless) { G.lv = endlessLv(G.lv.w, newSeed()); G.tr = null; }   // бесконечная трасса каждый раз новая
+  G.S = simCreate(G.sbx ? G.sbxLv : G.lv, G.m, G.sbx ? 'drive' : G.mode, on ? { cp } : null);
+  G.S.t0 = t0;
+  const gh = !G.sbx && !on && !G.lv.endless;
+  G.ghost = gh && ghostOn() ? ghostGet(G.wk, G.lv.i) : null;
+  if (gh) ghostRecStart(G.S);
   G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false, mag: false, pist: false }; G.resShown = false;
   G.cam = null;
   setPhase('run');
@@ -364,23 +380,34 @@ function showResult() {
       <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn" data-g="again">Ещё раз</button></div></div>`;
     el.hidden = false; return;
   }
-  const st = simStars(S);
+  if (G.lv.endless) { showRun(S, el); return; }
+  const st = simStars(S), tl = G.lv.trial;
   const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
-  const gr = won ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
+  const gr = won && !(tl && S.cpFrom >= 0) ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
   const best = starsOf(G.wk, G.lv.i);
   if (won) clearFails(); else addFail();
   const tip = won ? '' : whyTip(S);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
-  const hasNext = !!LEVELS[G.wk][G.lv.i];
+  const hasNext = tl ? !!trialNext(G.lv) : !!LEVELS[G.wk][G.lv.i];
   el.innerHTML = `<div class="rc">
-    <h3>${won ? 'Уровень пройден!' : esc(S.why)}</h3>${tip ? `
+    <h3>${won ? (tl ? 'Испытание пройдено!' : 'Уровень пройден!') : esc(S.why)}</h3>${tip ? `
     <p class="tip">${tip}</p>` : ''}
-    <ul class="goals">${row(st.goal, taskTxt(G.lv))}${row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`)}${row(st.pick, 'Звёздочка на трассе')}</ul>
-    ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего на уровне: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
+    <ul class="goals">${row(st.goal, taskTxt(G.lv))}${tl ? row(st.budget, 'Без продолжения с флажков') + row(st.pick, `Быстрее ${G.lv.limT} с${won ? ` (у вас ${(S.t0 + S.endT).toFixed(1)})` : ''}`) : row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`) + row(st.pick, 'Звёздочка на трассе')}</ul>
+    ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего${tl ? '' : ' на уровне'}: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
     ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
-    <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">Ещё раз</button>
-    ${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
+    <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">${!won && tl ? 'Сначала' : 'Ещё раз'}</button>
+    ${!won && tl && S.cp >= 0 ? '<button type="button" class="btn" data-g="cp">С флажка</button>' : ''}${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : tl ? 'К списку' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
+  el.hidden = false;
+}
+// бесконечная трасса: сколько проехали и рекорд
+const runMeters = (S) => Math.max(0, Math.floor(S.best - S.startX));
+function showRun(S, el) {
+  const m = runMeters(S), won = S.state === 'won', old = saveRun(G.lv.w, m), tip = won || S.why === 'Время вышло' ? '' : whyTip(S);
+  el.innerHTML = `<div class="rc"><h3 class="rmet">${m} м</h3>
+    <p>${won ? 'Вся трасса пройдена — дальше дороги нет!' : esc(S.why)}</p>${tip ? `<p class="tip">${tip}</p>` : ''}
+    <p class="rtime">${old === null ? `Рекорд — ${runBest(G.lv.w)} м` : old ? `Новый рекорд! Прежний — ${old} м` : 'Первый рекорд!'}</p>
+    <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn" data-g="again">Ещё раз</button></div></div>`;
   el.hidden = false;
 }

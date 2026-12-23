@@ -25,7 +25,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '21')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '22')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -463,6 +463,75 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.click('[data-act="worlds"]'); await page.waitForTimeout(80);
       ok(await page.evaluate(() => document.querySelectorAll('.wcard').length) === 5, `${L}: из списка уровней — назад к мирам`);
       await page.click('[data-act="home"]'); await page.waitForTimeout(80);
+      // испытания: список, мастерская, листание трассы, заезд с флажками, продолжение с флажка, итог, бесконечная трасса
+      const TN = await page.evaluate(() => LEVELS.trial.length);
+      await page.click('[data-act="trials"]'); await page.waitForTimeout(80);
+      ok(await page.evaluate(() => document.querySelectorAll('.tr[data-act="trial"]').length) === TN && await page.evaluate(() => document.querySelectorAll('.tr[data-act="endless"]').length) === await page.evaluate(() => WORLDS.length), `${L}: в списке все испытания (${TN}) и бесконечная трасса у каждого мира`);
+      await layoutOk(page, L + ' испытания', w, h); await shot('7trials');
+      ok(await page.evaluate(() => [...document.querySelectorAll('.tr-n')].every((e) => e.scrollWidth <= e.clientWidth + 1)), `${L}: названия испытаний помещаются`);
+      for (let i = 1; i <= TN; i++) {
+        if (!mineL() && i > 1) continue;
+        await page.evaluate((i) => { window.__app.openLevel('trial', i); }, i); await page.waitForTimeout(50);
+        await layoutOk(page, `${L} испытание ${i}`, w, h); if (main && i % 5 === 1) await shot(`7trial-${i}`);
+        await closeNote(page);
+      }
+      await page.evaluate(() => window.__app.openLevel('trial', 1)); await page.waitForTimeout(60); await closeNote(page);
+      ok(!(await page.$('#gCount')), `${L}: в испытании нет счётчика деталей`);
+      await page.click('[data-g="info"]'); await page.waitForTimeout(60);
+      ok(/Без продолжения с флажков/.test(await page.textContent('#sheet')) && /Быстрее \d+ с/.test(await page.textContent('#sheet')), `${L}: в «i» — за что звёзды`);
+      await layoutOk(page, L + ' испытание, «i»', w, h); await page.click('#sheet [data-act="close"]');
+      await page.click('[data-g="preview"]'); await page.waitForTimeout(80); await shot('7trial-look');
+      {
+        const x0 = await page.evaluate(() => window.__app.game().pvx);
+        await page.mouse.move(w * 0.7, h * 0.5); await page.mouse.down(); await page.mouse.move(w * 0.4, h * 0.5, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(80);
+        ok(await page.evaluate(() => window.__app.game().pvx) > x0 + 5 && await page.evaluate(() => window.__app.game().preview), `${L}: длинную трассу листают пальцем`);
+        await page.mouse.click(w * 0.6, h * 0.5); await page.waitForTimeout(60);
+        ok(!(await page.evaluate(() => window.__app.game().preview)), `${L}: касание — обратно к мастерской`);
+      }
+      // проехать эталоном до точки (или до конца заезда); btn — сначала нажать кнопку: сразу, без пауз, иначе на занятом компьютере машинка успевает постоять и эталон едет иначе
+      const ride = (x, btn) => page.evaluate(([x, btn]) => { if (btn) document.querySelector(btn).click(); const G = window.__app.game(), c = refCtl(G.lv.ref); let n = 0; while (G.S.state === 'run' && G.S.cabPos().x < x && n++ < 30000) { simStep(G.S, c(G.S)); ghostRec(G.S); } while (G.S.state === 'win' && n++ < 30000) simStep(G.S, { gas: 0 }); return [G.S.state, G.S.why, G.S.cp]; }, [x, btn]);
+      await page.evaluate(() => { const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); G.dirty = true; });
+      await page.click('[data-g="go"]'); await page.waitForTimeout(60);
+      ok(!(await page.isVisible('#gCp')), `${L}: до первого флажка вернуться некуда`);
+      const cp1 = await page.evaluate(() => window.__app.game().lv.cps[1]);
+      await ride(cp1 + 3); await page.waitForTimeout(150);
+      ok(await page.isVisible('#gCp') && /Флажки 2 из \d/.test(await page.textContent('#gTask')), `${L}: в шапке — сколько флажков пройдено (${await page.textContent('#gTask')})`);
+      await layoutOk(page, L + ' испытание, заезд', w, h); await shot('7trial-run');
+      await page.evaluate(() => { const S = window.__app.game().S; fail(S, 'Машинка упала'); }); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+      ok(await page.isVisible('#gRes [data-g="cp"]') && await page.isVisible('#gRes [data-g="again"]'), `${L}: после проигрыша — «С флажка» или «Сначала»`);
+      await layoutOk(page, L + ' испытание, проигрыш', w, h); await shot('7trial-fail');
+      await page.click('#gRes [data-g="cp"]'); await page.waitForTimeout(60);
+      ok(await page.evaluate((x) => { const G = window.__app.game(); return Math.abs(G.S.X0 - x) < 0.01 && G.S.t0 > 5 && !G.ghost; }, cp1), `${L}: продолжение — с флажка, часы идут дальше`);
+      const r1 = await ride(1e9, '#gCp'); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+      ok(r1[0] === 'won' && JSON.stringify(await page.evaluate(() => starsOf('trial', 1).slice(0, 2))) === '[1,0]', `${L}: доехал с флажка — звезда за финиш есть, «без флажков» нет (${r1})`);
+      await layoutOk(page, L + ' испытание, итог', w, h);
+      await ride(1e9, '#gRes [data-g="again"]'); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+      ok(JSON.stringify(await page.evaluate(() => starsOf('trial', 1))) === '[1,1,1]' && await page.evaluate(() => !!ghostGet('trial', 1)), `${L}: одним заездом — все три звезды и призрак`);
+      await shot('7trial-won');
+      await page.click('#gRes [data-g="next"]'); await page.waitForTimeout(80);
+      ok(await page.evaluate(() => window.__app.game().lv.no) === 2, `${L}: «Дальше» — следующее испытание`); await closeNote(page);
+      await page.click('#gBack'); await page.waitForTimeout(80);
+      ok(await page.isVisible('.tr.done[data-i="1"]'), `${L}: из испытания — к списку, пройденное отмечено`);
+      {
+        const ew = 1 + (w % 5);   // на разных экранах — разные миры
+        await page.click(`.tr[data-act="endless"][data-w="${ew}"]`); await page.waitForTimeout(80);
+        ok(!(await page.$('[data-g="preview"]')) && /Бесконечная трасса/.test(await page.textContent('#gTitle')), `${L}: бесконечная трасса открывается`);
+        await layoutOk(page, L + ' бесконечная, мастерская', w, h); await closeNote(page);
+        await page.evaluate((k) => { const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(ENDLESS[k].m)); G.dirty = true; }, ew);
+        const s0 = await page.evaluate(() => window.__app.game().lv.seed);
+        await page.click('[data-g="go"]'); await page.waitForTimeout(60);
+        ok(await page.evaluate(() => window.__app.game().lv.seed) !== s0, `${L}: каждый заезд — новая трасса`);
+        await ride(200); await page.waitForTimeout(150);
+        ok(/Осталось [\d.]+ с · \d+ м/.test(await page.textContent('#gTask')), `${L}: в шапке — сколько осталось и сколько проехали`);
+        await layoutOk(page, L + ' бесконечная, заезд', w, h); await shot('7endless-run');
+        await page.evaluate(() => { const S = window.__app.game().S; if (S.state === 'run') fail(S, 'Время вышло'); }); await page.waitForSelector('#gRes:not([hidden])', { timeout: 5000 }).catch(() => {});
+        const rec = await page.evaluate((k) => runBest(k), ew);
+        ok(rec > 20 && new RegExp('^' + rec + ' м').test(await page.textContent('#gRes h3')), `${L}: рекорд в метрах сохранился (${rec})`);
+        await layoutOk(page, L + ' бесконечная, итог', w, h); await shot('7endless-res');
+        await page.click('#gRes [data-g="build"]'); await page.click('#gBack'); await page.waitForTimeout(80);
+        ok(new RegExp(rec + ' м').test(await page.textContent(`.tr[data-act="endless"][data-w="${ew}"]`)), `${L}: рекорд виден в списке`);
+      }
+      await page.click('[data-act="home"]'); await page.waitForTimeout(80);
       await page.click('[data-act="sandbox"]'); await page.waitForTimeout(80);
       await layoutOk(page, L + ' песочница', w, h); await shot('8sandbox');
       await page.click('[data-act="sbdraw"]'); await page.waitForTimeout(120);
@@ -521,7 +590,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       const full = await page.evaluate(() => window.__svText);
       await put1(full.slice(0, -40)); ok(/не файл прогресса/.test(await page.textContent('#svMsg')) && await page.isHidden('#svLoad'), `${L}: обрезанный файл не принимается`);
       await put1(full); await layoutOk(page, L + ' что добавится из файла', w, h); await shot('10load');
-      ok(/Звёзды\+4Машинки на уровнях\+2Машинки в песочнице\+2Свои трассы\+1Рекорды с призраком\+1/.test(await page.textContent('#svMsg .svl')), `${L}: перед загрузкой видно, что добавится`);
+      ok(/Звёзды\+4Машинки уровней\+2Машинки в песочнице\+2Свои трассы\+1Рекорды\+1/.test(await page.textContent('#svMsg .svl')), `${L}: перед загрузкой видно, что добавится`);
       await page.click('#svLoad'); await page.waitForTimeout(100);
       ok(await page.evaluate(() => window.__svSnap() === window.__svWas), `${L}: из файла вернулось всё один в один`);
       ok(await page.evaluate(() => !saveRead(window.__svText).any), `${L}: тот же файл второй раз ничего не меняет`);
@@ -785,11 +854,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '22');
+    put('2026-01-03·cccccccc', '23');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a022', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a023', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -798,7 +867,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '22' && tt[1] === 'Обновлено до версии\u00a022', `обновление: после обновления — «Обновлено до версии 22» (${tt.join(' | ')})`);
+    ok(tt[0] === '23' && tt[1] === 'Обновлено до версии\u00a023', `обновление: после обновления — «Обновлено до версии 23» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

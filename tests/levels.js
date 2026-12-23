@@ -419,6 +419,52 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
   }
 }
 
+// ---------- испытания: node tests/levels.js trial [мир] ----------
+if (!only.length || only[0] === 'trial') {
+  console.log('Испытания');
+  const CART = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0'), CARTB = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
+  const won = (S) => S.state === 'won' || S.state === 'win', KS = ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'mag'];
+  // эталон, у которого все нажатия сдвинуты на d метров
+  const shift = (ref, d) => Object.assign({}, ref, Object.fromEntries(KS.filter((k) => Array.isArray(ref[k])).map((k) => [k, ref[k].map(([a, b]) => [a + d, b + d])])), ref.pop ? { pop: ref.pop.map((x) => x + d) } : {});
+  // opt.idle — сколько кадров машинка стоит на старте, прежде чем нажали «Газ» (игрок не обязан стартовать сразу)
+  const run = (lv, m, ref, opt) => { const S = G.simCreate(lv, m, 'drive', opt), ctl = G.refCtl(ref); for (let k = 0; opt && k < (opt.idle || 0); k++) G.simStep(S, { gas: 0 }); while (S.state === 'run' && S.t < (lv.endless ? 600 : 300)) G.simStep(S, ctl(S)); while (S.state === 'win') G.simStep(S, ctl(S)); return S; };
+  const names = new Set();
+  for (const lv of G.LEVELS.trial) {
+    if (only[1] && +only[1] !== lv.w) continue;
+    const tag = `испытание #${lv.i} «${lv.n}»`, m = lv.ref.m;
+    ok(!names.has(lv.n), tag + ': название не повторяется'); names.add(lv.n);
+    ok(m.parts.every((q) => lv.parts.includes(q.t)) && G.fitMachine(m, G.levelGrid(lv), lv.parts).parts.length === m.parts.length, tag + ': эталон помещается в сетку');
+    ok(lv.len >= 300 && lv.len <= 700, tag + `: длина 300–700 м (${lv.len})`);
+    ok(lv.stages.length >= 3 && new Set(lv.stages.map((s) => s.i)).size === lv.stages.length, tag + ': участки не повторяются');
+    ok(lv.cps.length >= 2 && lv.cps.every((x) => G.groundAt(G.buildTrack(lv.tr), x) !== null), tag + `: чекпойнты стоят на земле (${lv.cps.length})`);
+    const S = run(lv, m, lv.ref), st = G.simStars(S), t = S.endT;
+    ok(st.goal && st.budget && st.pick, tag + `: эталон берёт все три звезды (${S.state} ${S.why || ''} x=${S.cabPos().x.toFixed(0)}, ${t.toFixed(1)} с из ${lv.limT})`);
+    ok(t <= lv.limT * 0.95 && t >= lv.limT * 0.7, tag + ': время третьей звезды — с запасом, но не слишком большим');
+    ok(run(lv, m, lv.ref).endT === t, tag + ': повторяется один в один');
+    for (const d of [-0.5, 0.5]) ok(won(run(lv, m, shift(lv.ref, d))), tag + `: нажатия на полметра ${d < 0 ? 'раньше' : 'позже'} — тоже проходит`);
+    for (const idle of [40, 80]) { const I = run(lv, m, lv.ref, { idle }); ok(won(I), tag + `: постояли на старте ${(idle / 60).toFixed(1)} с — тоже проходит (${I.state} ${I.why || ''} x=${I.cabPos().x.toFixed(0)})`); }
+    lv.cps.forEach((x, cp) => {
+      const C = run(lv, m, lv.ref, { cp }), sc = G.simStars(C);
+      ok(sc.goal && !sc.budget, tag + `: с чекпойнта ${cp + 1} доезжает, звезда «без чекпойнтов» не даётся (${C.state} ${C.why || ''} x=${C.cabPos().x.toFixed(0)})`);
+    });
+    for (const [n, c] of [['маленьких', CART], ['больших', CARTB]]) ok(!won(run(lv, c, lv.ref)), tag + `: простая тележка на ${n} колёсах не проходит`);
+  }
+  for (const w of [1, 2, 3, 4, 5]) {
+    if (only[1] && +only[1] !== w) continue;
+    const E = G.ENDLESS[w], tag = `бесконечная трасса, мир ${w}`;
+    ok(E.st.length >= 10 && new Set(E.st.map((q) => q[0])).size === E.st.length, tag + `: участков достаточно (${E.st.length})`);
+    ok(G.fitMachine(E.m, G.levelGrid(G.endlessLv(w, 1)), G.endlessLv(w, 1).parts).parts.length === E.m.parts.length, tag + ': эталон помещается в сетку');
+    const a = JSON.stringify(G.endlessLv(w, 5).st || G.endlessLv(w, 5).tr); ok(a === JSON.stringify(G.endlessLv(w, 5).tr) && a !== JSON.stringify(G.endlessLv(w, 6).tr), tag + ': одинаковое зерно — та же трасса, другое — другая');
+    const got = [];
+    for (const seed of [3, 77, 1234]) {
+      const lv = G.endlessLv(w, seed), S = run(lv, E.m, lv.ref);
+      got.push(Math.floor(S.best - S.startX));
+      ok(lv.allow.length === lv.stages.length && /^fail/.test(S.state), tag + `: рано или поздно заканчивается (${S.state} ${S.why || ''}, ${got[got.length - 1]} м)`);
+    }
+    ok(Math.min(...got) >= 600, tag + `: эталон проезжает не меньше 600 м (${got.join(', ')})`);
+  }
+}
+
 if (!only.length) {
   console.log('Заставка');
   ok(G.SPLASH.length === 6, 'шесть сцен');

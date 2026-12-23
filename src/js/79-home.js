@@ -70,7 +70,7 @@ function homeHop() {
 
 const bar = (a, b) => `<i class="bar" style="--p:${b ? Math.round(a / b * 1000) / 10 : 0}%"></i>`;
 function renderHome() {
-  show('home');
+  show('home'); UI.nav = ['home'];
   const tile = (act, ico, name, n, tot, extra) => `<button type="button" class="mcard tile" ${act}><span class="mc-ico">${ico}</span><span class="mc-s">${starSvg(true)}<b>${n}</b><small>из ${tot}</small></span>
       <span class="mc-t"><b>${name}</b></span>${extra || bar(n, tot)}</button>`;
   const card = (mode) => {

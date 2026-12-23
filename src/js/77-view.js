@@ -93,7 +93,7 @@ const FLY_HOLD = 0.7, FLY_ZOOM = 0.9;   // секунд: постоять у ф�
 const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function flyStart() {
-  if (!G || window.__noFly || reduceMotion() || G.lv.endless) return false;
+  if (!G || UI.still || window.__noFly || reduceMotion() || G.lv.endless) return false;
   const lv = curLv(), tr = G.tr || (G.tr = buildTrack(lv.tr));
   const x1 = lv.flag != null ? lv.flag : tr.endX + 3, x0 = G.grid.W / 2;
   const pan = longTrack() ? clamp((x1 - x0) / 40, 4.2, 12) : clamp((x1 - x0) / 16, 1.4, 4.2);   // длинная трасса — дольше, но не утомительно
@@ -601,7 +601,7 @@ function dropPart(d) {
 cv.addEventListener('pointerdown', (e) => {
   if (!G || G.phase !== 'build') return;
   if (G.drag && G.drag.id !== e.pointerId) return;   // второй палец не мешает первому
-  sndUnlock(); UI.touchAt = Date.now();
+  sndUnlock();
   if (G.fly) { flyEnd(); return; }
   if (G.preview && longTrack()) { G.pvd = { id: e.pointerId, x: e.clientX, at: G.pvx, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } return; }
   if (G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; return; }

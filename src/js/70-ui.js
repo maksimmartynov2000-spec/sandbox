@@ -1,7 +1,7 @@
 // ===================== Интерфейс =====================
 const $ = (s, el) => (el || document).querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const UI = { view: 'home', mode: null, lv: null, g: null, sheet: false, touchAt: 0 };
+const UI = { view: 'home', mode: null, lv: null, g: null, sheet: false, nav: ['home'], still: false };   // nav — где мы: экран и его параметры, чтобы вернуться после обновления
 
 const ICO = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -88,7 +88,7 @@ const worldIco = (W) => (WX[W.w] ? `<svg viewBox="0 0 24 24">${WX[W.w].ico}</svg
 function renderWorlds(mode, from) {   // from — мир, из списка которого вернулись
   const tl = mode === 'trial';
   if (!tl) UI.base = mode;
-  show('worlds');
+  show('worlds'); UI.nav = ['worlds', mode];
   const card = (W) => {
     const k = wkey(mode, W.w), n = tl ? trialsOf(W.w).length : LEVELS[k].length, st = tl ? trialStars(W.w) : starTotal(k);
     return `<button type="button" class="mcard wcard w${W.w}" data-act="${tl ? 'trialw' : 'world'}" data-${tl ? `w="${W.w}"` : `k="${k}"`}>
@@ -107,7 +107,7 @@ function scrollIn(el) { const r = el && el.getBoundingClientRect(); if (r && r.b
 function renderLevels(key, at) {
   const W = keyWorld(key), mode = keyMode(key);
   UI.mode = key; UI.base = mode;
-  show('levels');
+  show('levels'); UI.nav = ['levels', key];
   const list = LEVELS[key];
   const cur = firstOpen(key);
   let html = '', tiles = '', got = 0;
@@ -132,7 +132,7 @@ function renderLevels(key, at) {
 const trialsOf = (w) => LEVELS.trial.filter((lv) => lv.w === w);
 const trialStars = (w) => trialsOf(w).reduce((a, lv) => a + starsOf('trial', lv.i).reduce((x, y) => x + y, 0), 0);
 function renderTrials(w, at) {
-  show('levels');
+  show('levels'); UI.nav = ['trials', w];
   const W = WORLDS[w - 1], rec = runBest(w);
   $('#app').innerHTML = `<div class="levels">
     <header class="hbar"><button type="button" class="ib" data-act="trials" data-w="${w}" aria-label="Назад">${ICO.back}</button><h2>${W.name}<small>Испытания · Мир ${w}</small></h2><span class="hs">${starSvg(true)} ${trialStars(w)}</span></header>

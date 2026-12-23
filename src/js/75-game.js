@@ -37,7 +37,7 @@ const hintOpen = () => !G.sbx && failsOf() >= HINT_AFTER;
 function hintParts() {
   const lv = G.lv, ids = lv.all.filter((t) => lv.ref.m.parts.some((q) => q.t === t));
   const pads = lv.mode === 'drive' ? PADS.filter((p) => ids.some((t) => p.t.includes(t)) && (p.k !== 'pop' || lv.w === 2)) : [];
-  return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="88" height="88" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
+  return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="150" height="150" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
     <p class="muted">Из этих деталей уровень проходится на три звезды${pads.length ? '. По дороге жмите: ' + pads.map((p) => `«${p.n}»`).join(', ') : ''}. Как их соединить — решать вам.</p>`;
 }
 function showHint() {
@@ -165,43 +165,44 @@ function buildPalette() {
   const ids = G.parts.slice();
   const items = ids.map((t) => ({ t, n: PARTS[t].name }));
   items.push({ t: 'cab', n: 'Кабина' }, { t: 'erase', n: 'Ластик' });
-  $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="88" height="88" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
+  $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="150" height="150" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
   $('#pal').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
 }
 function drawIcon(cv) {
   const t = cv.dataset.ico, c = cv.getContext('2d');
-  c.clearRect(0, 0, 88, 88);
-  c.setTransform(44, 0, 0, -44, 44, 44); // 1 клетка = 44 px (иконка 2×2 клетки), y вверх
+  const K = cv.width / 2;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(K, 0, 0, -K, K, K); // значок — 2×2 клетки, y вверх
   c.lineCap = 'round';
   if (t === 'beam') drawBeam(c, [-0.75, -0.55], [0.75, 0.55]);
-  else if (t === 'wheel') drawWheel(c, 0, 0, 0.6, 0.3, false);
-  else if (t === 'big') drawWheel(c, 0, 0, 0.85, 0.3, false);
-  else if (t === 'motor') { drawWheel(c, 0, 0, 0.62, 0.3, true); }
-  else if (t === 'weight') { c.save(); c.scale(1.4, 1.4); drawWeight(c, 0, -0.03); c.restore(); }
+  else if (t === 'wheel') drawWheel(c, 0, 0, 0.7, 0.3, false);
+  else if (t === 'big') drawWheel(c, 0, 0, 0.96, 0.3, false);
+  else if (t === 'motor') { drawWheel(c, 0, 0, 0.7, 0.3, true); }
+  else if (t === 'weight') { c.save(); c.scale(2.3, 2.3); drawWeight(c, 0, -0.02); c.restore(); }
   else if (t === 'hinge') { drawBeam(c, [-0.75, -0.3], [0, 0.1]); drawBeam(c, [0, 0.1], [0.7, -0.45]); c.save(); c.scale(1.6, 1.6); drawBolt(c, 0, 0.0625, true); c.restore(); }
-  else if (t === 'spring') drawSpring(c, [-0.7, -0.5], [0.7, 0.5]);
-  else if (t === 'rocket') { c.save(); c.scale(1.4, 1.4); drawRocket(c, 0.05, 0, 0, false, 0); c.restore(); }
-  else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
-  else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
-  else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
-  else if (t === 'fan') { c.save(); c.scale(1.5, 1.5); drawFan(c, 0, 0, 0, false, 0); c.restore(); }
-  else if (t === 'prop') { c.save(); c.scale(1.4, 1.4); drawBeam(c, [0, -0.45], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
+  else if (t === 'spring') { c.save(); c.scale(1.7, 1.7); drawSpring(c, [-0.42, -0.32], [0.42, 0.32]); c.restore(); }
+  else if (t === 'rocket') { c.save(); c.scale(2, 2); drawRocket(c, -0.03, 0, 0, false, 0); c.restore(); }
+  else if (t === 'plate') { c.save(); c.scale(1.6, 1.6); drawPlate(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'balloon') { c.save(); c.scale(1.25, 1.25); drawBalloon(c, 0, -0.78, 0, 0.27, 0); c.restore(); }
+  else if (t === 'wing') { c.save(); c.scale(0.95, 1.7); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'fan') { c.save(); c.scale(2.4, 2.4); drawFan(c, -0.05, 0, 0, false, 0); c.restore(); }
+  else if (t === 'prop') { c.save(); c.scale(1.5, 1.5); drawBeam(c, [0, -0.5], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
   else if (t === 'hook') { c.save(); c.translate(0, 0.5); drawBeam(c, [-0.7, 0.05], [0.7, 0.05]); drawDrop(c, 0, -0.6, 0); drawHook(c, 0, 0.05); c.restore(); }
   else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
-  else if (t === 'ski') { c.save(); c.translate(-0.12, 0.25); c.scale(0.85, 0.85); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
-  else if (t === 'float') { c.save(); c.scale(1.6, 1.6); drawFloat(c, 0, 0); c.restore(); }
-  else if (t === 'winch') { c.save(); c.scale(1.6, 1.6); drawWinch(c, -0.1, -0.1, false, 0); c.beginPath(); c.moveTo(0.04, 0.05); c.lineTo(0.45, 0.4); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.04; c.stroke(); c.restore(); }
-  else if (t === 'jet') { c.save(); c.scale(1.5, 1.5); drawJet(c, 0.08, 0, 0, false, 0); c.restore(); }
-  else if (t === 'tank') { c.save(); c.scale(1.5, 1.5); drawTank(c, 0, 0); c.restore(); }
+  else if (t === 'ski') { c.save(); c.translate(-0.17, 0.22); c.scale(0.93, 0.93); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
+  else if (t === 'float') { c.save(); c.scale(2, 2); drawFloat(c, 0, 0); c.restore(); }
+  else if (t === 'winch') { c.save(); c.scale(2.2, 2.2); drawWinch(c, -0.08, -0.08, false, 0); c.beginPath(); c.moveTo(0.08, 0.09); c.lineTo(0.42, 0.4); c.strokeStyle = '#A87B45'; c.lineWidth = 0.04; c.stroke(); c.restore(); }
+  else if (t === 'jet') { c.save(); c.scale(1.9, 1.9); drawJet(c, 0.02, 0, 0, false, 0); c.restore(); }
+  else if (t === 'tank') { c.save(); c.scale(2.3, 2.3); drawTank(c, 0, -0.04); c.restore(); }
   else if (t === 'leg') { c.save(); c.translate(0, 0.35); c.scale(1.2, 1.2); drawBeam(c, [-0.6, 0], [0.6, 0]); drawLeg(c, 0, 0, 0, 0); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
-  else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.7]); c.save(); c.translate(0, -0.35); c.scale(1.5, 1.5); drawServo(c, 0, 0, 1, false); c.restore(); }
-  else if (t === 'sensor') { c.save(); c.translate(-0.45, -0.1); c.scale(1.6, 1.6); drawSensor(c, 0, 0, 0, true); c.restore(); }
-  else if (t === 'magnet') { c.save(); c.scale(1.6, 1.6); drawMagnet(c, 0, 0, true); c.restore(); }
-  else if (t === 'battery') { c.save(); c.scale(1.7, 1.7); drawBattery(c, 0, 0, null); c.restore(); }
-  else if (t === 'piston') drawPiston(c, [-0.75, -0.3], [0.75, 0.3], 1.6);
+  else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.75]); c.save(); c.translate(0, -0.35); c.scale(1.7, 1.7); drawServo(c, 0, 0, 1, false); c.restore(); }
+  else if (t === 'sensor') { c.save(); c.translate(-0.42, 0); c.scale(1.85, 1.85); drawSensor(c, 0, 0, 0, true); c.restore(); }
+  else if (t === 'magnet') { c.save(); c.scale(2.05, 2.05); drawMagnet(c, 0, 0, true); c.restore(); }
+  else if (t === 'battery') { c.save(); c.scale(2.6, 2.6); drawBattery(c, 0, -0.01, null); c.restore(); }
+  else if (t === 'piston') drawPiston(c, [-0.8, -0.35], [0.78, 0.35], 1.7);
   else if (t === 'claw') { drawBeam(c, [-0.8, 0], [-0.1, 0]); c.save(); c.translate(-0.1, 0); c.scale(1.6, 1.6); drawClaw(c, 0, 0, false); c.restore(); }
-  else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'cab') { c.save(); c.scale(1.75, 1.75); drawCab(c, -0.52, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);
     rrect(c, -0.55, -0.25, 1.1, 0.5, 0.1); c.fillStyle = '#E8A0A0'; c.fill(); c.strokeStyle = '#B46A6A'; c.lineWidth = 0.05; c.stroke();

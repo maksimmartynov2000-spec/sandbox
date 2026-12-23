@@ -16,13 +16,16 @@ fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(WORK, { recursive: true });
 const QUICK = process.argv.includes('quick');
 const DEVONLY = process.argv.includes('devonly'), NODEV = process.argv.includes('nodev');   // только экраны устройств / только облёт, заставка, обновление, офлайн
+// part=2/3 — доля заездов и мастерских для одного экрана: части не зависят друг от друга, идут параллельно (тёмная тема — вся в первой части)
+const [PK, PN] = ((process.argv.find((a) => a.startsWith('part=')) || 'part=1/1').slice(5)).split('/').map(Number);
+let turn = 0; const mine = () => turn++ % PN === PK - 1;
 const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean);   // only=ipadmini,desktop — только эти экраны
 
 // копия сайта во временной папке: в ней меняем метку, чтобы изобразить «вышла новая версия»
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '20')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '21')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -88,7 +91,8 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   }
 
   for (const [name, w, h] of NODEV ? [] : ONLY.length ? DEVICES.filter((d) => ONLY.includes(d[0])) : QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES) {
-    for (const scheme of ['light', 'dark']) {
+    for (const scheme of PK > 1 ? ['light'] : ['light', 'dark']) {
+      turn = 0; const mineL = () => scheme === 'dark' || mine();
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
       const page = await ctx.newPage();
       const errs = [];
@@ -156,7 +160,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       // мастерская всех уровней обоих режимов и обоих миров
       for (const mode of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5']) {
         for (let i = 1; i <= 100; i++) {
-          if (!((scheme === 'light' && ['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name)) || i % 6 === 1)) continue;   // все уровни — в светлой теме, в тёмной — каждый шестой
+          if (!((scheme === 'light' && ['iphone15', 'iphone15-land', 'ipadpro11', 'iphone-se-land'].includes(name)) || i % 6 === 1) || !mineL()) continue;   // все уровни — в светлой теме, в тёмной — каждый шестой
           await page.evaluate(([m, i]) => window.__app.openLevel(m, i), [mode, i]);
           await page.waitForTimeout(40);
           await layoutOk(page, `${L} ${mode} ${i}`, w, h);
@@ -179,7 +183,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => window.__app.game().S.state === 'won'), `${L}: автопилот с ракетой доезжает`);
 
       // новинки 51–100 (автопилот, эталонные машинки): тоннель, лёд, мяч, стекло, мишени, на время, прицеп, финальный экзамен — в заезде
-      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time'], [76, 18, 'trailer'], [82, 22, 'long'], [87, 20, 'tglass'], [90, 22, 'double'], [96, 20, 'dglass'], [100, 40, 'exam']]) {
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, x, tag] of [[51, 26, 'tunnel'], [53, 26, 'ice'], [55, 20, 'ball'], [57, 22, 'glass'], [59, 30, 'targets'], [61, 26, 'time'], [76, 18, 'trailer'], [82, 22, 'long'], [87, 20, 'tglass'], [90, 22, 'double'], [96, 20, 'dglass'], [100, 40, 'exam']].filter(mine)) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -271,7 +275,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       }
       await page.click('#gBack'); await page.waitForTimeout(80);
       // Луна: эталоны автопилота доезжают в браузере (снимок — на доле f трассы)
-      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.5, 'moon'], [6, 0.4, 'jetzone'], [11, 0.5, 'land'], [16, 0.4, 'can'], [26, 0.4, 'zerog'], [31, 0.4, 'night'], [36, 0.4, 'meteor'], [51, 0.3, 'rail'], [56, 0.35, 'ferry'], [61, 0.4, 'dust'], [66, 0.4, 'tow'], [76, 0.35, 'heavy'], [81, 0.3, 'quake'], [86, 0.35, 'door'], [91, 0.35, 'crater'], [100, 0.5, 'exam6']]) {
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.5, 'moon'], [6, 0.4, 'jetzone'], [11, 0.5, 'land'], [16, 0.4, 'can'], [26, 0.4, 'zerog'], [31, 0.4, 'night'], [36, 0.4, 'meteor'], [51, 0.3, 'rail'], [56, 0.35, 'ferry'], [61, 0.4, 'dust'], [66, 0.4, 'tow'], [76, 0.35, 'heavy'], [81, 0.3, 'quake'], [86, 0.35, 'door'], [91, 0.35, 'crater'], [100, 0.5, 'exam6']].filter(mine)) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto3', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto3[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -304,7 +308,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       }
       await page.click('#gBack'); await page.waitForTimeout(80);
       // Завод: эталоны автопилота с датчиками доезжают в браузере
-      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.35, 'dump'], [11, 0.3, 'gate'], [16, 0.35, 'press'], [22, 0.35, 'gap'], [26, 0.3, 'laser'], [36, 0.3, 'lift'], [42, 0.4, 'hooks'], [66, 0.35, 'tow'], [100, 0.4, 'exam8']]) {
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.35, 'dump'], [11, 0.3, 'gate'], [16, 0.35, 'press'], [22, 0.35, 'gap'], [26, 0.3, 'laser'], [36, 0.3, 'lift'], [42, 0.4, 'hooks'], [66, 0.35, 'tow'], [100, 0.4, 'exam8']].filter(mine)) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto4', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto4[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -343,7 +347,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(mpads.join(',') === 'mag', `${L}: у машинки с магнитами — кнопка «Магнит» (${mpads.join(',')})`);
       await page.click('#gBack'); await page.waitForTimeout(80);
       // Лаборатория: эталоны автопилота доезжают в браузере (магниты включены всегда, поршни и клешни — от датчиков)
-      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.4, 'wall'], [11, 0.35, 'gate'], [16, 0.35, 'ceil'], [26, 0.3, 'field'], [31, 0.45, 'claw'], [36, 0.5, 'dump'], [66, 0.35, 'tow'], [100, 0.4, 'exam']]) {
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, f, tag] of [[1, 0.4, 'wall'], [11, 0.35, 'gate'], [16, 0.35, 'ceil'], [26, 0.3, 'field'], [31, 0.45, 'claw'], [36, 0.5, 'dump'], [66, 0.35, 'tow'], [100, 0.4, 'exam']].filter(mine)) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto5', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto5[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -432,7 +436,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       await page.mouse.up();
       if (main) await shot('7w2-winch');
       await page.click('#gBack'); await page.waitForTimeout(80);
-      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, x, tag] of [[1, 30, 'fan'], [2, 30, 'wind'], [3, 30, 'cave'], [4, 32, 'prop'], [6, 30, 'wall'], [7, 50, 'hook'], [8, 40, 'boxes'], [10, 30, 'umb'], [11, 34, 'updraft'], [12, 56, 'pop'], [25, 60, 'exam2'], [26, 38, 'thin'], [31, 30, 'gust'], [32, 52, 'gustjump'], [36, 57, 'gate'], [41, 30, 'snow'], [44, 46, 'snowcave'], [50, 116, 'exam3'], [51, 29, 'lift'], [56, 52, 'scree'], [57, 40, 'ski'], [61, 52, 'cable'], [66, 56, 'lake'], [75, 68, 'exam4'], [76, 54, 'river'], [81, 47, 'rocks'], [86, 47, 'geyser'], [87, 52, 'winch'], [91, 62, 'avalanche'], [100, 100, 'exam5']]) {
+      if (scheme === 'light' && (main || name === 'iphone-se')) for (const [i, x, tag] of [[1, 30, 'fan'], [2, 30, 'wind'], [3, 30, 'cave'], [4, 32, 'prop'], [6, 30, 'wall'], [7, 50, 'hook'], [8, 40, 'boxes'], [10, 30, 'umb'], [11, 34, 'updraft'], [12, 56, 'pop'], [25, 60, 'exam2'], [26, 38, 'thin'], [31, 30, 'gust'], [32, 52, 'gustjump'], [36, 57, 'gate'], [41, 30, 'snow'], [44, 46, 'snowcave'], [50, 116, 'exam3'], [51, 29, 'lift'], [56, 52, 'scree'], [57, 40, 'ski'], [61, 52, 'cable'], [66, 56, 'lake'], [75, 68, 'exam4'], [76, 54, 'river'], [81, 47, 'rocks'], [86, 47, 'geyser'], [87, 52, 'winch'], [91, 62, 'avalanche'], [100, 100, 'exam5']].filter(mine)) {
         if (await page.isVisible('#gRes')) { await page.click('#gRes [data-g="build"]'); await page.waitForTimeout(80); }
         await page.evaluate((i) => { window.__app.openLevel('auto2', i); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.auto2[i - 1].ref.m)); updCount(); G.dirty = true; }, i);
         await closeNote(page);
@@ -571,6 +575,41 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       ok(await page.evaluate(() => { const r = document.querySelector('.lt.cur').getBoundingClientRect(), b = document.querySelector('.levels .hbar').getBoundingClientRect(); return document.querySelector('.lt.cur').dataset.i === '72' && r.top >= b.bottom - 1 && r.bottom <= innerHeight + 1 && Math.abs(b.top) < 1; }), `${L}: в списке сразу виден текущий уровень`);
       ok(await page.evaluate(() => /inset/.test(getComputedStyle(document.querySelector('.lt.cur')).boxShadow) && /inset/.test(getComputedStyle(document.querySelector('.lt.done')).boxShadow)), `${L}: рамка текущего уровня и полоска пройденных видны`);
       ok(await page.evaluate(() => document.querySelectorAll('.lsec').length === 4 && document.querySelectorAll('.lt-x').length === 4 && [...document.querySelectorAll('.lt, .lt-s')].every((e) => e.scrollWidth <= e.clientWidth + 1)), `${L}: четыре блока по 25, четыре экзамена, звёзды помещаются`);
+
+      // напоминание сохранить: метка с числом новых звёзд, после сохранения пропадает, сброс звёзд её не ломает
+      ok(await page.evaluate(() => {
+        const set = (n) => { const d = {}; for (let i = 1; i <= n; i++) d[i] = [1, 0, 0]; const p = Object.fromEntries(PROG_KEYS.map((k) => [k, {}])); p.drive = d; store.set('prog', p); };
+        const b = () => { renderHome(); const e = document.querySelector('.svb i'); return e ? e.textContent.trim() : ''; };
+        store.del('saved'); store.del('savedN'); set(24); const r = [b()]; set(25); r.push(b());
+        store.set('saved', Date.now()); r.push(b()); set(52); r.push(b()); r.push(/27 новых звёзд/.test(savedTxt())); store.set('savedN', allStars()); r.push(b()); set(0); r.push(b()); set(26); r.push(b());
+        return JSON.stringify(r) === JSON.stringify(['', '+25', '', '+27', true, '', '', '+26']);
+      }), `${L}: напоминание сохранить прогресс — от 25 новых звёзд`);
+      await layoutOk(page, L + ' главный с напоминанием', w, h); await shot('13nudge');
+
+      // рисунки: у каждой детали есть значок, он не обрезан краем и чёткий на экране 3×
+      const ico = await page.evaluate(() => { openLevel('drive', 1); G.parts = Object.keys(PARTS); buildPalette(); return [...document.querySelectorAll('#pal canvas')].map((e) => {
+        const n = e.width, d = e.getContext('2d').getImageData(0, 0, n, n).data; let ink = 0, edge = 0;
+        for (let i = 0; i < n * n; i++) { const a = d[i * 4 + 3]; if (a < 200) continue; ink++; const x = i % n, y = (i / n) | 0; if (!x || !y || x === n - 1 || y === n - 1) edge++; }
+        return [e.dataset.ico, ink / n / n, edge, n / e.clientWidth]; }).filter((q) => q[1] < 0.03 || (q[2] && q[0] !== 'sensor') || q[3] < 3).map((q) => q.join(' ')); });
+      ok(!ico.length, `${L}: значки всех деталей нарисованы, не обрезаны (луч датчика уходит за край) и чёткие ${ico.join('; ')}`);
+      await layoutOk(page, L + ' вся палитра', w, h); await shot('14palette');
+      // «щелчок» при установке, пыль, дым, тень, лицо водителя; фон едет назад, а не вперёд
+      const fx = await page.evaluate(async () => {
+        openLevel('drive', 9); const r = {}; G.m = plain(G.lv.ref.m); commit({ t: 'beam', a: [0, 4], b: [1, 4] }); r.pop = !!G.pop;
+        await new Promise((q) => setTimeout(q, 600)); r.popEnd = G.pop === null && !G.dirty;
+        G.m = plain(G.lv.ref.m); runStart(); G.phase = 'hold'; const S = G.S, F = { ps: [], t: 0, w: [] }, ctl = refCtl(G.lv.ref); let mx = 0, grin = faceOf(S).joy;
+        for (let k = 0; k < 60 * 60 && (S.state === 'run' || S.state === 'win'); k++) { simStep(S, ctl(S)); fxStep(F, S); mx = Math.max(mx, F.ps.length); if (S.state === 'win') grin = faceOf(S).joy; }
+        r.dust = mx > 3 && mx <= FX_MAX; r.joy = grin; S.state = 'fail'; r.sad = faceOf(S).sad;
+        openLevel('drive', 1); G.m = mkM([2, 1], 'b 1 0 4 0; b 2 0 2 1; r 1 0 0'); runStart(); G.phase = 'hold'; const S2 = G.S, F2 = { ps: [], t: 0, w: [] };
+        for (let k = 0; k < 60; k++) { simStep(S2, { gad: true, gas: 1 }); fxStep(F2, S2); } r.smoke = S2.rockets.length === 1 && F2.ps.length > 3;
+        // шум на картинке камеры ox: узор фона при сдвиге камеры вправо едет влево
+        const cn = document.createElement('canvas'); cn.width = 400; cn.height = 300; const c = cn.getContext('2d', { willReadFrequently: true });
+        const row = (f, ox) => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 400, 300); f(c, { s: 40, ox, oy: 280 }, 260); return c.getImageData(0, 0, 400, 300).data; };
+        const back = (f) => { const a = row(f, 0), at = (d) => { const b = row(f, -d / 0.25); let e = 0; for (let y = 20; y < 250; y += 7) for (let x = 100; x < 300; x += 3) { const i = (y * 400 + x) * 4, j = (y * 400 + x + d) * 4; e += Math.abs(a[j] - b[i]) + Math.abs(a[j + 2] - b[i + 2]); } return e; }; return at(20); };
+        const w0 = VW; VW = 400; themeFor(4); r.hall = back(drawHall) < 2000; themeFor(5); r.lab = back(drawLabBack) < 2000; VW = w0;
+        return r;
+      });
+      ok(Object.values(fx).every(Boolean), `${L}: «щелчок», пыль, дым, лицо водителя, фон едет в правильную сторону (${JSON.stringify(fx)})`);
 
       ok(errs.length === 0, `${L}: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
       await ctx.close();
@@ -746,11 +785,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '21');
+    put('2026-01-03·cccccccc', '22');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a021', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a022', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -759,7 +798,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '21' && tt[1] === 'Обновлено до версии\u00a021', `обновление: после обновления — «Обновлено до версии 21» (${tt.join(' | ')})`);
+    ok(tt[0] === '22' && tt[1] === 'Обновлено до версии\u00a022', `обновление: после обновления — «Обновлено до версии 22» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }

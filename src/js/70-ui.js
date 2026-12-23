@@ -78,7 +78,7 @@ function renderHome() {
       <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="home">
-    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span></button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span>${saveBadge()}</button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}

@@ -157,14 +157,14 @@ function drawScene(cam, t) {
   if (w3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
     c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
-    const sx = cam.ox * 0.03;
+    const sx = -cam.ox * 0.03;   // фон отстаёт от трассы, а не бежит вперёд
     c.fillStyle = THEME_COL.star;
     for (let k = 0; k < 90; k++) {
       const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678, fx = u - Math.floor(u), fy = v - Math.floor(v);
       const x = ((fx * (VW + 200) - sx) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = fy * VH * 0.75, r = k % 7 === 0 ? 1.6 : 0.9;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     }
-    const ex = VW * 0.78 - cam.ox * 0.01 % 40, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
+    const ex = VW * 0.78 + cam.ox * 0.008, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
     c.beginPath(); c.arc(ex, ey, er, 0, Math.PI * 2); c.fillStyle = '#3E7CC9'; c.fill();
     c.save(); c.clip();
     c.fillStyle = '#6FAE5A'; for (const [a, b, r] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { c.beginPath(); c.ellipse(ex + a * er, ey + b * er, r * er, r * er * 0.7, 0.4, 0, Math.PI * 2); c.fill(); }
@@ -186,26 +186,9 @@ function drawScene(cam, t) {
   } else if (w4) {
     drawHall(c, cam, base);
   } else if (w2) {
-    // горы: два ряда острых вершин, у дальних — снег
-    for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
-      const s = cam.s * 0.6, pts = [];
-      for (let x = -20; x <= VW + 40; x += 14) {
-        const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), peak = 1 - Math.abs(f * 2 - 1), sd = Math.sin(Math.floor(u) * 12.9898) * 0.5 + 0.5;
-        pts.push([x, base - (peak * amp * (0.55 + 0.45 * sd) + 1.5) * s]);
-      }
-      c.beginPath(); c.moveTo(0, VH); for (const p of pts) c.lineTo(p[0], p[1]); c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
-      if (k < 0.2) { c.save(); c.clip(); c.fillStyle = THEME_COL.snow; c.globalAlpha = 0.7; c.fillRect(0, 0, VW, base - (amp * 0.62 + 1.5) * s); c.restore(); }
-    }
+    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base);
   } else {
-    // дальние холмы (медленнее камеры)
-    c.fillStyle = THEME_COL.far;
-    c.beginPath();
-    c.moveTo(0, VH);
-    for (let x = 0; x <= VW + 20; x += 20) {
-      const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
-      c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
-    }
-    c.lineTo(VW, VH); c.closePath(); c.fill();
+    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base);
   }
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -226,12 +209,12 @@ function drawScene(cam, t) {
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
   drawWinds(c, tr, t);
-  drawTrack(c, tr, { w: lv.w });
+  drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1 });
   drawMoonStatic(c, tr, t);
   drawFactoryStatic(c, tr, t);
   drawLabStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
-  drawFlag(c, flagX, groundAt(tr, flagX) || 0);
+  drawFlag(c, flagX, groundAt(tr, flagX) || 0, G.phase === 'run' && !reduceMotion() ? t : null);
   return { tr, flagX };
 }
 
@@ -307,9 +290,10 @@ function render(now) {
       disc(c, G.drag.b[0], G.drag.b[1], 0.24, null, okk ? '#2F9E5A' : '#D9443A', 0.07);
       disc(c, G.drag.a[0], G.drag.a[1], 0.24, null, '#2F9E5A', 0.07);
     }
+    drawPop(c, now);
     if (G.flash && now - G.flash.at < 400) disc(c, G.flash.p[0], G.flash.p[1], 0.3, null, '#D9443A', 0.08);
     c.restore();
-    G.dirty = !!G.fly || !!(G.flash && now - G.flash.at < 400);
+    G.dirty = !!G.fly || !!G.pop || !!(G.flash && now - G.flash.at < 400);
     return;
   }
   // заезд
@@ -337,7 +321,9 @@ function render(now) {
   drawLabRun(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
+  drawShadow(c, S);
   if (G.ghost) drawGhost(c, S, G.ghost);
+  if (!reduceMotion()) { if (!G.fx || G.fx.S !== S) G.fx = { S, ps: [], t: S.t, w: [] }; fxStep(G.fx, S); drawFx(c, G.fx); }
   drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
   drawSkis(c, S);
@@ -412,7 +398,7 @@ function flash(p, why) { G.flash = { p, at: performance.now() }; G.dirty = true;
 function commit(part) {
   const r = canPlace(G.m, part, G.grid);
   if (!r.ok) { flash(part.p || part.b || part.c || [0, 0], r.why); return false; }
-  remember(); G.m.parts.push(part); sfx('put'); saved();
+  remember(); G.m.parts.push(part); popStart(part); sfx('put'); saved();
   return true;
 }
 // прицеп в мастерской (уровень или песочница со сцепкой)
@@ -439,7 +425,7 @@ function tapAt(p) {
   if (t === 'cab') {
     const c = cellAt(p); if (!c) return;
     if (G.m.parts.some((q) => q.c && sameNode(q.c, c))) { flash([c[0] + 0.5, c[1] + 0.5], 'Здесь пластина'); return; }
-    remember(); G.m.cab = c; sfx('put'); saved(); return;
+    remember(); G.m.cab = c; popStart({ c }); sfx('put'); saved(); return;
   }
   const P = PARTS[t];
   if (P.kind === 'cell') {
@@ -469,7 +455,7 @@ function tapAt(p) {
   }
   if (t === 'hitch') {   // сцепка одна: нажатие на другой узел переносит её
     const old = G.m.parts.find((q) => q.t === 'hitch');
-    if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
+    if (old) { remember(); old.p = n; popStart(old); sfx('put'); saved(); return; }
   }
   commit(PARTS[t].dir ? { t, p: n, d: 0 } : { t, p: n });
 }

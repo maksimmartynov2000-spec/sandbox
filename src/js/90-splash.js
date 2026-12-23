@@ -38,12 +38,6 @@ function splashInit(sc) {
     reduce: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   cv.dataset.scene = sc.name;
 }
-// где ставится деталь (для «щелчка»)
-function spPartPt(q) {
-  if (q.p) return q.p;
-  if (q.c) return [q.c[0] + 0.5, q.c[1] + 0.5];
-  return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2];
-}
 function splashFrame(t) {
   const P = SP, cv = P.cv, S = P.S;
   const dpr = Math.min(window.devicePixelRatio || 1, 3), w = cv.clientWidth, h = cv.clientHeight;
@@ -64,16 +58,11 @@ function splashFrame(t) {
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: h * 0.5 + P.cam.y * s };  // машинка — посередине полотна
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, w, h);
-  // дальние холмы
-  c.fillStyle = THEME_COL.far; c.beginPath();
   const base = cam.oy - 0.5 * s;
-  c.moveTo(0, h);
-  for (let x0 = 0; x0 < w + 20; x0 += 20) { const x = Math.min(x0, w), wx = (x - cam.ox * 0.3) / (s * 0.6); c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * s * 0.6); }
-  c.lineTo(w, h); c.closePath(); c.fill();
+  skyFill(c, w, h, true); drawHills(c, cam, w, h, base);
   c.setTransform(s * dpr, 0, 0, -s * dpr, cam.ox * dpr, cam.oy * dpr);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  drawTrack(c, P.tr);
+  drawTrack(c, P.tr, { x0: -cam.ox / s - 1, x1: (w - cam.ox) / s + 1 });
   if (t < SP_GO) {
     // мастерская: сетка проступает, детали встают по одной с «щелчком»
     c.save(); c.translate(S.X0, S.Y0);
@@ -91,7 +80,7 @@ function splashFrame(t) {
     P.parts.forEach((q, k) => {
       const d = t - P.at[k];
       if (d < 0 || d > 0.45) return;
-      const [x, y] = spPartPt(q), e = d / 0.45;
+      const [x, y] = partPt(q), e = d / 0.45;
       c.globalAlpha = 1 - e;
       disc(c, x, y, 0.25 + e * 0.7, null, PAINT.star, 0.09 * (1 - e) + 0.02);
       c.globalAlpha = 1;
@@ -99,6 +88,8 @@ function splashFrame(t) {
     if (P.sc.cargo && t > SP_BUILD[1]) for (const col of P.sc.cargo) { c.globalAlpha = Math.min(1, (t - SP_BUILD[1]) / 0.4); drawCrate(c, col + 0.5, topAt(P.sc.m, col) + 0.4, 0, true); c.globalAlpha = 1; }
     c.restore();
   } else {
+    drawShadow(c, S);
+    if (!P.reduce) { P.fx = P.fx || { ps: [], t: S.t, w: [] }; fxStep(P.fx, S); drawFx(c, P.fx); }
     drawSim(c, S);
     for (const cb of S.crates) { const p = cb.getPosition(); drawCrate(c, p.x, p.y, cb.getAngle()); }
   }

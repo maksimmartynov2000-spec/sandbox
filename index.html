@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-22·0e4c4414">
-<meta name="app-version" content="20">
+<meta name="app-build" content="2026-12-23·daa8cf91">
+<meta name="app-version" content="21">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -211,6 +211,8 @@ svg .f { fill: currentColor; stroke: none; }
 @media (max-height: 499px) { .sheet { max-height: 96dvh; padding-top: 14px; } .sheet h3 { margin-bottom: 6px; } .sheet .sh-btns { margin-top: 8px; } }
 .svb { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px 8px 12px; border: 0; border-radius: 22px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; box-shadow: var(--shadow); cursor: pointer; }
 .svb svg { width: 20px; height: 20px; flex: none; }
+.svb i { display: inline-flex; align-items: center; gap: 3px; margin-right: -6px; padding: 3px 8px 3px 6px; border-radius: 12px; background: var(--accent); color: #fff; font-style: normal; font-size: 13px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.svb i svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
 .svb:active { transform: scale(.97); opacity: .85; }
 .svl { list-style: none; margin: 0 0 10px; padding: 0; }
 .svl li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -228,7 +230,7 @@ svg .f { fill: currentColor; stroke: none; }
 .rc p.tip { color: var(--muted); font-size: 16px; }
 .hintp { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .hintp span { display: flex; flex-direction: column; align-items: center; width: 84px; padding: 6px 2px 8px; border-radius: 12px; background: var(--card2); font-size: 13px; line-height: 1.15; text-align: center; }
-.hintp canvas { width: 40px; height: 40px; }
+.hintp canvas { width: 46px; height: 46px; }
 .rtime { margin: 4px 0 0; font-variant-numeric: tabular-nums; color: var(--muted); }
 .plist { margin: 0; padding-left: 18px; font-size: 15px; }
 .plist li { margin: 4px 0; }
@@ -267,7 +269,7 @@ svg .f { fill: currentColor; stroke: none; }
   flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   width: 72px; min-height: 70px; padding: 4px 2px; border: 0; border-radius: 14px; background: transparent;
 }
-.pi canvas { width: 40px; height: 40px; }
+.pi canvas { width: 46px; height: 46px; }
 .pi span { font-size: 12px; line-height: 1.15; text-align: center; color: var(--muted); }
 .pi.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--text); }
 .pi.on span { color: var(--text); font-weight: 600; }
@@ -335,7 +337,7 @@ svg .f { fill: currentColor; stroke: none; }
 }
 @media (orientation: portrait) {
   .pal { left: 0; right: 0; bottom: 0; padding: 6px calc(8px + var(--sar)) calc(6px + var(--sab)) calc(8px + var(--sal)); border-top: 1px solid var(--line); }
-  #game[data-phase="build"] .gfoot { bottom: calc(84px + var(--sab)); padding-bottom: 12px; }
+  #game[data-phase="build"] .gfoot { bottom: calc(90px + var(--sab)); padding-bottom: 12px; }
 }
 /* узкий телефон стоя: название — до двух строк, задание — своей строкой под шапкой, ничего не обрезается */
 @media (orientation: portrait) and (max-width: 600px) {
@@ -348,7 +350,7 @@ svg .f { fill: currentColor; stroke: none; }
 @media (orientation: portrait) and (max-width: 380px) { .gtitle b { font-size: 15px; } }
 @media (max-height: 430px) {
   .pi { min-height: 62px; }
-  .pi canvas { width: 34px; height: 34px; }
+  .pi canvas { width: 38px; height: 38px; }
   .pad { width: 66px; height: 66px; }
   .pad.gas { width: 80px; height: 80px; }
   .gads:not(.n1) .pad { width: 54px; height: 54px; }
@@ -468,6 +470,8 @@ const nkey = (i, j) => i + ',' + j;
 const unkey = (k) => k.split(',').map(Number);
 function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a; }
 const plain = (x) => JSON.parse(JSON.stringify(x));
+// «1 звезда, 2 звезды, 5 звёзд»
+const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 
 /* ===== js/10-parts.js ===== */
 // ===================== Детали =====================
@@ -3970,7 +3974,7 @@ L('auto5', { n: 'Главный автопилот', task: 'dump', tr: [['f', 10
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
 //   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
-//   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js)
+//   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js); btk:savedN — сколько звёзд тогда было
 //   btk:theme, btk:sound
 const KEY = 'btk:';
 const store = {
@@ -4124,8 +4128,8 @@ function sndStop() {
 // ===================== Рисунок: металлический конструктор =====================
 // Все функции рисуют в координатах сетки/мира (метры, ось y вверх); масштаб задаёт вызывающий.
 const COL = {
-  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', cave: '#B9AC94', hole: '#F3F1EC', far: '#E8E4DB', text: '#2B2D31' },
-  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', cave: '#1A1E24', hole: '#15181D', far: '#1C2027', text: '#ECEEF1' }
+  light: { bg: '#F3F1EC', grid: '#E4DFD4', node: '#BDB5A6', board: 'rgba(255,255,255,.55)', boardLine: '#DDD6C8', ground: '#D8CDB8', groundTop: '#7C9A66', groundDeep: '#C9BDA5', cave: '#B9AC94', hole: '#F3F1EC', far: '#CFDDBE', far2: '#DFE8D6', skyTop: '#BFDDEC', cloud: 'rgba(255,255,255,.8)', tree: '#A9C394', trunk: '#BFAE8E', puff: '172,150,112', text: '#2B2D31' },
+  dark: { bg: '#15181D', grid: '#22272F', node: '#3E4550', board: 'rgba(255,255,255,.03)', boardLine: '#2A3039', ground: '#2B313A', groundTop: '#5F7F55', groundDeep: '#242931', cave: '#1A1E24', hole: '#15181D', far: '#222B27', far2: '#1B2227', skyTop: '#0E1420', cloud: 'rgba(255,255,255,.045)', tree: '#2C3A31', trunk: '#2E2A26', puff: '120,112,98', text: '#ECEEF1' }
 };
 const PAINT = {
   beam: '#D9443A', beamEdge: '#A8322B', plate: '#3D70B8', plateEdge: '#2B5590', cab: '#F2B630', cabEdge: '#C68E17',
@@ -4139,13 +4143,13 @@ const PAINT = {
 };
 // второй мир «Горы»: камень вместо травы, холодное небо, тёмные пещеры
 const COL2 = {
-  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#D3DBE2', far2: '#C3CDD6', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB', drift: '#FFFFFF', driftEdge: '#C3D2DF' }),
-  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#1A2029', far2: '#222A35', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672', drift: '#8792A0', driftEdge: '#5E6875' })
+  light: Object.assign({}, COL.light, { bg: '#E7ECF0', ground: '#BDB6AA', groundTop: '#8C8F94', groundDeep: '#A9A296', cave: '#6F675C', far: '#AEBBC7', farsh: '#9CABB9', far2: '#CBD6DF', far2sh: '#BCC9D4', cap: '#F7FAFC', skyTop: '#B3CFE2', puff: '150,144,134', rock: '#9E968A', rockEdge: '#7B7368', snow: '#F7F9FB', drift: '#FFFFFF', driftEdge: '#C3D2DF' }),
+  dark: Object.assign({}, COL.dark, { bg: '#11151B', ground: '#2E3138', groundTop: '#5B616B', groundDeep: '#262A30', cave: '#0B0D11', far: '#27303C', farsh: '#212935', far2: '#1B222C', far2sh: '#171D26', cap: '#4A5562', skyTop: '#0B0F18', puff: '120,122,128', rock: '#3D4149', rockEdge: '#2A2D33', snow: '#5D6672', drift: '#8792A0', driftEdge: '#5E6875' })
 };
 // третий мир «Луна»: чёрное небо со звёздами и Землёй, серый реголит (в обеих темах небо тёмное)
 const COL3 = {
-  light: Object.assign({}, COL.light, { bg: '#1B1F2A', grid: '#3A4150', node: '#6E7787', board: 'rgba(255,255,255,.08)', boardLine: '#454D5C', ground: '#A9A8A4', groundTop: '#D9D8D3', groundDeep: '#8F8E8A', cave: '#2A2C31', hole: '#1B1F2A', far: '#7E7E80', far2: '#5F6066', rock: '#8C8B88', rockEdge: '#6B6A67', snow: '#E9E8E4', text: '#ECEEF1', sky: '#0E1118', star: 'rgba(255,255,255,.85)', dust: 'rgba(225,222,212,.75)' }),
-  dark: Object.assign({}, COL.dark, { bg: '#0B0D12', grid: '#262B35', node: '#4A5260', board: 'rgba(255,255,255,.04)', boardLine: '#2C323C', ground: '#5E5E5D', groundTop: '#9A9994', groundDeep: '#4C4C4B', cave: '#141518', hole: '#0B0D12', far: '#3C3D40', far2: '#2C2D31', rock: '#555553', rockEdge: '#3E3E3D', snow: '#A8A7A2', sky: '#06070A', star: 'rgba(255,255,255,.7)', dust: 'rgba(160,158,150,.7)' })
+  light: Object.assign({}, COL.light, { bg: '#1B1F2A', grid: '#3A4150', node: '#6E7787', board: 'rgba(255,255,255,.08)', boardLine: '#454D5C', ground: '#A9A8A4', groundTop: '#D9D8D3', groundDeep: '#8F8E8A', cave: '#2A2C31', hole: '#1B1F2A', far: '#7E7E80', far2: '#5F6066', rock: '#8C8B88', rockEdge: '#6B6A67', snow: '#E9E8E4', text: '#ECEEF1', sky: '#0E1118', star: 'rgba(255,255,255,.85)', puff: '215,213,206', dust: 'rgba(225,222,212,.75)' }),
+  dark: Object.assign({}, COL.dark, { bg: '#0B0D12', grid: '#262B35', node: '#4A5260', board: 'rgba(255,255,255,.04)', boardLine: '#2C323C', ground: '#5E5E5D', groundTop: '#9A9994', groundDeep: '#4C4C4B', cave: '#141518', hole: '#0B0D12', far: '#3C3D40', far2: '#2C2D31', rock: '#555553', rockEdge: '#3E3E3D', snow: '#A8A7A2', sky: '#06070A', star: 'rgba(255,255,255,.7)', puff: '165,163,156', dust: 'rgba(160,158,150,.7)' })
 };
 // четвёртый мир «Завод»: цех — бетонный пол, стена с окнами, фермы под крышей
 const COL4 = {
@@ -4175,204 +4179,6 @@ function disc(c, x, y, r, fill, stroke, lw) {
 }
 
 // --- детали (в координатах сетки) ---
-function drawBeam(c, a, b, color, edge) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), w = PHYS.beamW;
-  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
-  rrect(c, -w / 2, -w / 2, L + w, w, w / 2);
-  c.fillStyle = color || PAINT.beam; c.fill();
-  c.strokeStyle = edge || PAINT.beamEdge; c.lineWidth = 0.035; c.stroke();
-  // дырочки на каждом узле сетки, через который идёт балка
-  const n = gcd(b[0] - a[0], b[1] - a[1]) || 1;
-  for (let k = 0; k <= n; k++) disc(c, L * k / n, 0, 0.045, THEME_COL.hole);
-  c.restore();
-}
-function drawPlate(c, x, y) {
-  rrect(c, x + 0.02, y + 0.02, 0.96, 0.96, 0.1);
-  c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
-  for (const [dx, dy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) disc(c, x + dx, y + dy, 0.05, 'rgba(0,0,0,.25)');
-}
-function drawCab(c, x, y, face) {
-  rrect(c, x + 0.05, y + 0.05, 0.9, 0.9, 0.16);
-  c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.04; c.stroke();
-  // Болтик: шестигранная головка болта с глазами
-  const cx = x + 0.5, cy = y + 0.52, r = 0.3;
-  c.beginPath();
-  for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
-  c.closePath(); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.03; c.stroke();
-  const blink = face && face.blink;
-  for (const s of [-1, 1]) {
-    if (blink) { c.beginPath(); c.moveTo(cx + s * 0.11 - 0.04, cy + 0.04); c.lineTo(cx + s * 0.11 + 0.04, cy + 0.04); c.strokeStyle = '#2B2D31'; c.lineWidth = 0.025; c.stroke(); }
-    else { disc(c, cx + s * 0.11, cy + 0.05, 0.05, '#fff'); disc(c, cx + s * 0.11 + 0.012, cy + 0.045, 0.028, '#2B2D31'); }
-  }
-  c.beginPath();
-  if (face && face.sad) c.arc(cx, cy - 0.17, 0.07, 0.25 * Math.PI, 0.75 * Math.PI);
-  else c.arc(cx, cy - 0.04, 0.08, 1.2 * Math.PI, 1.8 * Math.PI);
-  c.strokeStyle = '#2B2D31'; c.lineWidth = 0.025; c.lineCap = 'round'; c.stroke();
-}
-function drawWeight(c, x, y) {
-  c.beginPath(); c.moveTo(x - 0.3, y - 0.3); c.lineTo(x + 0.3, y - 0.3); c.lineTo(x + 0.22, y + 0.2); c.lineTo(x - 0.22, y + 0.2); c.closePath();
-  c.fillStyle = PAINT.weight; c.fill(); c.strokeStyle = PAINT.weightEdge; c.lineWidth = 0.03; c.stroke();
-  c.beginPath(); c.arc(x, y + 0.22, 0.1, Math.PI, 0, true); c.strokeStyle = PAINT.weight; c.lineWidth = 0.06; c.stroke();
-  disc(c, x, y, 0.05, THEME_COL.hole);
-}
-function drawRocket(c, x, y, d, on, t) {
-  const dv = ROCKET_DIRS[d || 0];
-  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
-  if (on) {
-    const fl = 0.45 + 0.2 * Math.sin(t * 60) + 0.1 * Math.sin(t * 37);
-    c.beginPath(); c.moveTo(-0.4, 0.13); c.lineTo(-0.4 - fl, 0); c.lineTo(-0.4, -0.13); c.closePath(); c.fillStyle = '#F2B630'; c.fill();
-    c.beginPath(); c.moveTo(-0.4, 0.07); c.lineTo(-0.4 - fl * 0.55, 0); c.lineTo(-0.4, -0.07); c.closePath(); c.fillStyle = '#FFF4D6'; c.fill();
-  }
-  // корпус, нос, стабилизаторы
-  c.beginPath(); c.moveTo(-0.42, 0.24); c.lineTo(-0.25, 0.13); c.lineTo(-0.25, -0.13); c.lineTo(-0.42, -0.24); c.closePath(); c.fillStyle = PAINT.rocketEdge; c.fill();
-  rrect(c, -0.42, -0.15, 0.62, 0.3, 0.06); c.fillStyle = PAINT.rocket; c.fill(); c.strokeStyle = PAINT.rocketEdge; c.lineWidth = 0.03; c.stroke();
-  c.beginPath(); c.moveTo(0.2, 0.15); c.quadraticCurveTo(0.42, 0.1, 0.47, 0); c.quadraticCurveTo(0.42, -0.1, 0.2, -0.15); c.closePath(); c.fillStyle = '#F7F3EA'; c.fill(); c.strokeStyle = PAINT.rocketEdge; c.stroke();
-  disc(c, 0, 0, 0.045, THEME_COL.hole);
-  c.restore();
-}
-// двигатель: белый корпус с соплом сзади, d — куда толкает (как у ракеты); on — горит голубым пламенем
-function drawJet(c, x, y, d, on, t) {
-  const dv = ROCKET_DIRS[d || 0];
-  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
-  if (on) {
-    const fl = 0.5 + 0.15 * Math.sin((t || 0) * 55) + 0.08 * Math.sin((t || 0) * 31);
-    c.beginPath(); c.moveTo(-0.42, 0.13); c.quadraticCurveTo(-0.42 - fl * 0.6, 0.1, -0.42 - fl, 0); c.quadraticCurveTo(-0.42 - fl * 0.6, -0.1, -0.42, -0.13); c.closePath(); c.fillStyle = 'rgba(95,168,240,.85)'; c.fill();
-    c.beginPath(); c.moveTo(-0.42, 0.07); c.lineTo(-0.42 - fl * 0.5, 0); c.lineTo(-0.42, -0.07); c.closePath(); c.fillStyle = '#EAF6FF'; c.fill();
-  }
-  c.beginPath(); c.moveTo(-0.24, 0.12); c.lineTo(-0.44, 0.19); c.lineTo(-0.44, -0.19); c.lineTo(-0.24, -0.12); c.closePath(); c.fillStyle = PAINT.steelEdge; c.fill();   // сопло
-  rrect(c, -0.26, -0.18, 0.6, 0.36, 0.14); c.fillStyle = '#F4F6F8'; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.03; c.stroke();
-  c.fillStyle = PAINT.plate; c.fillRect(0.12, -0.18, 0.06, 0.36);
-  disc(c, 0, 0, 0.045, THEME_COL.hole);
-  c.restore();
-}
-// бак: белый баллон с оранжевой полосой
-function drawTank(c, x, y) {
-  rrect(c, x - 0.24, y - 0.3, 0.48, 0.6, 0.2); c.fillStyle = '#F4F6F8'; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.03; c.stroke();
-  c.fillStyle = PAINT.rocket; c.fillRect(x - 0.24, y + 0.04, 0.48, 0.1);
-  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.06, y + 0.3, 0.12, 0.06);
-  disc(c, x, y - 0.12, 0.045, THEME_COL.hole);
-}
-// посадочная нога: стойка из узла и подошва; dy — на сколько подошва поджата
-function drawLeg(c, x, y, ang, dy) {
-  const L = PHYS.legL - (dy || 0);
-  c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineCap = 'round';
-  c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -L); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.13; c.stroke();
-  c.beginPath(); c.moveTo(0, -0.05); c.lineTo(0, -L * 0.5); c.strokeStyle = PAINT.steel; c.lineWidth = 0.07; c.stroke();
-  rrect(c, -0.34, -L - 0.07, 0.68, 0.14, 0.05); c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.03; c.stroke();
-  disc(c, 0, 0, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
-  c.restore();
-}
-// вентилятор: кожух и лопасти, d — куда дует (как у ракеты); on — крутится
-function drawFan(c, x, y, d, on, t) {
-  const dv = ROCKET_DIRS[d || 0];
-  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
-  if (on) {   // поток воздуха
-    c.strokeStyle = 'rgba(95,168,211,.55)'; c.lineWidth = 0.05; c.lineCap = 'round';
-    for (let k = 0; k < 3; k++) { const u = ((t || 0) * 3 + k / 3) % 1; c.globalAlpha = 1 - u; c.beginPath(); c.moveTo(-0.4 - u * 0.9, (k - 1) * 0.14); c.lineTo(-0.65 - u * 0.9, (k - 1) * 0.14); c.stroke(); }
-    c.globalAlpha = 1;
-  }
-  rrect(c, -0.3, -0.3, 0.6, 0.6, 0.12); c.fillStyle = PAINT.fan; c.fill(); c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.035; c.stroke();
-  const a0 = on ? (t || 0) * 25 : 0.3;
-  for (let k = 0; k < 3; k++) { c.save(); c.rotate(a0 + k * Math.PI * 2 / 3); c.beginPath(); c.ellipse(0, 0.13, 0.07, 0.14, 0, 0, Math.PI * 2); c.fillStyle = '#F7F3EA'; c.fill(); c.restore(); }
-  // стрелка «куда дует»
-  c.beginPath(); c.moveTo(0.22, 0); c.lineTo(0.36, 0); c.moveTo(0.3, -0.06); c.lineTo(0.36, 0); c.lineTo(0.3, 0.06);
-  c.strokeStyle = PAINT.fanEdge; c.lineWidth = 0.04; c.stroke();
-  disc(c, 0, 0, 0.045, THEME_COL.hole);
-  c.restore();
-}
-// винт: стойка и пропеллер сверху
-function drawProp(c, x, y, on, t) {
-  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.04, y, 0.08, 0.14);
-  const w = on ? 0.55 * Math.abs(Math.cos((t || 0) * 30)) + 0.06 : 0.55;
-  c.beginPath(); c.ellipse(x, y + 0.14, w, 0.05, 0, 0, Math.PI * 2); c.fillStyle = PAINT.prop; c.fill(); c.strokeStyle = PAINT.propEdge; c.lineWidth = 0.025; c.stroke();
-  if (on) { c.beginPath(); c.ellipse(x, y + 0.14, 0.6, 0.07, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(95,168,211,.5)'; c.lineWidth = 0.03; c.stroke(); }
-  disc(c, x, y + 0.14, 0.06, PAINT.steel, PAINT.steelEdge, 0.02);
-  disc(c, x, y, 0.045, THEME_COL.hole);
-}
-// крюк
-function drawHook(c, x, y) {
-  c.fillStyle = PAINT.steelEdge; c.fillRect(x - 0.035, y - 0.22, 0.07, 0.22);
-  c.beginPath(); c.arc(x + 0.06, y - 0.26, 0.08, Math.PI, 0.1 * Math.PI, true);
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
-  disc(c, x, y, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
-}
-// зонт: ручка из узла вверх и купол
-function drawUmbrella(c, x, y) {
-  c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 0.9); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.05; c.stroke();
-  c.beginPath(); c.moveTo(x - 0.95, y + 0.85);
-  c.quadraticCurveTo(x - 0.9, y + 1.5, x, y + 1.55); c.quadraticCurveTo(x + 0.9, y + 1.5, x + 0.95, y + 0.85);
-  for (let k = 3; k >= 0; k--) { const a = x - 0.95 + k * 0.475; c.quadraticCurveTo(a + 0.2375, y + 1.0, a, y + 0.85); }
-  c.closePath(); c.fillStyle = PAINT.umb; c.fill(); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.035; c.stroke();
-  for (const dx of [-0.475, 0, 0.475]) { c.beginPath(); c.moveTo(x, y + 1.55); c.lineTo(x + dx, y + 0.86); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.02; c.stroke(); }
-  disc(c, x, y, 0.045, THEME_COL.hole);
-}
-// лыжа: стойка из узла, планка с загнутым носом (узел — в 0, 0)
-function drawSki(c, x, y, ang) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath(); c.moveTo(-0.28, -0.4); c.lineTo(0, 0); c.lineTo(0.32, -0.4); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.08; c.stroke();
-  c.beginPath(); c.moveTo(-0.74, -0.45); c.lineTo(0.82, -0.45); c.quadraticCurveTo(1.06, -0.45, 1.12, -0.22);
-  c.strokeStyle = PAINT.skiEdge; c.lineWidth = 0.16; c.stroke(); c.strokeStyle = PAINT.ski; c.lineWidth = 0.08; c.stroke();
-  disc(c, 0, 0, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
-  c.restore();
-}
-// поплавок: спасательный круг
-function drawFloat(c, x, y) {
-  const R = PHYS.floatR, r = R * 0.45;
-  for (let k = 0; k < 4; k++) {
-    c.beginPath(); c.arc(x, y, R, k * Math.PI / 2 + 0.4, (k + 1) * Math.PI / 2 + 0.4); c.arc(x, y, r, (k + 1) * Math.PI / 2 + 0.4, k * Math.PI / 2 + 0.4, true); c.closePath();
-    c.fillStyle = k % 2 ? '#FFFFFF' : PAINT.buoy; c.fill();
-  }
-  disc(c, x, y, R, null, PAINT.buoyEdge, 0.035); disc(c, x, y, r, null, PAINT.buoyEdge, 0.03);
-}
-// лебёдка: барабан с тросом на раме (узел — в центре)
-function drawWinch(c, x, y, on, t) {
-  rrect(c, x - 0.27, y - 0.24, 0.54, 0.48, 0.07); c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = PAINT.cabEdge; c.lineWidth = 0.035; c.stroke();
-  disc(c, x, y, 0.17, PAINT.steel, PAINT.steelEdge, 0.03);
-  c.save(); c.beginPath(); c.arc(x, y, 0.15, 0, Math.PI * 2); c.clip();
-  const sh = on ? (t * 1.6) % 0.08 : 0;
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.02;
-  for (let k = -0.2; k < 0.2; k += 0.08) { c.beginPath(); c.moveTo(x - 0.2, y + k + sh); c.lineTo(x + 0.2, y + k + sh + 0.04); c.stroke(); }
-  c.restore();
-  disc(c, x, y, 0.045, THEME_COL.hole);
-}
-// серво: шестерня в узле и стрелка — в какую сторону поворачивает (d: 0 против часовой, 1 по часовой)
-function drawServo(c, x, y, d, on) {
-  c.save(); c.translate(x, y);
-  c.beginPath();
-  for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, r = Math.floor((k + 1) / 2) % 2 ? 0.25 : 0.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-  c.closePath(); c.fillStyle = '#4A5A6E'; c.fill(); c.strokeStyle = '#26303C'; c.lineWidth = 0.03; c.stroke();
-  disc(c, 0, 0, 0.13, on ? '#F2B630' : PAINT.steel, PAINT.steelEdge, 0.025);
-  disc(c, 0, 0, 0.045, PAINT.steelEdge);
-  // стрелка по дуге
-  const s = d ? -1 : 1, a0 = s > 0 ? -0.5 : 0.5 + Math.PI, a1 = a0 + s * 1.2, R = 0.36;
-  c.beginPath(); c.arc(0, 0, R, a0, a1, s < 0); c.strokeStyle = on ? '#F2B630' : 'rgba(242,182,48,.75)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
-  const ex = Math.cos(a1) * R, ey = Math.sin(a1) * R, tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
-  c.beginPath(); c.moveTo(ex + tx * 0.13, ey + ty * 0.13); c.lineTo(ex - ty * 0.09 - tx * 0.02, ey + tx * 0.09 - ty * 0.02); c.lineTo(ex + ty * 0.09 - tx * 0.02, ey - tx * 0.09 - ty * 0.02); c.closePath();
-  c.fillStyle = on ? '#F2B630' : 'rgba(242,182,48,.85)'; c.fill();
-  c.restore();
-}
-// датчик: коробка с линзой; значок вида (стена, обрыв, полёт, метка); сработал — линза зелёная и виден луч
-function drawSensor(c, x, y, d, on, guide) {
-  c.save(); c.translate(x, y);
-  if (d === 0 && (on || guide)) {   // луч вперёд
-    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(PHYS.sensorL, 0);
-    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
-  }
-  if (d === 1 && (on || guide)) {   // луч вниз впереди
-    c.beginPath(); c.moveTo(0.2, 0); c.lineTo(0.8, -0.2); c.lineTo(0.8, -PHYS.cliffL);
-    c.strokeStyle = on ? 'rgba(90,208,106,.9)' : 'rgba(90,208,106,.45)'; c.lineWidth = 0.05; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
-  }
-  rrect(c, -0.2, -0.17, 0.4, 0.34, 0.06); c.fillStyle = '#2B2E33'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.03; c.stroke();
-  disc(c, 0.03, 0, 0.12, on ? '#5AD06A' : '#3E7CC9', '#E8EEF4', 0.025);
-  c.strokeStyle = '#FFFFFF'; c.fillStyle = '#FFFFFF'; c.lineWidth = 0.03; c.lineCap = 'round';
-  c.beginPath();
-  if (d === 0) { c.moveTo(0.08, -0.07); c.lineTo(0.08, 0.07); c.moveTo(-0.04, 0); c.lineTo(0.05, 0); }
-  else if (d === 1) { c.moveTo(-0.05, 0.04); c.lineTo(0.03, 0.04); c.lineTo(0.03, -0.07); c.moveTo(0, -0.04); c.lineTo(0.03, -0.07); c.lineTo(0.06, -0.04); }
-  else if (d === 2) { c.moveTo(0.03, -0.07); c.lineTo(0.03, 0.06); c.moveTo(0, 0.03); c.lineTo(0.03, 0.06); c.lineTo(0.06, 0.03); }
-  c.stroke();
-  if (d === 3) { c.fillStyle = '#F2B630'; c.fillRect(-0.05, -0.03, 0.16, 0.06); }
-  c.restore();
-}
 // якорь лебёдки: столбик с кольцом (x, y — кольцо, h — высота столбика)
 function drawAnchor(c, tr, x, y, h, used) {
   const g = Math.min(y - h, groundAt(tr, x) ?? y - h);   // столбик — от земли (из воды — со дна)
@@ -4454,133 +4260,6 @@ function drawAvalanche(c, tr, x0, front, t) {
   for (let i = 0; i < 7; i++) { const u = ((t * 1.7 + i / 7) % 1), x = front - 0.4 - u * 2.2; disc(c, x + 0.3, gy(x) + hgt(x) + 0.2 + u * 0.7, 0.25 * (1 - u) + 0.08, THEME_COL.drift || '#fff'); }
   c.restore();
 }
-// ящик на крюке (поменьше обычного груза)
-function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
-function drawWing(c, x, y) {
-  c.beginPath(); c.moveTo(x - 1, y); c.quadraticCurveTo(x - 0.6, y + 0.16, x + 0.1, y + 0.11); c.quadraticCurveTo(x + 0.8, y + 0.05, x + 1, y - 0.02);
-  c.quadraticCurveTo(x, y - 0.08, x - 1, y); c.closePath();
-  c.fillStyle = PAINT.wing; c.fill(); c.strokeStyle = PAINT.wingEdge; c.lineWidth = 0.03; c.stroke();
-  disc(c, x, y + 0.03, 0.045, THEME_COL.hole);
-}
-function drawWheel(c, x, y, r, ang, motor, t, rev) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  disc(c, 0, 0, r, PAINT.tire, PAINT.tireEdge, 0.04);
-  // протектор
-  c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 0.05;
-  const n = r > 0.7 ? 14 : 9;
-  for (let k = 0; k < n; k++) { const a = k * Math.PI * 2 / n; c.beginPath(); c.moveTo(Math.cos(a) * (r - 0.03), Math.sin(a) * (r - 0.03)); c.lineTo(Math.cos(a) * (r - 0.11), Math.sin(a) * (r - 0.11)); c.stroke(); }
-  const h = r * 0.56;
-  if (motor) {
-    // шестерёнка мотора
-    c.beginPath();
-    for (let k = 0; k < 20; k++) { const a = k * Math.PI / 10, R = k % 2 ? h + 0.07 : h + 0.13; c.lineTo(Math.cos(a) * R, Math.sin(a) * R); }
-    c.closePath(); c.fillStyle = PAINT.steel; c.fill(); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.025; c.stroke();
-  }
-  disc(c, 0, 0, h, PAINT.hub, PAINT.hubEdge, 0.03);
-  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; disc(c, Math.cos(a) * h * 0.58, Math.sin(a) * h * 0.58, h * 0.16, 'rgba(0,0,0,.22)'); }
-  disc(c, 0, 0, 0.075, PAINT.steel, PAINT.steelEdge, 0.02);
-  c.restore();
-  if (motor && rev) {   // обратный мотор: синяя стрелка по часовой (колесо крутится назад)
-    const R = r + 0.12;
-    c.beginPath(); c.arc(x, y, R, 2.2, 0.9, true); c.strokeStyle = '#3E7CC9'; c.lineWidth = 0.07; c.lineCap = 'round'; c.stroke();
-    const ex = x + Math.cos(0.9) * R, ey = y + Math.sin(0.9) * R, tx = Math.sin(0.9), ty = -Math.cos(0.9);
-    c.beginPath(); c.moveTo(ex + tx * 0.16, ey + ty * 0.16); c.lineTo(ex - ty * 0.11, ey + tx * 0.11); c.lineTo(ex + ty * 0.11, ey - tx * 0.11); c.closePath(); c.fillStyle = '#3E7CC9'; c.fill();
-  }
-}
-function drawSpring(c, a, b) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return;
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
-  const e = Math.min(0.18, L * 0.2), n = Math.max(4, Math.round(L * 5));
-  c.beginPath(); c.moveTo(0, 0); c.lineTo(e, 0);
-  for (let k = 0; k < n; k++) c.lineTo(e + (L - 2 * e) * (k + 0.5) / n, k % 2 ? -0.12 : 0.12);
-  c.lineTo(L - e, 0); c.lineTo(L, 0);
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.07; c.lineJoin = 'round'; c.stroke();
-  c.strokeStyle = PAINT.steel; c.lineWidth = 0.035; c.stroke();
-  disc(c, 0, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02); disc(c, L, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
-  c.restore();
-}
-function drawBolt(c, x, y, hinge) {
-  if (hinge) { disc(c, x, y, 0.15, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.06, PAINT.steelEdge); return; }
-  disc(c, x, y, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
-}
-// сцепка: стальной крюк в узле
-function drawHitch(c, x, y) {
-  c.beginPath(); c.arc(x - 0.13, y, 0.11, 0.25 * Math.PI, 1.75 * Math.PI);
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.09; c.lineCap = 'round'; c.stroke();
-  c.strokeStyle = PAINT.steel; c.lineWidth = 0.045; c.stroke();
-  disc(c, x, y, 0.1, PAINT.steel, PAINT.steelEdge, 0.03); disc(c, x, y, 0.04, PAINT.steelEdge);
-}
-// прицеп (без колёс) по геометрии trailerGeom: дышло, платформа, стойки
-function drawTrailer(c, g) {
-  drawBeam(c, g.bar[0], g.bar[1], PAINT.steel, PAINT.steelEdge);
-  for (const px of [g.x0 + TRL.postW, g.x1 - TRL.postW]) drawBeam(c, [px, g.by], [px, g.by + TRL.bedT + TRL.post]);
-  rrect(c, g.x0, g.by - TRL.bedT, g.len, TRL.bedT * 2, 0.06);
-  c.fillStyle = PAINT.plate; c.fill(); c.strokeStyle = PAINT.plateEdge; c.lineWidth = 0.035; c.stroke();
-  for (let x = g.x0 + 0.3; x < g.x1 - 0.1; x += 0.6) disc(c, x, g.by, 0.04, 'rgba(0,0,0,.25)');
-  disc(c, g.hx, g.hy, 0.08, PAINT.steel, PAINT.steelEdge, 0.025);
-}
-function drawBalloon(c, ax, ay, bx, by, i) {
-  c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + bx) / 2 + 0.1, (ay + by) / 2, bx, by - 0.4);
-  c.strokeStyle = THEME_COL.text; c.globalAlpha = 0.5; c.lineWidth = 0.025; c.stroke(); c.globalAlpha = 1;
-  c.beginPath(); c.ellipse(bx, by, 0.36, 0.44, 0, 0, Math.PI * 2);
-  const col = PAINT.balloons[i % PAINT.balloons.length];
-  c.fillStyle = col; c.fill();
-  c.beginPath(); c.moveTo(bx - 0.06, by - 0.47); c.lineTo(bx + 0.06, by - 0.47); c.lineTo(bx, by - 0.42); c.closePath(); c.fill();
-  c.beginPath(); c.ellipse(bx - 0.12, by + 0.15, 0.07, 0.12, -0.5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
-}
-// груз: ящик, стекло (kind 'glass'; broke — с трещинами) или мяч ('ball')
-function drawCrate(c, x, y, ang, ghost, kind, broke) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  if (ghost) { c.globalAlpha = 0.45; c.setLineDash([0.08, 0.06]); }
-  if (kind === 'ball') {
-    const R = BALL_R;
-    disc(c, 0, 0, R, PAINT.ball, PAINT.ballEdge, 0.04);
-    c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R);
-    c.moveTo(-R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, -R * 0.7, R * 0.7); c.moveTo(R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, R * 0.7, R * 0.7);
-    c.strokeStyle = PAINT.ballEdge; c.lineWidth = 0.03; c.stroke();
-    c.restore(); return;
-  }
-  if (kind === 'glass') {
-    rrect(c, -0.38, -0.38, 0.76, 0.76, 0.12); c.fillStyle = PAINT.glass; c.fill(); c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.045; c.stroke();
-    c.beginPath(); c.moveTo(-0.22, 0.24); c.lineTo(-0.22, -0.1); c.moveTo(-0.1, 0.26); c.lineTo(-0.1, 0.14);
-    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.06; c.lineCap = 'round'; c.stroke();
-    if (broke) {
-      c.beginPath(); c.moveTo(0.05, 0.38); c.lineTo(-0.05, 0.1); c.lineTo(0.12, -0.05); c.lineTo(0.02, -0.38);
-      c.moveTo(-0.05, 0.1); c.lineTo(-0.38, 0.02); c.moveTo(0.12, -0.05); c.lineTo(0.38, -0.12);
-      c.strokeStyle = PAINT.glassEdge; c.lineWidth = 0.035; c.stroke();
-    }
-    c.restore(); return;
-  }
-  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.crate; c.fill(); c.strokeStyle = PAINT.crateEdge; c.lineWidth = 0.04; c.stroke();
-  c.beginPath(); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.moveTo(-0.3, 0.3); c.lineTo(0.3, -0.3); c.stroke();
-  c.restore();
-}
-function drawTarget(c, x, y, ang) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  rrect(c, -0.12, -1.2, 0.24, 1.9, 0.05); c.fillStyle = '#B08A5C'; c.fill();
-  disc(c, 0, 0.75, 0.45, '#F7F3EA', '#B4392F', 0.05); disc(c, 0, 0.75, 0.3, '#D9443A'); disc(c, 0, 0.75, 0.16, '#F7F3EA'); disc(c, 0, 0.75, 0.07, '#D9443A');
-  c.restore();
-}
-function starPath(c, x, y, R, rot) {
-  c.beginPath();
-  for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + rot + k * Math.PI / 5, r = k % 2 ? R * 0.45 : R; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-  c.closePath();
-}
-function drawStar(c, x, y, t) {
-  const yy = y + Math.sin(t * 2.4) * 0.08;
-  starPath(c, x, yy, 0.42, Math.sin(t * 1.3) * 0.15);
-  c.fillStyle = PAINT.star; c.fill(); c.strokeStyle = PAINT.starEdge; c.lineWidth = 0.05; c.lineJoin = 'round'; c.stroke();
-}
-function drawFlag(c, x, y) {
-  c.fillStyle = THEME_COL.text; c.fillRect(x - 0.04, y, 0.08, 3.2);
-  const w = 1.3, h = 0.8, n = 4, m = 3;
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-    c.fillStyle = (i + j) % 2 ? '#2B2D31' : '#F7F3EA';
-    c.fillRect(x + 0.04 + i * w / n, y + 3.2 - (j + 1) * h / m, w / n, h / m);
-  }
-  c.strokeStyle = '#2B2D31'; c.lineWidth = 0.03; c.strokeRect(x + 0.04, y + 3.2 - h, w, h);
-}
 const ZONE_COL = { fan: '95,168,211', drop: '192,138,78', pop: '232,106,106', jet: '232,140,60' };
 function drawZone(c, z, lo, hi, rgb) {
   rgb = rgb || '242,182,48';
@@ -4608,12 +4287,6 @@ function drawPlank(c, b, hh) {
   const p = b.getPosition();
   c.save(); c.translate(p.x, p.y); c.rotate(b.getAngle());
   rrect(c, -0.12, -hh, 0.24, hh * 2, 0.04); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.03; c.stroke();
-  c.restore();
-}
-function drawBox(c, x, y, ang) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.05); c.fillStyle = PAINT.wood; c.fill(); c.strokeStyle = PAINT.woodEdge; c.lineWidth = 0.04; c.stroke();
-  c.beginPath(); c.moveTo(-0.38, -0.12); c.lineTo(0.38, -0.12); c.moveTo(-0.38, 0.14); c.lineTo(0.38, 0.14); c.stroke();
   c.restore();
 }
 function drawBasket(c, x, y) {
@@ -4846,6 +4519,7 @@ function drawTrack(c, tr, o) {
       c.beginPath(); c.moveTo(x, gy + 0.05); c.lineTo(x, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.1; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
     }
   }
+  if (o.x1 != null) drawDecor(c, tr, o.w || 1, o.x0, o.x1);
   // слой поглубже
   c.save();
   for (const s of tr.tops) {
@@ -4939,7 +4613,7 @@ function drawSim(c, S, o) {
     }
   }
   const fire = new Set(S.rockets.filter((r) => r.on).map((r) => r.q));
-  const face = { sad: S.state === 'fail' || S.state === 'failed', blink: Math.floor(t * 10) % 37 === 0 };
+  const face = faceOf(S);
   const magSet = new Set(S.mags.filter((M) => M.pull > 0).map((M) => M.q)), clawSet = new Set(S.claws.filter((C) => C.joint).map((C) => C.q));
   // шары
   S.balloons.forEach((b) => {
@@ -4995,6 +4669,619 @@ function drawSim(c, S, o) {
     c.restore();
   }
   for (const sv of S.servos) { const p = sv.host.getWorldPoint(sv.lp); drawServo(c, p.x, p.y, sv.q.d || 0, sv.on); }
+}
+
+/* ===== js/61-parts-art.js ===== */
+// ===================== Рисунки деталей (версия 21) =====================
+// Свет — сверху слева. Объём даёт накладка-градиент поверх ровного цвета (gloss): светлая кромка сверху, тень снизу.
+// Градиенты заданы в координатах самой детали и делаются один раз (GRAD): в заезде это 60 раз в секунду.
+// Прозрачность — только в цвете (rgba), не через globalAlpha: призрак и подсветка рисуют те же детали полупрозрачными.
+const GRAD = new Map();
+function lgr(c, key, x0, y0, x1, y1, stops) {
+  let g = GRAD.get(key);
+  if (!g) { g = c.createLinearGradient(x0, y0, x1, y1); for (const [k, col] of stops) g.addColorStop(k, col); GRAD.set(key, g); }
+  return g;
+}
+function rgr(c, key, x0, y0, r0, x1, y1, r1, stops) {
+  let g = GRAD.get(key);
+  if (!g) { g = c.createRadialGradient(x0, y0, r0, x1, y1, r1); for (const [k, col] of stops) g.addColorStop(k, col); GRAD.set(key, g); }
+  return g;
+}
+const GLOSS = [[0, 'rgba(255,255,255,.34)'], [0.42, 'rgba(255,255,255,.04)'], [0.6, 'rgba(0,0,0,.02)'], [1, 'rgba(0,0,0,.24)']];
+const METAL = [[0, '#F4F6F8'], [0.35, '#CDD2D8'], [0.62, '#A4ABB5'], [1, '#7E8691']];
+// залить текущий контур цветом, положить объём (h — полувысота фигуры) и обвести
+function solid(c, col, h, edge, lw) {
+  c.fillStyle = col; c.fill();
+  c.fillStyle = lgr(c, 'gl' + h, 0, h, 0, -h, GLOSS); c.fill();
+  if (edge) { c.strokeStyle = edge; c.lineWidth = lw || 0.03; c.stroke(); }
+}
+// то же для металла
+function metal(c, h, lw) {
+  c.fillStyle = lgr(c, 'me' + h, 0, h, 0, -h, METAL); c.fill();
+  c.strokeStyle = '#6A717C'; c.lineWidth = lw || 0.025; c.stroke();
+}
+// заклёпка или головка болта
+function rivet(c, x, y, r) {
+  disc(c, x, y, r, '#8A919C'); disc(c, x - r * 0.12, y + r * 0.14, r * 0.74, '#D5DAE0'); disc(c, x - r * 0.3, y + r * 0.34, r * 0.26, '#FFFFFF');
+}
+// дырочка узла: тёмная кромка, внутри — фон
+function hole(c, x, y, r) {
+  disc(c, x, y, r + 0.018, 'rgba(0,0,0,.38)'); disc(c, x, y - 0.006, r, THEME_COL.hole);
+}
+// ось детали: стальная втулка (за неё деталь держится в узле)
+function hubcap(c, x, y, r) {
+  disc(c, x, y, r, '#A7AEB8', '#646B76', r * 0.24); disc(c, x - r * 0.12, y + r * 0.16, r * 0.6, '#E4E8EC'); disc(c, x, y, r * 0.3, '#646B76');
+}
+const DARK = '#2B2D31';
+
+// ---------- каркас ----------
+function drawBeam(c, a, b, color, edge) {
+  if (b[0] < a[0] - 1e-6 || (Math.abs(b[0] - a[0]) < 1e-6 && b[1] < a[1])) { const q = a; a = b; b = q; }   // свет — всегда сверху или слева
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), w = PHYS.beamW;
+  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+  rrect(c, -w / 2, -w / 2, L + w, w, w / 2);
+  solid(c, color || PAINT.beam, w / 2, edge || '#8E2822', 0.028);
+  c.beginPath(); c.moveTo(-0.03, w * 0.3); c.lineTo(L + 0.03, w * 0.3); c.strokeStyle = 'rgba(255,255,255,.38)'; c.lineWidth = 0.022; c.lineCap = 'round'; c.stroke();
+  // дырочки: крупные — в узлах сетки, мелкие — между ними, как у металлического конструктора
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Number.isInteger(dx) && Number.isInteger(dy) ? gcd(dx, dy) || 1 : Math.max(1, Math.round(L));   // не по узлам (значки, прицеп) — примерно через метр
+  for (let k = 0; k <= n; k++) hole(c, L * k / n, 0, 0.046);
+  for (let k = 0; k < n; k++) for (const f of L / n > 1.8 ? [0.25, 0.5, 0.75] : [1 / 3, 2 / 3]) disc(c, L * (k + f) / n, 0, 0.026, 'rgba(0,0,0,.34)');
+  c.restore();
+}
+function drawPlate(c, x, y) {
+  c.save(); c.translate(x + 0.5, y + 0.5);
+  rrect(c, -0.48, -0.48, 0.96, 0.96, 0.1); solid(c, PAINT.plate, 0.48, '#234877', 0.032);
+  // штампованная рамка и рёбра жёсткости
+  rrect(c, -0.33, -0.33, 0.66, 0.66, 0.08); c.fillStyle = 'rgba(0,0,0,.10)'; c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.24)'; c.lineWidth = 0.026; c.stroke();
+  c.beginPath(); c.moveTo(-0.33, -0.27); c.lineTo(-0.33, -0.25); c.moveTo(-0.27, -0.345); c.lineTo(0.27, -0.345); c.moveTo(0.345, -0.27); c.lineTo(0.345, 0.27);
+  c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 0.02; c.stroke();
+  for (const yy of [-0.15, 0, 0.15]) {
+    c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-0.19, yy - 0.012); c.lineTo(0.19, yy - 0.012); c.strokeStyle = 'rgba(0,0,0,.26)'; c.lineWidth = 0.055; c.stroke();
+    c.beginPath(); c.moveTo(-0.19, yy + 0.008); c.lineTo(0.19, yy + 0.008); c.strokeStyle = 'rgba(255,255,255,.32)'; c.lineWidth = 0.024; c.stroke();
+  }
+  for (const dx of [-0.405, 0.405]) for (const dy of [-0.405, 0.405]) rivet(c, dx, dy, 0.036);
+  c.restore();
+}
+// болт в узле: шестигранная головка; шарнир — латунная втулка с пальцем
+function drawBolt(c, x, y, hinge) {
+  if (hinge) {
+    disc(c, x, y, 0.15, '#D9A441', '#8A6218', 0.028); disc(c, x - 0.018, y + 0.022, 0.105, '#F0C974');
+    disc(c, x, y, 0.075, '#B9C0C9', '#646B76', 0.022); disc(c, x - 0.018, y + 0.022, 0.028, '#FFFFFF');
+    return;
+  }
+  c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(x + 0.082 * Math.cos(a), y + 0.082 * Math.sin(a)); }
+  c.closePath(); c.fillStyle = '#A7AEB8'; c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.02; c.stroke();
+  disc(c, x - 0.008, y + 0.01, 0.048, '#DDE1E6'); disc(c, x - 0.018, y + 0.022, 0.016, '#FFFFFF');
+}
+// кабина: окно, в нём Болтик — водитель. face: sad, blink, wow (летит), joy (победа), lx и ly — куда смотрит
+function drawCab(c, x, y, face) {
+  face = face || {};
+  c.save(); c.translate(x + 0.5, y + 0.5);
+  // фара, корпус и крыша
+  rrect(c, 0.38, -0.36, 0.115, 0.13, 0.04); c.fillStyle = '#FFF3C4'; c.fill(); c.strokeStyle = '#A87410'; c.lineWidth = 0.022; c.stroke();
+  rrect(c, -0.45, -0.45, 0.88, 0.9, 0.15); solid(c, PAINT.cab, 0.45, '#A87410', 0.034);
+  c.beginPath(); c.moveTo(-0.3, 0.4); c.lineTo(0.28, 0.4); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.026; c.lineCap = 'round'; c.stroke();
+  // окно
+  rrect(c, -0.385, -0.26, 0.75, 0.64, 0.12);
+  c.fillStyle = lgr(c, 'cabw', 0, 0.35, 0, -0.23, [[0, '#DDF0FA'], [1, '#93BFD9']]); c.fill();
+  c.save(); c.clip();
+  // Болтик: резьба (туловище) и шестигранная голова
+  c.fillStyle = '#8E96A1'; c.fillRect(-0.13, -0.3, 0.26, 0.16);
+  c.strokeStyle = '#646B76'; c.lineWidth = 0.02; for (const yy of [-0.235]) { c.beginPath(); c.moveTo(-0.13, yy); c.lineTo(0.13, yy + 0.02); c.stroke(); }
+  const cy = 0.07, r = 0.3;
+  c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(r * Math.cos(a), cy + r * Math.sin(a)); }
+  c.closePath(); c.fillStyle = lgr(c, 'cabh', -0.12, cy + r, 0.12, cy - r, [[0, '#F6F8FA'], [0.5, '#CFD4DA'], [1, '#9AA2AD']]); c.fill();
+  c.strokeStyle = '#646B76'; c.lineWidth = 0.026; c.stroke();
+  const lx = clamp(face.lx || 0, -1, 1) * 0.014 + 0.01, ly = clamp(face.ly || 0, -1, 1) * 0.016;
+  for (const s of [-1, 1]) {
+    disc(c, s * 0.18, cy - 0.06, 0.034, 'rgba(232,106,106,.45)');   // щёки
+    const ex = s * 0.112, ey = cy + 0.05;
+    c.strokeStyle = DARK; c.lineWidth = 0.026; c.lineCap = 'round';
+    if (face.joy) { c.beginPath(); c.arc(ex, ey - 0.02, 0.042, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); }
+    else if (face.blink) { c.beginPath(); c.moveTo(ex - 0.04, ey); c.lineTo(ex + 0.04, ey); c.stroke(); }
+    else { const R = face.wow ? 0.078 : 0.066; disc(c, ex, ey, R, '#fff', '#8E96A1', 0.012); disc(c, ex + lx, ey + ly, 0.037, DARK); disc(c, ex + lx - 0.01, ey + ly + 0.012, 0.009, '#fff'); }
+    if (face.sad) { c.beginPath(); c.moveTo(ex - s * 0.045, ey + 0.1); c.lineTo(ex + s * 0.045, ey + 0.075); c.stroke(); }
+  }
+  c.beginPath();
+  if (face.sad) c.arc(0, cy - 0.165, 0.055, 0.2 * Math.PI, 0.8 * Math.PI);
+  else if (face.joy) { c.arc(0, cy - 0.055, 0.07, Math.PI, 2 * Math.PI); c.closePath(); c.fillStyle = '#8E2822'; c.fill(); }
+  else if (face.wow) { c.ellipse(0, cy - 0.095, 0.03, 0.038, 0, 0, Math.PI * 2); c.fillStyle = '#5A2320'; c.fill(); }
+  else c.arc(0, cy - 0.05, 0.078, 1.15 * Math.PI, 1.85 * Math.PI);
+  c.strokeStyle = DARK; c.lineWidth = 0.024; c.stroke();
+  // блик на стекле
+  c.beginPath(); c.moveTo(-0.3, 0.4); c.lineTo(-0.18, 0.4); c.lineTo(-0.36, -0.02); c.lineTo(-0.42, 0.02); c.closePath(); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
+  c.restore();
+  rrect(c, -0.385, -0.26, 0.75, 0.64, 0.12); c.strokeStyle = '#A87410'; c.lineWidth = 0.03; c.stroke();
+  // борт: линия двери и заклёпки
+  c.beginPath(); c.moveTo(-0.22, -0.36); c.lineTo(0.18, -0.36); c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 0.03; c.lineCap = 'round'; c.stroke();
+  rivet(c, -0.34, -0.375, 0.026); rivet(c, 0.3, -0.375, 0.026);
+  c.restore();
+}
+
+// ---------- колёса ----------
+function gearPath(c, n, r0, r1, k0) {   // шестерня: n зубьев от r0 до r1
+  c.beginPath();
+  const st = Math.PI * 2 / n;
+  for (let k = 0; k < n; k++) { const a = k * st + (k0 || 0); for (const [f, R] of [[-0.3, r0], [-0.17, r1], [0.17, r1], [0.3, r0]]) c.lineTo(Math.cos(a + f * st) * R, Math.sin(a + f * st) * R); }
+  c.closePath();
+}
+function drawWheel(c, x, y, r, ang, motor, t, rev) {
+  const big = r > 0.7, h = r * 0.57;
+  c.save(); c.translate(x, y);
+  // покрышка: шашки протектора крутятся, свет — на месте
+  c.save(); c.rotate(ang || 0);
+  gearPath(c, big ? 26 : 16, r - (big ? 0.06 : 0.045), r + 0.012); c.fillStyle = THEME_DARK ? '#4A505A' : '#23262B'; c.fill();
+  c.restore();
+  disc(c, 0, 0, r - 0.045, THEME_DARK ? '#3F444C' : '#33373D');
+  c.beginPath(); c.arc(0, 0, r - 0.045, 0, Math.PI * 2);
+  c.fillStyle = rgr(c, 'ty' + r, -r * 0.35, r * 0.45, r * 0.2, 0, 0, r, [[0, 'rgba(255,255,255,.26)'], [0.55, 'rgba(255,255,255,.05)'], [1, 'rgba(0,0,0,.3)']]); c.fill();
+  c.beginPath(); c.arc(0, 0, (r + h) / 2 + 0.01, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = r * 0.045; c.stroke();
+  // мотор: стальная шестерня вокруг диска
+  c.save(); c.rotate(ang || 0);
+  if (motor) {
+    gearPath(c, big ? 22 : 14, h + r * 0.07, h + r * 0.2); c.fillStyle = '#B4BBC4'; c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.022; c.stroke();
+    disc(c, 0, 0, h + r * 0.045, '#8A919C');
+  } else disc(c, 0, 0, h + r * 0.05, '#1C1F23');
+  // диск
+  disc(c, 0, 0, h, PAINT.hub, '#9A6D10', 0.026);
+  c.restore();
+  c.beginPath(); c.arc(0, 0, h, 0, Math.PI * 2);
+  c.fillStyle = lgr(c, 'hb' + r, -h * 0.5, h, h * 0.5, -h, [[0, 'rgba(255,255,255,.5)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(120,70,0,.35)']]); c.fill();
+  disc(c, 0, 0, h * 0.84, null, 'rgba(120,75,0,.35)', h * 0.06);
+  c.save(); c.rotate(ang || 0);
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5, q = h * 0.56; disc(c, Math.cos(a) * q, Math.sin(a) * q, h * 0.175, '#5E4310'); disc(c, Math.cos(a) * q, Math.sin(a) * q, h * 0.125, '#2B2A28'); }
+  c.restore();
+  if (motor) {   // электромотор на оси: красный колпак
+    const m = h * 0.4; disc(c, 0, 0, m, PAINT.beam, '#8E2822', 0.022); disc(c, -m * 0.2, m * 0.24, m * 0.5, 'rgba(255,255,255,.35)');
+  }
+  hubcap(c, 0, 0, Math.max(0.07, h * 0.2));
+  c.restore();
+  if (motor && rev) {   // обратный мотор: синяя стрелка по часовой (колесо крутится назад)
+    const R = r + 0.12;
+    c.beginPath(); c.arc(x, y, R, 2.2, 0.9, true); c.strokeStyle = '#3E7CC9'; c.lineWidth = 0.07; c.lineCap = 'round'; c.stroke();
+    const ex = x + Math.cos(0.9) * R, ey = y + Math.sin(0.9) * R, tx = Math.sin(0.9), ty = -Math.cos(0.9);
+    c.beginPath(); c.moveTo(ex + tx * 0.16, ey + ty * 0.16); c.lineTo(ex - ty * 0.11, ey + tx * 0.11); c.lineTo(ex + ty * 0.11, ey - tx * 0.11); c.closePath(); c.fillStyle = '#3E7CC9'; c.fill();
+  }
+}
+// пружина: витки в объёме (дальние — тёмные, ближние — светлые), внутри — шток
+function drawSpring(c, a, b) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return;
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+  const e = Math.min(0.16, L * 0.18), n = Math.max(4, Math.min(9, Math.round(edgeTurns(a, b, L)))), p = (L - 2 * e) / n, H = 0.135;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(L, 0); c.strokeStyle = '#59606B'; c.lineWidth = 0.075; c.stroke(); c.strokeStyle = '#B9C0C9'; c.lineWidth = 0.032; c.stroke();
+  c.beginPath(); for (let k = 0; k < n; k++) { const x0 = e + k * p; c.moveTo(x0 + p * 0.5, H); c.lineTo(x0 + p, -H); } c.strokeStyle = '#59606B'; c.lineWidth = 0.055; c.stroke();
+  c.beginPath(); for (let k = 0; k < n; k++) { const x0 = e + k * p; c.moveTo(x0, -H); c.lineTo(x0 + p * 0.5, H); }
+  c.strokeStyle = '#59606B'; c.lineWidth = 0.095; c.stroke(); c.strokeStyle = '#DDE2E7'; c.lineWidth = 0.055; c.stroke();
+  for (const x of [e * 0.75, L - e * 0.75]) { rrect(c, x - 0.03, -0.15, 0.06, 0.3, 0.02); c.fillStyle = '#7E8691'; c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.02; c.stroke(); }
+  hubcap(c, 0, 0, 0.075); hubcap(c, L, 0, 0.075);
+  c.restore();
+}
+const edgeTurns = (a, b, L) => 3 + L * 2.4;
+
+// ---------- штучки ----------
+// гиря: чугун, кольцо сверху
+function drawWeight(c, x, y) {
+  c.save(); c.translate(x, y);
+  c.beginPath(); c.arc(0, 0.24, 0.1, 0, Math.PI); c.strokeStyle = '#1F2226'; c.lineWidth = 0.095; c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#6B727C'; c.lineWidth = 0.045; c.stroke();
+  c.beginPath(); c.moveTo(-0.27, -0.31); c.lineTo(0.27, -0.31); c.quadraticCurveTo(0.33, -0.31, 0.32, -0.25); c.lineTo(0.235, 0.16); c.quadraticCurveTo(0.225, 0.22, 0.17, 0.22);
+  c.lineTo(-0.17, 0.22); c.quadraticCurveTo(-0.225, 0.22, -0.235, 0.16); c.lineTo(-0.32, -0.25); c.quadraticCurveTo(-0.33, -0.31, -0.27, -0.31); c.closePath();
+  solid(c, '#535963', 0.31, '#1F2226', 0.03);
+  c.beginPath(); c.moveTo(-0.28, -0.2); c.lineTo(0.28, -0.2); c.strokeStyle = PAINT.cab; c.lineWidth = 0.055; c.lineCap = 'butt'; c.stroke();
+  c.beginPath(); c.moveTo(-0.19, 0.12); c.lineTo(-0.235, -0.12); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.03; c.lineCap = 'round'; c.stroke();
+  hubcap(c, 0, 0.01, 0.085);
+  c.restore();
+}
+function flame(c, x, h, fl, a, b, inner) {   // язык пламени назад от сопла
+  for (const [k, l, col] of [[1, 1, a], [0.68, 0.72, b], [0.36, 0.42, inner]]) {
+    c.beginPath(); c.moveTo(x, h * k); c.quadraticCurveTo(x - fl * l * 0.55, h * k * 1.15, x - fl * l, 0); c.quadraticCurveTo(x - fl * l * 0.55, -h * k * 1.15, x, -h * k); c.closePath(); c.fillStyle = col; c.fill();
+  }
+}
+// ракета: белый поясок, иллюминатор, красный нос, стабилизаторы
+function drawRocket(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0];
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) flame(c, -0.4, 0.13, 0.62 + 0.16 * Math.sin(t * 60) + 0.08 * Math.sin(t * 37), 'rgba(232,96,40,.85)', '#F7B733', '#FFF6DC');
+  c.beginPath(); c.moveTo(-0.3, 0.07); c.lineTo(-0.42, 0.11); c.lineTo(-0.42, -0.11); c.lineTo(-0.3, -0.07); c.closePath(); metal(c, 0.11, 0.022);   // сопло
+  for (const s of [1, -1]) {
+    c.beginPath(); c.moveTo(-0.06, s * 0.12); c.quadraticCurveTo(-0.24, s * 0.17, -0.4, s * 0.3); c.lineTo(-0.36, s * 0.1); c.closePath();
+    c.fillStyle = s > 0 ? '#E4574C' : '#B5352C'; c.fill(); c.strokeStyle = '#7E211B'; c.lineWidth = 0.024; c.lineJoin = 'round'; c.stroke();
+  }
+  c.beginPath(); c.moveTo(-0.33, 0.11); c.quadraticCurveTo(-0.05, 0.19, 0.2, 0.135); c.quadraticCurveTo(0.42, 0.08, 0.49, 0); c.quadraticCurveTo(0.42, -0.08, 0.2, -0.135); c.quadraticCurveTo(-0.05, -0.19, -0.33, -0.11); c.closePath();
+  c.save(); c.clip();
+  c.fillStyle = PAINT.rocket; c.fillRect(-0.4, -0.2, 0.62, 0.4); c.fillStyle = '#F7F3EA'; c.fillRect(-0.24, -0.2, 0.08, 0.4); c.fillStyle = PAINT.beam; c.fillRect(0.22, -0.2, 0.3, 0.4);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0.205, -0.2, 0.02, 0.4);
+  c.fillStyle = lgr(c, 'rk', 0, 0.17, 0, -0.17, GLOSS); c.fillRect(-0.4, -0.2, 0.9, 0.4);
+  c.restore();
+  c.strokeStyle = '#8A3B12'; c.lineWidth = 0.028; c.stroke();
+  disc(c, 0, 0, 0.082, '#E4E8EC', '#6A717C', 0.022); disc(c, 0, 0, 0.055, '#4E93BE'); disc(c, -0.018, 0.02, 0.018, '#E9F6FD');
+  c.restore();
+}
+// двигатель: белая капсула, турбина спереди, сопло сзади; d — куда толкает (как у ракеты)
+function drawJet(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0]; t = t || 0;
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) flame(c, -0.45, 0.15, 0.66 + 0.12 * Math.sin(t * 55) + 0.07 * Math.sin(t * 31), 'rgba(70,140,235,.7)', 'rgba(130,200,255,.95)', '#FFFFFF');
+  c.beginPath(); c.moveTo(-0.22, 0.1); c.quadraticCurveTo(-0.34, 0.12, -0.46, 0.2); c.lineTo(-0.46, -0.2); c.quadraticCurveTo(-0.34, -0.12, -0.22, -0.1); c.closePath();   // сопло
+  c.fillStyle = lgr(c, 'jn', 0, 0.2, 0, -0.2, [[0, '#9CA4AF'], [0.4, '#5E6570'], [1, '#30343B']]); c.fill(); c.strokeStyle = '#2B2F36'; c.lineWidth = 0.024; c.stroke();
+  c.beginPath(); c.moveTo(-0.33, 0.115); c.lineTo(-0.33, -0.115); c.moveTo(-0.4, 0.155); c.lineTo(-0.4, -0.155); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.02; c.stroke();
+  c.beginPath(); c.ellipse(0.31, 0, 0.09, 0.15, 0, 0, Math.PI * 2); c.fillStyle = '#3A4049'; c.fill(); c.strokeStyle = '#2B2F36'; c.stroke();   // воздухозаборник
+  c.beginPath(); c.moveTo(0.34, 0.06); c.quadraticCurveTo(0.44, 0.03, 0.44, 0); c.quadraticCurveTo(0.44, -0.03, 0.34, -0.06); c.closePath(); c.fillStyle = '#C5CAD1'; c.fill();
+  c.beginPath(); c.moveTo(-0.25, 0.13); c.quadraticCurveTo(0.02, 0.25, 0.3, 0.165); c.lineTo(0.3, -0.165); c.quadraticCurveTo(0.02, -0.25, -0.25, -0.13); c.closePath();
+  c.save(); c.clip(); c.fillStyle = '#F4F6F8'; c.fillRect(-0.3, -0.25, 0.62, 0.5); c.fillStyle = PAINT.plate; c.fillRect(0.13, -0.25, 0.07, 0.5); c.fillStyle = PAINT.rocket; c.fillRect(-0.2, -0.25, 0.04, 0.5);
+  c.fillStyle = lgr(c, 'jt', 0, 0.2, 0, -0.2, [[0, 'rgba(255,255,255,.6)'], [0.5, 'rgba(120,130,145,.08)'], [1, 'rgba(60,70,85,.45)']]); c.fillRect(-0.3, -0.25, 0.62, 0.5); c.restore();
+  c.strokeStyle = '#59606B'; c.lineWidth = 0.028; c.stroke();
+  hubcap(c, 0, 0, 0.075);
+  c.restore();
+}
+// бак: белый баллон, оранжевый пояс со стрелкой уровня, вентиль сверху
+function drawTank(c, x, y) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.05, 0.28, 0.1, 0.09, 0.02); metal(c, 0.4, 0.02);
+  c.beginPath(); c.moveTo(-0.09, 0.375); c.lineTo(0.09, 0.375); c.strokeStyle = '#8E2822'; c.lineWidth = 0.055; c.lineCap = 'round'; c.stroke(); c.strokeStyle = PAINT.beam; c.lineWidth = 0.03; c.stroke();
+  rrect(c, -0.25, -0.31, 0.5, 0.61, 0.17);
+  c.save(); c.clip(); c.fillStyle = '#F4F6F8'; c.fillRect(-0.3, -0.35, 0.6, 0.7); c.fillStyle = PAINT.rocket; c.fillRect(-0.3, 0.06, 0.6, 0.11); c.fillRect(-0.3, -0.21, 0.6, 0.035);
+  c.fillStyle = lgr(c, 'tk', -0.25, 0, 0.25, 0, [[0, 'rgba(70,80,95,.28)'], [0.25, 'rgba(255,255,255,.65)'], [0.55, 'rgba(255,255,255,0)'], [1, 'rgba(50,60,75,.42)']]); c.fillRect(-0.3, -0.35, 0.6, 0.7); c.restore();
+  c.strokeStyle = '#59606B'; c.lineWidth = 0.03; c.stroke();
+  hubcap(c, 0, -0.06, 0.08);
+  c.restore();
+}
+// посадочная нога: телескопическая стойка и подошва; dy — на сколько подошва поджата
+function drawLeg(c, x, y, ang, dy) {
+  const L = PHYS.legL - (dy || 0);
+  c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(0, -L * 0.45); c.lineTo(0, -L); c.strokeStyle = '#59606B'; c.lineWidth = 0.1; c.stroke(); c.strokeStyle = '#E4E8EC'; c.lineWidth = 0.05; c.stroke();   // шток
+  c.beginPath(); c.moveTo(-0.2, -L + 0.05); c.lineTo(0, -L + 0.26); c.lineTo(0.2, -L + 0.05); c.strokeStyle = '#59606B'; c.lineWidth = 0.05; c.stroke();   // раскосы
+  rrect(c, -0.1, -L * 0.62, 0.2, L * 0.62 + 0.04, 0.06); c.fillStyle = lgr(c, 'lg', -0.1, 0, 0.1, 0, METAL); c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.026; c.stroke();
+  c.fillStyle = PAINT.cab; c.fillRect(-0.09, -L * 0.36, 0.18, 0.06);
+  c.save(); c.translate(0, -L); rrect(c, -0.35, -0.07, 0.7, 0.14, 0.06); solid(c, PAINT.cab, 0.07, '#A87410', 0.026); rrect(c, -0.32, -0.085, 0.64, 0.05, 0.02); c.fillStyle = DARK; c.fill(); c.restore();
+  hubcap(c, 0, 0, 0.09);
+  c.restore();
+}
+// вентилятор: кожух с решёткой, внутри лопасти; стрелка — куда толкает
+function drawFan(c, x, y, d, on, t) {
+  const dv = ROCKET_DIRS[d || 0]; t = t || 0;
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(dv[1], dv[0]));
+  if (on) {   // поток воздуха
+    c.lineCap = 'round'; c.lineWidth = 0.045;
+    for (let k = 0; k < 4; k++) { const u = (t * 3 + k / 4) % 1, yy = (k - 1.5) * 0.13; c.strokeStyle = `rgba(95,168,211,${(0.7 * (1 - u)).toFixed(2)})`; c.beginPath(); c.moveTo(-0.38 - u * 0.9, yy); c.lineTo(-0.66 - u * 0.9, yy); c.stroke(); }
+  }
+  c.beginPath(); c.moveTo(0.29, 0.13); c.lineTo(0.42, 0); c.lineTo(0.29, -0.13); c.closePath(); c.fillStyle = PAINT.cab; c.fill(); c.strokeStyle = '#A87410'; c.lineWidth = 0.024; c.lineJoin = 'round'; c.stroke();   // куда толкает
+  rrect(c, -0.31, -0.31, 0.62, 0.62, 0.11); solid(c, PAINT.fan, 0.31, '#2C6286', 0.032);
+  disc(c, 0, 0, 0.255, '#24435A', '#2C6286', 0.022);
+  if (on) disc(c, 0, 0, 0.225, 'rgba(235,245,250,.35)');
+  const a0 = on ? t * 25 : 0.3;
+  for (let k = 0; k < 4; k++) {
+    c.save(); c.rotate(a0 + k * Math.PI / 2);
+    c.beginPath(); c.moveTo(0.02, 0.03); c.quadraticCurveTo(0.14, 0.1, 0.09, 0.215); c.quadraticCurveTo(-0.04, 0.24, -0.05, 0.16); c.quadraticCurveTo(-0.05, 0.08, -0.02, 0.03); c.closePath();
+    c.fillStyle = '#F1F4F6'; c.fill(); c.strokeStyle = 'rgba(36,67,90,.55)'; c.lineWidth = 0.016; c.stroke(); c.restore();
+  }
+  for (const sx of [-0.255, 0.255]) for (const sy of [-0.255, 0.255]) rivet(c, sx, sy, 0.024);
+  hubcap(c, 0, 0, 0.07);
+  c.restore();
+}
+// винт: стойка с мотором и пропеллер сверху
+function drawProp(c, x, y, on, t) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.09, -0.07, 0.18, 0.2, 0.05); solid(c, PAINT.beam, 0.13, '#8E2822', 0.024);
+  c.fillStyle = '#7E8691'; c.fillRect(-0.025, 0.1, 0.05, 0.09);
+  const Y = 0.19, w = on ? 0.6 * Math.abs(Math.cos((t || 0) * 30)) + 0.05 : 0.6;
+  if (on) { c.beginPath(); c.ellipse(0, Y, 0.62, 0.075, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(150,190,215,.35)'; c.fill(); c.strokeStyle = 'rgba(95,168,211,.55)'; c.lineWidth = 0.022; c.stroke(); }
+  for (const s of [-1, 1]) {
+    c.beginPath(); c.moveTo(0, Y + 0.02); c.quadraticCurveTo(s * w * 0.55, Y + 0.085, s * w, Y + 0.012); c.quadraticCurveTo(s * w * 0.7, Y - 0.045, 0, Y - 0.02); c.closePath();
+    c.fillStyle = s < 0 ? '#E2E6EA' : '#B9C0C9'; c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.022; c.stroke();
+    if (w > 0.25) { c.beginPath(); c.ellipse(s * w * 0.9, Y + 0.013, 0.055, 0.026, 0, 0, Math.PI * 2); c.fillStyle = PAINT.beam; c.fill(); }
+  }
+  disc(c, 0, Y + 0.015, 0.06, '#D9A441', '#8A6218', 0.02); disc(c, -0.015, Y + 0.032, 0.02, '#FBE6B5');
+  hubcap(c, 0, 0, 0.055);
+  c.restore();
+}
+// крюк: блок с роликом и стальной крюк
+function drawHook(c, x, y) {
+  c.save(); c.translate(x, y); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(0, -0.12); c.lineTo(0, -0.2); c.arc(0.05, -0.265, 0.082, 0.7 * Math.PI, 0.12 * Math.PI, false);
+  c.strokeStyle = '#4A505A'; c.lineWidth = 0.085; c.stroke(); c.strokeStyle = '#D5DAE0'; c.lineWidth = 0.04; c.stroke();
+  rrect(c, -0.095, -0.15, 0.19, 0.25, 0.07); solid(c, PAINT.cab, 0.15, '#A87410', 0.026);
+  hubcap(c, 0, 0, 0.075);
+  c.restore();
+}
+// зонт: ручка из узла вверх и купол из клиньев
+function drawUmbrella(c, x, y) {
+  c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 1.6); c.strokeStyle = '#59606B'; c.lineWidth = 0.07; c.stroke(); c.strokeStyle = '#D5DAE0'; c.lineWidth = 0.032; c.stroke();
+  // изнанка — за спицами
+  c.beginPath(); c.ellipse(0, 0.88, 0.92, 0.1, 0, 0, Math.PI * 2); c.fillStyle = '#8E3A3A'; c.fill();
+  const X = [-0.95, -0.52, -0.17, 0.17, 0.52, 0.95];
+  for (let k = 0; k < 5; k++) {
+    const a = X[k], b = X[k + 1], cv = (q) => q * 1.05;
+    c.beginPath(); c.moveTo(0, 1.55); c.quadraticCurveTo(cv(a) * 0.86, 1.47, a, 0.85); c.quadraticCurveTo((a + b) / 2, 0.99, b, 0.85); c.quadraticCurveTo(cv(b) * 0.86, 1.47, 0, 1.55); c.closePath();
+    c.fillStyle = k % 2 ? '#F7F3EA' : PAINT.umb; c.fill(); c.strokeStyle = PAINT.umbEdge; c.lineWidth = 0.022; c.stroke();
+  }
+  c.beginPath(); c.moveTo(-0.95, 0.85); c.quadraticCurveTo(-0.858, 1.47, 0, 1.55); c.quadraticCurveTo(0.858, 1.47, 0.95, 0.85); for (let k = 4; k >= 0; k--) c.quadraticCurveTo((X[k] + X[k + 1]) / 2, 0.99, X[k], 0.85);
+  c.closePath(); c.fillStyle = lgr(c, 'um', -0.7, 1.5, 0.8, 0.9, [[0, 'rgba(255,255,255,.35)'], [0.4, 'rgba(255,255,255,0)'], [1, 'rgba(70,0,0,.3)']]); c.fill(); c.strokeStyle = '#9C3535'; c.lineWidth = 0.032; c.stroke();
+  disc(c, 0, 1.58, 0.045, '#D9A441', '#8A6218', 0.018);
+  hubcap(c, 0, 0, 0.075);
+  c.restore();
+}
+// лыжа: стойка с раскосами, планка с загнутым носом (узел — в 0, 0)
+function drawSki(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(-0.28, -0.38); c.lineTo(0, 0); c.lineTo(0.32, -0.38); c.strokeStyle = '#59606B'; c.lineWidth = 0.1; c.stroke(); c.strokeStyle = '#D5DAE0'; c.lineWidth = 0.05; c.stroke();
+  const p = (o) => { c.beginPath(); c.moveTo(-0.74, -0.45 + o); c.lineTo(0.82, -0.45 + o); c.quadraticCurveTo(1.06 - o * 0.6, -0.45 + o, 1.12 - o * 1.1, -0.22); };
+  p(0); c.strokeStyle = '#17466E'; c.lineWidth = 0.165; c.stroke(); c.strokeStyle = PAINT.ski; c.lineWidth = 0.11; c.stroke();
+  p(0.022); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 0.022; c.stroke();
+  c.beginPath(); c.moveTo(-0.6, -0.5); c.lineTo(0.8, -0.5); c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 0.022; c.stroke();
+  c.beginPath(); c.moveTo(-0.62, -0.45); c.lineTo(-0.5, -0.45); c.moveTo(0.52, -0.45); c.lineTo(0.64, -0.45); c.strokeStyle = PAINT.cab; c.lineWidth = 0.11; c.lineCap = 'butt'; c.stroke();
+  for (const q of [-0.28, 0.32]) { rrect(c, q - 0.09, -0.41, 0.18, 0.07, 0.03); c.fillStyle = '#8A919C'; c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.018; c.stroke(); }
+  hubcap(c, 0, 0, 0.085);
+  c.restore();
+}
+// поплавок: спасательный круг с верёвкой
+function drawFloat(c, x, y) {
+  const R = PHYS.floatR, r = R * 0.46;
+  c.save(); c.translate(x, y);
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + 0.2, b = a + Math.PI / 4;
+    c.beginPath(); c.arc(0, 0, R, a, b); c.arc(0, 0, r, b, a, true); c.closePath(); c.fillStyle = k % 2 ? '#FBFAF6' : PAINT.buoy; c.fill();
+  }
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.arc(0, 0, r, 0, Math.PI * 2, true);
+  c.fillStyle = rgr(c, 'fl', 0, 0, r, 0, 0, R, [[0, 'rgba(90,35,0,.38)'], [0.42, 'rgba(255,255,255,.35)'], [0.6, 'rgba(255,255,255,.12)'], [1, 'rgba(90,35,0,.36)']]); c.fill();
+  disc(c, 0, 0, R, null, '#9A4517', 0.03); disc(c, 0, 0, r, null, '#9A4517', 0.026);
+  c.beginPath(); c.arc(-0.02, 0.03, (R + r) / 2 + 0.05, 1.9, 2.9); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.034; c.lineCap = 'round'; c.stroke();
+  c.restore();
+}
+// лебёдка: щёки, барабан с витками троса, рукоять
+function drawWinch(c, x, y, on, t) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.28, -0.26, 0.56, 0.52, 0.09); solid(c, PAINT.cab, 0.26, '#A87410', 0.032);
+  disc(c, 0, 0, 0.2, '#6A717C', '#3E444D', 0.024);
+  const a0 = on ? -(t || 0) * 7 : 0.4;
+  c.lineWidth = 0.028;
+  for (const [R, col] of [[0.168, '#8A6A3C'], [0.135, '#C9A468'], [0.102, '#8A6A3C']]) { c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.strokeStyle = col; c.stroke(); }
+  c.beginPath(); for (let k = 0; k < 3; k++) { const a = a0 + k * Math.PI * 2 / 3; c.moveTo(Math.cos(a) * 0.08, Math.sin(a) * 0.08); c.lineTo(Math.cos(a) * 0.185, Math.sin(a) * 0.185); } c.strokeStyle = '#D5DAE0'; c.lineWidth = 0.032; c.lineCap = 'round'; c.stroke();
+  for (const sx of [-0.225, 0.225]) for (const sy of [-0.205, 0.205]) rivet(c, sx, sy, 0.024);
+  hubcap(c, 0, 0, 0.075);
+  c.restore();
+}
+// серво: корпус-шестерня в узле и стрелка — в какую сторону поворачивает (d: 0 против часовой, 1 по часовой)
+function drawServo(c, x, y, d, on) {
+  c.save(); c.translate(x, y);
+  gearPath(c, 10, 0.205, 0.265); c.fillStyle = '#55677E'; c.fill(); c.fillStyle = lgr(c, 'sv', 0, 0.26, 0, -0.26, GLOSS); c.fill(); c.strokeStyle = '#26303C'; c.lineWidth = 0.028; c.lineJoin = 'round'; c.stroke();
+  disc(c, 0, 0, 0.145, on ? '#F2B630' : '#C5CAD1', on ? '#A87410' : '#59606B', 0.024); disc(c, -0.02, 0.028, 0.085, on ? '#FFE08A' : '#EEF1F4');
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; disc(c, Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.018, '#59606B'); }
+  disc(c, 0, 0, 0.04, '#3E444D');
+  // стрелка по дуге
+  const s = d ? -1 : 1, a0 = s > 0 ? -0.5 : 0.5 + Math.PI, a1 = a0 + s * 1.2, R = 0.36, ex = Math.cos(a1) * R, ey = Math.sin(a1) * R, tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
+  const head = () => { c.beginPath(); c.moveTo(ex + tx * 0.14, ey + ty * 0.14); c.lineTo(ex - ty * 0.095 - tx * 0.02, ey + tx * 0.095 - ty * 0.02); c.lineTo(ex + ty * 0.095 - tx * 0.02, ey - tx * 0.095 - ty * 0.02); c.closePath(); };
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.arc(0, 0, R, a0, a1, s < 0); c.strokeStyle = '#8A6218'; c.lineWidth = 0.095; c.stroke(); head(); c.lineWidth = 0.035; c.stroke();
+  c.beginPath(); c.arc(0, 0, R, a0, a1, s < 0); c.strokeStyle = on ? '#FFD75A' : PAINT.cab; c.lineWidth = 0.058; c.stroke(); head(); c.fillStyle = on ? '#FFD75A' : PAINT.cab; c.fill();
+  c.restore();
+}
+// датчик: камера с линзой; значок вида (стена, обрыв, полёт, метка); сработал — линза зелёная и виден луч
+function drawSensor(c, x, y, d, on, guide) {
+  c.save(); c.translate(x, y);
+  const ray = () => {
+    c.strokeStyle = on ? 'rgba(90,208,106,.25)' : 'rgba(90,208,106,.12)'; c.lineWidth = 0.14; c.stroke();
+    c.strokeStyle = on ? 'rgba(90,208,106,.95)' : 'rgba(90,208,106,.5)'; c.lineWidth = 0.045; c.setLineDash(on ? [] : [0.12, 0.1]); c.stroke(); c.setLineDash([]);
+  };
+  if (d === 0 && (on || guide)) { c.beginPath(); c.moveTo(0.2, 0); c.lineTo(PHYS.sensorL, 0); ray(); }   // луч вперёд
+  if (d === 1 && (on || guide)) { c.beginPath(); c.moveTo(0.2, 0); c.lineTo(0.8, -0.2); c.lineTo(0.8, -PHYS.cliffL); ray(); }   // луч вниз впереди
+  rrect(c, -0.23, -0.19, 0.44, 0.38, 0.08); solid(c, '#3A3F47', 0.19, '#14161A', 0.028);
+  rrect(c, -0.17, 0.17, 0.12, 0.06, 0.02); c.fillStyle = PAINT.beam; c.fill(); c.strokeStyle = '#7E211B'; c.lineWidth = 0.018; c.stroke();
+  disc(c, 0.02, 0, 0.15, '#A7AEB8', '#59606B', 0.02); disc(c, 0.02, 0, 0.122, on ? '#3DB554' : '#2F68B0');
+  disc(c, -0.02, 0.05, 0.05, 'rgba(255,255,255,.28)');
+  disc(c, -0.175, 0.115, 0.022, on ? '#7CF08E' : '#7A2A26');
+  c.strokeStyle = '#FFFFFF'; c.lineWidth = 0.034; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath();
+  if (d === 0) { c.moveTo(0.085, -0.07); c.lineTo(0.085, 0.07); c.moveTo(-0.055, 0); c.lineTo(0.04, 0); c.moveTo(0.01, 0.03); c.lineTo(0.04, 0); c.lineTo(0.01, -0.03); }
+  else if (d === 1) { c.moveTo(-0.06, 0.05); c.lineTo(0.02, 0.05); c.lineTo(0.02, -0.07); c.moveTo(-0.015, -0.035); c.lineTo(0.02, -0.07); c.lineTo(0.055, -0.035); }
+  else if (d === 2) { c.moveTo(0.02, -0.07); c.lineTo(0.02, 0.06); c.moveTo(-0.02, 0.02); c.lineTo(0.02, 0.065); c.lineTo(0.06, 0.02); }
+  c.stroke();
+  if (d === 3) { rrect(c, -0.06, -0.032, 0.16, 0.064, 0.015); c.fillStyle = PAINT.cab; c.fill(); }
+  c.restore();
+}
+// магнит: стальной сердечник в медной обмотке; включён и тянет — синее свечение и дуги
+function drawMagnet(c, x, y, on) {
+  c.save(); c.translate(x, y);
+  if (on) {
+    disc(c, 0, 0, 0.48, rgr(c, 'mgl', 0, 0, 0.12, 0, 0, 0.48, [[0, 'rgba(95,150,255,.6)'], [1, 'rgba(95,150,255,0)']]));
+    c.strokeStyle = 'rgba(95,150,255,.75)'; c.lineWidth = 0.028; c.lineCap = 'round';
+    for (const s of [0, Math.PI]) { c.beginPath(); c.arc(0, 0, 0.38, s - 0.55, s + 0.55); c.stroke(); }
+  }
+  for (const s of [1, -1]) { rrect(c, -0.27, s > 0 ? 0.17 : -0.26, 0.54, 0.09, 0.025); c.fillStyle = s > 0 ? '#C3D0E0' : '#7F93AD'; c.fill(); c.strokeStyle = '#3F5470'; c.lineWidth = 0.024; c.stroke(); }
+  rrect(c, -0.22, -0.18, 0.44, 0.36, 0.05); c.fillStyle = lgr(c, 'mgc', -0.22, 0, 0.22, 0, [[0, '#8A4E1C'], [0.3, '#E09A5A'], [0.6, '#C27A38'], [1, '#74400F']]); c.fill(); c.strokeStyle = '#5E3410'; c.lineWidth = 0.024; c.stroke();
+  c.beginPath(); for (let k = -0.13; k <= 0.14; k += 0.052) { c.moveTo(-0.21, k - 0.008); c.lineTo(0.21, k + 0.008); } c.strokeStyle = 'rgba(80,42,10,.55)'; c.lineWidth = 0.016; c.stroke();
+  disc(c, 0, 0, 0.105, on ? '#6E9CF5' : '#9DB2CC', '#3F5470', 0.026); disc(c, -0.025, 0.03, 0.045, on ? '#E3EDFF' : '#E6EDF5');
+  c.restore();
+}
+// батарея: корпус с плюсом, окошко — сколько заряда (k — доля, null — полная)
+function drawBattery(c, x, y, k) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.07, 0.22, 0.14, 0.09, 0.025); metal(c, 0.31, 0.02);
+  rrect(c, -0.19, -0.28, 0.38, 0.52, 0.07); solid(c, '#33383F', 0.28, '#111316', 0.028);
+  rrect(c, -0.19, 0.12, 0.38, 0.12, 0.06); c.fillStyle = '#D9A441'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.022; c.stroke();
+  const f = k == null ? 1 : clamp(k, 0, 1), n = Math.ceil(f * 4 - 0.02);
+  for (let i = 0; i < 4; i++) { rrect(c, -0.115, -0.225 + i * 0.08, 0.23, 0.058, 0.014); c.fillStyle = i < n ? (f > 0.25 ? '#5AD06A' : '#F0703A') : '#15181B'; c.fill(); }
+  c.beginPath(); c.moveTo(-0.035, 0.18); c.lineTo(0.035, 0.18); c.moveTo(0, 0.145); c.lineTo(0, 0.215); c.strokeStyle = '#3A2A08'; c.lineWidth = 0.026; c.lineCap = 'round'; c.stroke();
+  c.beginPath(); c.moveTo(-0.15, 0.06); c.lineTo(-0.15, -0.21); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.02; c.stroke();
+  c.restore();
+}
+// клешня: две губки с зубцами; closed — сжаты
+function drawClaw(c, x, y, closed) {
+  c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
+  const o = closed ? 0.13 : 0.26;
+  for (const s of [1, -1]) {
+    const jaw = () => { c.beginPath(); c.moveTo(0, s * 0.06); c.quadraticCurveTo(o + 0.14, s * 0.05, o + 0.02, s * 0.36); };
+    jaw(); c.strokeStyle = '#7A3711'; c.lineWidth = 0.135; c.stroke(); c.strokeStyle = PAINT.rocket; c.lineWidth = 0.088; c.stroke();
+    c.beginPath(); c.moveTo(0.04, s * 0.06 + 0.015); c.quadraticCurveTo(o + 0.13, s * 0.05 + 0.015, o + 0.02, s * 0.33); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 0.02; c.stroke();
+    c.beginPath(); c.moveTo(o + 0.075, s * 0.33); c.lineTo(o - 0.035, s * 0.3); c.lineTo(o - 0.005, s * 0.45); c.closePath(); c.fillStyle = '#D5DAE0'; c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.024; c.stroke();   // коготь
+    hubcap(c, o * 0.62 + 0.02, s * 0.105, 0.034);
+  }
+  disc(c, 0, 0, 0.13, '#A7AEB8', '#59606B', 0.028); hubcap(c, 0, 0, 0.082);
+  c.restore();
+}
+// поршень: цилиндр от основания a на половину длины, полированный шток, резиновая подушка в b
+function drawPiston(c, a, b, L) {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) return;
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), cl = (L || d) / 2;
+  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+  c.beginPath(); c.rect(cl - 0.1, -0.062, d - cl + 0.1, 0.124); c.fillStyle = lgr(c, 'pr', 0, 0.062, 0, -0.062, [[0, '#FFFFFF'], [0.4, '#D5DAE0'], [1, '#8A919C']]); c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.024; c.stroke();
+  rrect(c, -0.07, -0.155, cl + 0.07, 0.31, 0.07); solid(c, '#3E7CC9', 0.155, '#204A80', 0.03);
+  for (const q of [0.1, cl - 0.1]) { rrect(c, q - 0.04, -0.175, 0.08, 0.35, 0.025); c.fillStyle = lgr(c, 'pk', 0, 0.175, 0, -0.175, METAL); c.fill(); c.strokeStyle = '#59606B'; c.lineWidth = 0.02; c.stroke(); }
+  if (cl > 0.5) { c.beginPath(); c.moveTo(0.2, 0.085); c.lineTo(cl - 0.2, 0.085); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 0.028; c.lineCap = 'round'; c.stroke(); }
+  rrect(c, d - 0.1, -0.22, 0.17, 0.44, 0.05); solid(c, '#33383F', 0.22, '#111316', 0.024);
+  c.fillStyle = PAINT.cab; c.fillRect(d - 0.075, -0.15, 0.045, 0.3);
+  hubcap(c, 0, 0, 0.08);
+  c.restore();
+}
+// сцепка: кованый крюк в узле
+function drawHitch(c, x, y) {
+  c.save(); c.translate(x, y); c.lineCap = 'round';
+  c.beginPath(); c.arc(-0.14, 0, 0.115, 0.25 * Math.PI, 1.75 * Math.PI);
+  c.strokeStyle = '#3E444D'; c.lineWidth = 0.11; c.stroke(); c.strokeStyle = '#B9C0C9'; c.lineWidth = 0.062; c.stroke();
+  c.beginPath(); c.arc(-0.14, 0.008, 0.125, 0.4 * Math.PI, 0.95 * Math.PI); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 0.02; c.stroke();
+  hubcap(c, 0, 0, 0.105);
+  c.restore();
+}
+// крыло: профиль с нервюрами и красной законцовкой
+function drawWing(c, x, y) {
+  c.save(); c.translate(x, y);
+  c.beginPath(); c.moveTo(-1, 0.01); c.quadraticCurveTo(-0.6, 0.19, 0.1, 0.14); c.quadraticCurveTo(0.84, 0.08, 1, -0.02); c.quadraticCurveTo(0, -0.1, -1, 0.01); c.closePath();
+  c.save(); c.clip(); c.fillStyle = PAINT.wing; c.fillRect(-1, -0.12, 2, 0.3); c.fillStyle = PAINT.beam; c.fillRect(0.72, -0.12, 0.3, 0.3); c.fillStyle = '#F7F3EA'; c.fillRect(0.64, -0.12, 0.08, 0.3);
+  c.fillStyle = lgr(c, 'wg', 0, 0.16, 0, -0.08, [[0, 'rgba(255,255,255,.55)'], [0.5, 'rgba(255,255,255,.05)'], [1, 'rgba(20,50,80,.35)']]); c.fillRect(-1, -0.12, 2, 0.3); c.restore();
+  c.strokeStyle = '#3F6E90'; c.lineWidth = 0.028; c.lineJoin = 'round'; c.stroke();
+  c.beginPath(); for (const q of [-0.62, -0.32, 0.32, 0.54]) { c.moveTo(q, 0.12 - Math.abs(q) * 0.02); c.lineTo(q, -0.045); } c.strokeStyle = 'rgba(63,110,144,.5)'; c.lineWidth = 0.02; c.stroke();
+  hubcap(c, 0, 0.03, 0.065);
+  c.restore();
+}
+function drawBalloon(c, ax, ay, bx, by, i) {
+  c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + bx) / 2 + 0.1, (ay + by) / 2, bx, by - 0.45);
+  c.strokeStyle = THEME_DARK ? 'rgba(220,225,232,.6)' : 'rgba(43,45,49,.55)'; c.lineWidth = 0.025; c.stroke();
+  const col = PAINT.balloons[i % PAINT.balloons.length];
+  c.save(); c.translate(bx, by);
+  c.beginPath(); c.moveTo(-0.07, -0.52); c.lineTo(0.07, -0.52); c.lineTo(0.015, -0.43); c.lineTo(-0.015, -0.43); c.closePath(); c.fillStyle = col; c.fill(); c.fillStyle = 'rgba(0,0,0,.2)'; c.fill();
+  c.beginPath(); c.moveTo(0, -0.46); c.bezierCurveTo(-0.24, -0.36, -0.4, -0.12, -0.37, 0.12); c.bezierCurveTo(-0.34, 0.34, -0.18, 0.45, 0, 0.45); c.bezierCurveTo(0.18, 0.45, 0.34, 0.34, 0.37, 0.12); c.bezierCurveTo(0.4, -0.12, 0.24, -0.36, 0, -0.46); c.closePath();
+  c.fillStyle = col; c.fill();
+  c.fillStyle = rgr(c, 'bl', -0.14, 0.2, 0.03, 0, 0, 0.5, [[0, 'rgba(255,255,255,.6)'], [0.3, 'rgba(255,255,255,.14)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.28)']]); c.fill();
+  c.beginPath(); c.ellipse(-0.16, 0.22, 0.05, 0.1, -0.5, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.8)'; c.fill();
+  c.restore();
+}
+
+// ---------- прицеп и грузы ----------
+// прицеп (без колёс) по геометрии trailerGeom: дышло, платформа, стойки
+function drawTrailer(c, g) {
+  drawBeam(c, g.bar[0], g.bar[1], '#AEB5BF', '#59606B');
+  for (const px of [g.x0 + TRL.postW, g.x1 - TRL.postW]) drawBeam(c, [px, g.by], [px, g.by + TRL.bedT + TRL.post]);
+  c.save(); c.translate(0, g.by);
+  rrect(c, g.x0, -TRL.bedT, g.len, TRL.bedT * 2, 0.05); solid(c, PAINT.plate, TRL.bedT, '#234877', 0.03);
+  c.beginPath(); c.moveTo(g.x0 + 0.06, 0.055); c.lineTo(g.x1 - 0.06, 0.055); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 0.02; c.stroke();
+  for (let x = g.x0 + 0.3; x < g.x1 - 0.1; x += 0.6) rivet(c, x, -0.01, 0.034);
+  rrect(c, g.x0 - 0.03, -0.07, 0.07, 0.12, 0.02); c.fillStyle = PAINT.beam; c.fill(); c.strokeStyle = '#7E211B'; c.lineWidth = 0.018; c.stroke();   // стоп-сигнал
+  c.restore();
+  hubcap(c, g.hx, g.hy, 0.09);
+}
+// груз: ящик, стекло (kind 'glass'; broke — с трещинами) или мяч ('ball')
+function drawCrate(c, x, y, ang, ghost, kind, broke) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  if (ghost) c.globalAlpha *= 0.5;
+  if (kind === 'ball') {
+    const R = BALL_R;
+    disc(c, 0, 0, R, PAINT.ball);
+    c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R);
+    c.moveTo(-R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, -R * 0.7, R * 0.7); c.moveTo(R * 0.7, -R * 0.7); c.quadraticCurveTo(0, 0, R * 0.7, R * 0.7);
+    c.strokeStyle = '#6E3510'; c.lineWidth = 0.028; c.stroke();
+    c.rotate(-(ang || 0));   // свет не крутится вместе с мячом
+    disc(c, 0, 0, R, rgr(c, 'ba', -R * 0.35, R * 0.4, 0.02, 0, 0, R, [[0, 'rgba(255,255,255,.5)'], [0.45, 'rgba(255,255,255,.03)'], [1, 'rgba(70,25,0,.42)']]), '#8A4212', 0.034);
+    c.restore(); return;
+  }
+  if (kind === 'glass') {
+    rrect(c, -0.38, -0.38, 0.76, 0.76, 0.1);
+    c.fillStyle = lgr(c, 'gls', -0.38, 0.38, 0.38, -0.38, [[0, 'rgba(225,244,253,.8)'], [0.5, 'rgba(150,205,235,.5)'], [1, 'rgba(95,165,210,.62)']]); c.fill(); c.strokeStyle = '#3F82AC'; c.lineWidth = 0.04; c.stroke();
+    rrect(c, -0.3, -0.3, 0.6, 0.6, 0.06); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 0.022; c.stroke();
+    c.beginPath(); c.moveTo(-0.24, 0.06); c.lineTo(0.02, 0.32); c.lineTo(0.12, 0.32); c.lineTo(-0.24, -0.04); c.closePath(); c.moveTo(-0.24, -0.1); c.lineTo(0.18, 0.32); c.lineTo(0.21, 0.32); c.lineTo(-0.24, -0.13); c.closePath(); c.fillStyle = 'rgba(255,255,255,.7)'; c.fill();
+    if (broke) {
+      c.beginPath(); c.moveTo(0.05, 0.38); c.lineTo(-0.05, 0.1); c.lineTo(0.12, -0.05); c.lineTo(0.02, -0.38);
+      c.moveTo(-0.05, 0.1); c.lineTo(-0.38, 0.02); c.moveTo(0.12, -0.05); c.lineTo(0.38, -0.12); c.moveTo(0.12, -0.05); c.lineTo(0.3, 0.2);
+      c.strokeStyle = '#2C6286'; c.lineWidth = 0.032; c.stroke();
+    }
+    c.restore(); return;
+  }
+  // ящик: доски, рама с раскосом, гвозди
+  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.045); solid(c, PAINT.crate, 0.38, '#6E4A20', 0.034);
+  c.beginPath(); for (const q of [-0.13, 0.13]) { c.moveTo(-0.27, q); c.lineTo(0.27, q); } c.strokeStyle = 'rgba(90,55,20,.45)'; c.lineWidth = 0.022; c.stroke();
+  c.lineCap = 'butt'; c.beginPath(); c.moveTo(-0.25, -0.25); c.lineTo(0.25, 0.25); c.strokeStyle = '#7A5426'; c.lineWidth = 0.15; c.stroke(); c.strokeStyle = '#DDB077'; c.lineWidth = 0.11; c.stroke();
+  c.beginPath(); c.rect(-0.31, -0.31, 0.62, 0.62); c.strokeStyle = '#7A5426'; c.lineWidth = 0.13; c.stroke(); c.strokeStyle = '#DDB077'; c.lineWidth = 0.095; c.stroke();
+  c.beginPath(); c.moveTo(-0.34, 0.345); c.lineTo(0.34, 0.345); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 0.02; c.stroke();
+  for (const sx of [-0.31, 0.31]) for (const sy of [-0.31, 0.31]) disc(c, sx, sy, 0.022, '#5A3D18');
+  c.restore();
+}
+function drawDrop(c, x, y, ang, ghost) { c.save(); c.translate(x, y); c.rotate(ang || 0); c.scale(0.84, 0.84); drawCrate(c, 0, 0, 0, ghost); c.restore(); }
+// ящик из стопки на дороге (доски поперёк)
+function drawBox(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -0.38, -0.38, 0.76, 0.76, 0.045); solid(c, PAINT.wood, 0.38, '#5F3F1B', 0.034);
+  c.beginPath(); for (const q of [-0.13, 0.13]) { c.moveTo(-0.38, q); c.lineTo(0.38, q); } c.strokeStyle = 'rgba(60,35,10,.55)'; c.lineWidth = 0.028; c.stroke();
+  for (const sx of [-0.25, 0.25]) { c.beginPath(); c.moveTo(sx, -0.37); c.lineTo(sx, 0.37); c.lineCap = 'butt'; c.strokeStyle = '#6E4A20'; c.lineWidth = 0.13; c.stroke(); c.strokeStyle = '#CF9C5E'; c.lineWidth = 0.095; c.stroke(); for (const q of [-0.25, 0, 0.25]) disc(c, sx, q, 0.02, '#4A3112'); }
+  c.restore();
+}
+// колба с зелёным раствором (x, y — центр тела)
+function drawFlask(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  const body = () => { c.beginPath(); c.moveTo(-0.07, 0.33); c.lineTo(-0.07, 0.1); c.lineTo(-0.21, -0.26); c.quadraticCurveTo(-0.22, -0.35, -0.13, -0.35); c.lineTo(0.13, -0.35); c.quadraticCurveTo(0.22, -0.35, 0.21, -0.26); c.lineTo(0.07, 0.1); c.lineTo(0.07, 0.33); c.closePath(); };
+  body();
+  c.fillStyle = 'rgba(215,238,250,.6)'; c.fill();
+  c.save(); c.clip(); c.fillStyle = lgr(c, 'fk', 0, -0.05, 0, -0.35, [[0, '#8CEB97'], [1, '#33A848']]); c.fillRect(-0.25, -0.4, 0.5, 0.33);
+  c.beginPath(); c.ellipse(0, -0.07, 0.16, 0.025, 0, 0, Math.PI * 2); c.fillStyle = '#B9F5C0'; c.fill();
+  disc(c, -0.05, -0.2, 0.028, 'rgba(255,255,255,.7)'); disc(c, 0.06, -0.14, 0.018, 'rgba(255,255,255,.7)'); disc(c, 0.03, -0.27, 0.02, 'rgba(255,255,255,.55)'); c.restore();
+  body(); c.strokeStyle = '#3F82AC'; c.lineWidth = 0.03; c.lineJoin = 'round'; c.stroke();
+  c.beginPath(); c.moveTo(-0.045, 0.22); c.lineTo(-0.045, 0.09); c.lineTo(-0.13, -0.14); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.024; c.lineCap = 'round'; c.stroke();
+  rrect(c, -0.095, 0.29, 0.19, 0.09, 0.025); c.fillStyle = '#C08A4E'; c.fill(); c.strokeStyle = '#6E4A20'; c.lineWidth = 0.022; c.stroke();
+  c.restore();
+}
+
+// ---------- мишень, звезда, флаг ----------
+function drawTarget(c, x, y, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang || 0);
+  rrect(c, -0.12, -1.2, 0.24, 1.9, 0.05); c.fillStyle = lgr(c, 'tgp', -0.12, 0, 0.12, 0, [[0, '#D2AC78'], [0.5, '#B58A55'], [1, '#8A6334']]); c.fill(); c.strokeStyle = '#6E4A20'; c.lineWidth = 0.028; c.stroke();
+  c.save(); c.translate(0, 0.75);
+  disc(c, 0, 0, 0.47, '#F7F3EA', '#8E2822', 0.045); disc(c, 0, 0, 0.36, '#D9443A'); disc(c, 0, 0, 0.255, '#F7F3EA'); disc(c, 0, 0, 0.15, '#D9443A'); disc(c, 0, 0, 0.05, '#F2B630');
+  disc(c, 0, 0, 0.47, rgr(c, 'tg', -0.15, 0.2, 0.05, 0, 0, 0.47, [[0, 'rgba(255,255,255,.35)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(60,0,0,.2)']]));
+  c.restore(); c.restore();
+}
+function starPath(c, x, y, R, rot) {
+  c.beginPath();
+  for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + rot + k * Math.PI / 5, r = k % 2 ? R * 0.48 : R; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  c.closePath();
+}
+function drawStar(c, x, y, t) {
+  c.save(); c.translate(x, y + Math.sin(t * 2.4) * 0.08);
+  disc(c, 0, 0, 0.85, rgr(c, 'stg', 0, 0, 0.2, 0, 0, 0.85, [[0, 'rgba(255,205,70,.45)'], [1, 'rgba(255,205,70,0)']]));
+  const rot = Math.sin(t * 1.3) * 0.15;
+  starPath(c, 0, 0, 0.44, rot); c.lineJoin = 'round'; c.strokeStyle = '#A87410'; c.lineWidth = 0.1; c.stroke();
+  c.fillStyle = lgr(c, 'st', -0.2, 0.42, 0.2, -0.4, [[0, '#FFE48A'], [0.5, '#F7BE36'], [1, '#E09A17']]); c.fill();
+  c.save(); c.rotate(rot); c.beginPath(); c.moveTo(-0.06, 0.24); c.lineTo(-0.13, 0.09); c.lineTo(-0.26, 0.07); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 0.05; c.lineCap = 'round'; c.stroke(); c.restore();
+  c.restore();
+}
+// флаг: полотнище колышется, если передано время t
+function drawFlag(c, x, y, t) {
+  c.save(); c.translate(x, y);
+  rrect(c, -0.2, -0.03, 0.4, 0.12, 0.04); c.fillStyle = '#7E8691'; c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.025; c.stroke();
+  const w = 1.4, h = 0.86, n = 5, m = 3, wv = (u) => (t == null ? 0.05 * Math.sin(u * 5) : 0.09 * u * Math.sin(u * 5 - t * 5)), S = 3;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    c.beginPath();
+    for (let k = 0; k <= S; k++) { const u = (i + k / S) / n; c.lineTo(0.05 + u * w, 3.2 - (j / m) * h + wv(u)); }
+    for (let k = S; k >= 0; k--) { const u = (i + k / S) / n; c.lineTo(0.05 + u * w, 3.2 - ((j + 1) / m) * h + wv(u)); }
+    c.closePath(); c.fillStyle = (i + j) % 2 ? '#2B2D31' : '#F7F3EA'; c.fill();
+  }
+  c.beginPath(); for (let k = 0; k <= 12; k++) c.lineTo(0.05 + k / 12 * w, 3.2 + wv(k / 12)); for (let k = 12; k >= 0; k--) c.lineTo(0.05 + k / 12 * w, 3.2 - h + wv(k / 12));
+  c.closePath(); c.fillStyle = lgr(c, 'fg', 0, 0, 1.45, 0, [[0, 'rgba(0,0,0,.22)'], [0.25, 'rgba(255,255,255,.12)'], [0.55, 'rgba(0,0,0,.12)'], [0.8, 'rgba(255,255,255,.1)'], [1, 'rgba(0,0,0,.1)']]); c.fill(); c.strokeStyle = '#2B2D31'; c.lineWidth = 0.028; c.lineJoin = 'round'; c.stroke();
+  rrect(c, -0.05, 0, 0.1, 3.32, 0.04); c.fillStyle = lgr(c, 'fp', -0.05, 0, 0.05, 0, METAL); c.fill(); c.strokeStyle = '#4A505A'; c.lineWidth = 0.022; c.stroke();
+  disc(c, 0, 3.38, 0.09, '#F2B630', '#A87410', 0.024); disc(c, -0.025, 3.41, 0.028, '#FFF3C4');
+  c.restore();
 }
 
 /* ===== js/62-moon.js ===== */
@@ -5175,9 +5462,9 @@ function drawHall(c, cam, base) {
   c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
   // колонны и окна в два ряда
   const step = 6;
-  const x0 = Math.floor((cam.ox * k) / (step * s)) - 1;
+  const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
   for (let n = x0; n < x0 + VW / (step * s) + 3; n++) {
-    const x = n * step * s - cam.ox * k;
+    const x = n * step * s + cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.fillRect(x - 0.35 * s, 0, 0.7 * s, base - 0.5 * s);
     for (const [y, h] of [[base - 5.6 * s, 2.4 * s], [base - 9.4 * s, 2.4 * s]]) {
       c.fillStyle = THEME_COL.win; c.fillRect(x + 0.9 * s, y, 4.2 * s, h);
@@ -5190,7 +5477,7 @@ function drawHall(c, cam, base) {
   const ty = Math.min(base - 12 * s, VH * 0.08);
   c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.14 * s);
   c.beginPath(); c.moveTo(0, ty); c.lineTo(VW, ty); c.moveTo(0, ty + 1.2 * s); c.lineTo(VW, ty + 1.2 * s);
-  const st = 1.5 * s, o = ((cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
+  const st = 1.5 * s, o = ((-cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
   for (let x = -o - 2 * st; x < VW + 2 * st; x += st) { c.moveTo(x, ty); c.lineTo(x + st, ty + 1.2 * s); c.moveTo(x + st, ty); c.lineTo(x, ty + 1.2 * s); }
   c.stroke();
   // полоса пола у стены
@@ -5222,7 +5509,7 @@ function drawFactoryStatic(c, tr, t) {
   }
   // масло (лёд в цехе): чёрные блестящие лужи
   // (сама корка льда рисуется в drawTrack, поверх — пятна)
-  for (const [a, b] of tr.ice || []) for (let x = a + 0.4; x < b - 0.3; x += 1.3) {
+  if (curLv().w === 4) for (const [a, b] of tr.ice || []) for (let x = a + 0.4; x < b - 0.3; x += 1.3) {
     const y = groundAt(tr, x); if (y === null) continue;
     c.beginPath(); c.ellipse(x, y + 0.04, 0.45 + 0.15 * Math.sin(x * 2.1), 0.07, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(20,22,26,.75)'; c.fill();
     c.beginPath(); c.ellipse(x - 0.12, y + 0.07, 0.14, 0.025, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(160,190,230,.6)'; c.fill();
@@ -5330,7 +5617,7 @@ function drawLabBack(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
   c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
   // плитка
-  const t = 1.2 * s, ox = ((cam.ox * k) % t + t) % t;
+  const t = 1.2 * s, ox = ((-cam.ox * k) % t + t) % t;
   c.strokeStyle = THEME_COL.tile; c.lineWidth = 1;
   c.beginPath();
   for (let x = -ox; x < VW + t; x += t) { c.moveTo(x, 0); c.lineTo(x, base); }
@@ -5340,9 +5627,9 @@ function drawLabBack(c, cam, base) {
   c.fillStyle = THEME_COL.stripe; c.fillRect(0, base - 4.2 * s, VW, 0.35 * s);
   // шкафы с колбами и экраны
   const step = 9;
-  const x0 = Math.floor((cam.ox * k) / (step * s)) - 1;
+  const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
   for (let n = x0; n < x0 + VW / (step * s) + 3; n++) {
-    const x = n * step * s - cam.ox * k, sd = Math.sin(n * 12.9898) * 0.5 + 0.5;
+    const x = n * step * s + cam.ox * k, sd = Math.sin(n * 12.9898) * 0.5 + 0.5;
     if (sd > 0.45) {   // шкаф
       c.fillStyle = THEME_COL.far2; c.fillRect(x, base - 3.4 * s, 2.6 * s, 2.9 * s);
       c.fillStyle = THEME_COL.win; c.fillRect(x + 0.15 * s, base - 3.25 * s, 2.3 * s, 1.2 * s);
@@ -5402,16 +5689,6 @@ function drawCharger(c, x, y, used) {
   c.fillStyle = used ? 'rgba(90,208,106,.35)' : '#5AD06A'; c.fillRect(x - 0.38, y + 0.1, 0.76, 0.05);
   c.save(); c.globalAlpha = used ? 0.4 : 1; boltIcon(c, x, y + 0.55, 0.35); c.restore();
 }
-// образец: колба с зелёной жидкостью (x, y — центр тела)
-function drawFlask(c, x, y, ang) {
-  c.save(); c.translate(x, y); c.rotate(ang || 0);
-  c.beginPath(); c.moveTo(-0.07, 0.35); c.lineTo(-0.07, 0.08); c.lineTo(-0.2, -0.28); c.quadraticCurveTo(-0.2, -0.35, -0.13, -0.35); c.lineTo(0.13, -0.35); c.quadraticCurveTo(0.2, -0.35, 0.2, -0.28); c.lineTo(0.07, 0.08); c.lineTo(0.07, 0.35); c.closePath();
-  c.fillStyle = 'rgba(200,230,245,.55)'; c.fill();
-  c.save(); c.clip(); c.fillStyle = '#5AD06A'; c.fillRect(-0.25, -0.4, 0.5, 0.3); c.fillStyle = 'rgba(255,255,255,.6)'; disc(c, -0.06, -0.22, 0.03, 'rgba(255,255,255,.7)'); c.restore();
-  c.strokeStyle = '#4E93BE'; c.lineWidth = 0.035; c.stroke();
-  c.fillStyle = '#7D848E'; c.fillRect(-0.09, 0.3, 0.18, 0.07);
-  c.restore();
-}
 function drawLabStatic(c, tr, t) {
   if (!tr.steel) return;
   drawFields(c, tr, t);
@@ -5435,43 +5712,163 @@ function drawLabRun(c, S) {
 }
 
 // --- детали ---
-// магнит: стальной сердечник в медной обмотке; включён и тянет — синее свечение
-function drawMagnet(c, x, y, on) {
-  if (on) { c.beginPath(); c.arc(x, y, 0.42, 0, Math.PI * 2); c.fillStyle = 'rgba(95,140,235,.28)'; c.fill(); }
-  rrect(c, x - 0.24, y - 0.24, 0.48, 0.48, 0.07); c.fillStyle = '#B87333'; c.fill(); c.strokeStyle = '#7A4A1E'; c.lineWidth = 0.035; c.stroke();
-  c.strokeStyle = 'rgba(122,74,30,.7)'; c.lineWidth = 0.025;
-  for (let k = -0.16; k <= 0.17; k += 0.08) { c.beginPath(); c.moveTo(x - 0.22, y + k); c.lineTo(x + 0.22, y + k); c.stroke(); }
-  disc(c, x, y, 0.11, on ? '#7FA8F0' : PAINT.labSteel, PAINT.labSteelEdge, 0.03);
+
+/* ===== js/65-scenery.js ===== */
+// ===================== Небо, холмы, мелочи на трассе и частицы (версия 21) =====================
+// Всё здесь — только вид: физику не трогает и её генератором случайных чисел не пользуется.
+const hash1 = (k) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+// ---------- небо, облака, холмы и горы ----------
+// c — в пикселях экрана; w, h — размер полотна; cam — камера (ox растёт — трасса едет вправо, поэтому фон сдвигается на +ox·k)
+// soft — верх неба растворяется в фоне страницы (заставка: полотно — полоса посреди экрана)
+function skyFill(c, w, h, soft) {
+  const g = c.createLinearGradient(0, 0, 0, h * 0.75);
+  if (soft) { g.addColorStop(0, THEME_COL.bg); g.addColorStop(0.45, THEME_COL.skyTop); } else g.addColorStop(0, THEME_COL.skyTop); g.addColorStop(1, THEME_COL.bg);
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
 }
-// батарея: зелёный элемент, полоска — сколько заряда (k — доля, null — полная)
-function drawBattery(c, x, y, k) {
-  rrect(c, x - 0.17, y - 0.26, 0.34, 0.5, 0.06); c.fillStyle = '#2B2E33'; c.fill(); c.strokeStyle = '#111316'; c.lineWidth = 0.03; c.stroke();
-  c.fillStyle = '#7D848E'; c.fillRect(x - 0.07, y + 0.24, 0.14, 0.06);
-  const f = k == null ? 1 : clamp(k, 0, 1);
-  c.fillStyle = f > 0.25 ? '#5AD06A' : '#E8743B'; c.fillRect(x - 0.11, y - 0.2, 0.22, 0.38 * f);
+function drawClouds(c, cam, w, h, base) {
+  c.fillStyle = THEME_COL.cloud;
+  const u = clamp(cam.s, 26, 60), step = u * 7.5, sh = cam.ox * 0.06, n0 = Math.floor(-sh / step) - 1;
+  for (let n = n0; n < n0 + w / step + 3; n++) {
+    const x = (n + 0.25 + hash1(n) * 0.5) * step + sh, z = (0.55 + hash1(n + 50) * 0.6) * u;
+    const y = Math.min(h * 0.62, base - u * 5.2) * (0.3 + hash1(n + 90) * 0.6);
+    rrect(c, x - z * 1.3, y - z * 0.3, z * 2.6, z * 0.46, z * 0.23);
+    for (const [dx, dy, r] of [[-0.6, -0.38, 0.4], [0.05, -0.55, 0.58], [0.7, -0.32, 0.36]]) { c.moveTo(x + (dx + r) * z, y + dy * z); c.arc(x + dx * z, y + dy * z, r * z, 0, Math.PI * 2); }
+    c.fill();
+  }
 }
-// клешня: две губки; closed — сжаты
-function drawClaw(c, x, y, closed) {
-  c.save(); c.translate(x, y);
-  const o = closed ? 0.13 : 0.26;
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.1; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(0, 0.06); c.quadraticCurveTo(o + 0.12, 0.06, o, 0.36); c.moveTo(0, -0.06); c.quadraticCurveTo(o + 0.12, -0.06, o, -0.36); c.stroke();
-  c.strokeStyle = '#E8743B'; c.lineWidth = 0.05; c.stroke();
-  disc(c, 0, 0, 0.12, PAINT.steel, PAINT.steelEdge, 0.03);
-  c.restore();
+const hillY = (wx, a, b, q) => Math.sin(wx * a) * 1.6 + Math.sin(wx * b + q) * 0.8;
+// первый мир: два ряда холмов и редкие деревья
+function drawHills(c, cam, w, h, base) {
+  for (const [k, z, col, up, a, b, q, trees] of [[0.16, 0.5, THEME_COL.far2, 4.6, 0.11, 0.23, 2.5, 0], [0.3, 0.6, THEME_COL.far, 2.4, 0.13, 0.29, 1, 1]]) {
+    const s = cam.s * z, y = (x) => base - (hillY((x - cam.ox * k) / s, a, b, q) + up) * s;
+    c.beginPath(); c.moveTo(-2, h);
+    for (let x = -2; x < w + 16; x += 12) c.lineTo(x, y(x));
+    c.lineTo(w + 16, h); c.closePath(); c.fillStyle = col; c.fill();
+    if (!trees) continue;
+    const step = 3.1 * s, n0 = Math.floor(-cam.ox * k / step) - 1;
+    for (let n = n0; n < n0 + w / step + 3; n++) {
+      if (hash1(n) < 0.45) continue;
+      const x = (n + hash1(n + 7) * 0.8) * step + cam.ox * k, r = (0.32 + hash1(n + 13) * 0.3) * s, yy = y(x) + 2;
+      c.fillStyle = THEME_COL.trunk; c.fillRect(x - r * 0.12, yy - r * 1.1, r * 0.24, r * 1.1);
+      c.fillStyle = THEME_COL.tree; c.beginPath();
+      if (hash1(n + 21) > 0.5) { c.moveTo(x, yy - r * 3.6); c.lineTo(x + r * 0.95, yy - r * 0.6); c.lineTo(x - r * 0.95, yy - r * 0.6); c.closePath(); } else c.ellipse(x, yy - r * 1.8, r * 0.95, r * 1.15, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
 }
-// поршень: цилиндр от основания a на половину длины, шток до подушки b
-function drawPiston(c, a, b, L) {
-  const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) return;
-  const ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, ang = Math.atan2(uy, ux), cl = (L || d) / 2;
-  c.save(); c.translate(a[0], a[1]); c.rotate(ang);
-  c.fillStyle = PAINT.steel; c.fillRect(cl - 0.1, -0.06, d - cl + 0.1, 0.12);
-  c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.025; c.strokeRect(cl - 0.1, -0.06, d - cl + 0.1, 0.12);
-  rrect(c, -0.05, -0.15, cl + 0.05, 0.3, 0.07); c.fillStyle = '#3E7CC9'; c.fill(); c.strokeStyle = '#2B5590'; c.lineWidth = 0.035; c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0.05, 0.05, cl - 0.15, 0.04);
-  rrect(c, d - 0.09, -0.21, 0.16, 0.42, 0.04); c.fillStyle = '#2B2E33'; c.fill();
-  disc(c, 0, 0, 0.07, PAINT.steel, PAINT.steelEdge, 0.02);
-  c.restore();
+// второй мир: два ряда вершин — дальние светлее, у каждой тень справа и снежная шапка
+function drawPeaks(c, cam, w, h, base) {
+  for (const [k, col, shade, amp, sp, snow] of [[0.18, THEME_COL.far2, THEME_COL.far2sh, 7, 0.07, 0.5], [0.32, THEME_COL.far, THEME_COL.farsh, 4.5, 0.11, 0.3]]) {
+    const s = cam.s * 0.6, X = (u) => u / sp * s + cam.ox * k, foot = base - 1.5 * s, n0 = Math.floor(-cam.ox * k * sp / s) - 1, n1 = n0 + Math.ceil(w * sp / s) + 2;
+    c.fillStyle = col; c.beginPath(); c.moveTo(X(n0), h + 2);
+    for (let n = n0; n <= n1; n++) { c.lineTo(X(n), foot); c.lineTo(X(n + 0.5), foot - amp * (0.55 + 0.45 * hash1(n)) * s); }
+    c.lineTo(X(n1 + 1), foot); c.lineTo(X(n1 + 1), h + 2); c.closePath(); c.fill();
+    for (let n = n0; n <= n1; n++) {
+      const x = X(n + 0.5), H = amp * (0.55 + 0.45 * hash1(n)) * s, top = foot - H, W = X(n + 1) - x, q = snow, j = 0.1 * (hash1(n + 3) - 0.5);
+      c.fillStyle = shade; c.beginPath(); c.moveTo(x, top); c.lineTo(x + W, foot); c.lineTo(x + W * 0.42, top + H * 0.78); c.lineTo(x + W * (0.14 + j), top + H * 0.6); c.lineTo(x - W * 0.04, top + H * 0.3); c.closePath(); c.fill();
+      c.fillStyle = THEME_COL.cap; c.beginPath(); c.moveTo(x, top); c.lineTo(x + W * q, top + H * q);
+      c.lineTo(x + W * q * 0.55, top + H * q * 0.72); c.lineTo(x + W * q * 0.2, top + H * q * 1.12); c.lineTo(x - W * q * 0.15, top + H * q * 0.75); c.lineTo(x - W * q * 0.5, top + H * q * 1.05); c.lineTo(x - W * q * 0.7, top + H * q * 0.7); c.closePath(); c.fill();
+    }
+  }
+}
+
+// ---------- мелочи на земле: трава, цветы, камешки ----------
+// x0…x1 — что видно; координаты трассы
+function drawDecor(c, tr, w, x0, x1) {
+  if (w > 3) return;
+  const soil = [], big = [];
+  for (let k = Math.floor(x0 / 1.3); k <= x1 / 1.3; k++) {   // камни в толще земли
+    const x = (k + hash1(k + 31) * 0.8) * 1.3, g = groundAt(tr, x); if (g === null || groundAt(tr, x + 0.5) === null || groundAt(tr, x - 0.5) === null) continue;
+    (k % 2 ? soil : big).push([x, Math.min(g, groundAt(tr, x + 0.5), groundAt(tr, x - 0.5)) - 1.1 - hash1(k + 41) * 4.5, 0.1 + hash1(k + 51) * 0.13]);
+  }
+  c.fillStyle = THEME_COL.groundDeep; c.beginPath();
+  for (const [x, y, r] of soil.concat(big)) { c.moveTo(x + r * 1.5, y); c.ellipse(x, y, r * 1.5, r, 0, 0, Math.PI * 2); }
+  c.fill();
+  const step = w === 1 ? 0.55 : 1.7, blades = [], fl = [], st = [];
+  for (let k = Math.floor(x0 / step); k <= x1 / step; k++) {
+    const q = hash1(k + 0.5); if (q < (w === 1 ? 0.35 : 0.45)) continue;
+    const x = (k + hash1(k + 9) * 0.8) * step, y = groundAt(tr, x);
+    if (y === null || onIce(tr, x) || onSnow(tr, x) || groundAt(tr, x + 0.2) === null || groundAt(tr, x - 0.2) === null) continue;
+    if (w === 1) { blades.push([x, y, 0.13 + q * 0.12]); if (k % 11 === 0) fl.push([x + 0.12, y, k]); } else st.push([x, y, 0.06 + (q - 0.45) * 0.13]);
+  }
+  if (blades.length) {
+    c.beginPath();
+    for (const [x, y, h] of blades) { c.moveTo(x, y); c.lineTo(x - 0.07, y + h * 0.8); c.moveTo(x + 0.03, y); c.lineTo(x + 0.04, y + h + 0.05); c.moveTo(x + 0.06, y); c.lineTo(x + 0.15, y + h * 0.75); }
+    c.strokeStyle = THEME_COL.groundTop; c.lineWidth = 0.045; c.lineCap = 'round'; c.stroke();
+    for (const [x, y, k] of fl) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 0.3); c.lineWidth = 0.03; c.stroke(); disc(c, x, y + 0.33, 0.065, (k / 11) % 2 ? '#E8B530' : '#E48A8A'); disc(c, x, y + 0.33, 0.025, '#FFF6DC'); }
+  }
+  for (const [x, y, r] of st) { c.beginPath(); c.ellipse(x, y + 0.08, r * 1.4, r, 0, 0, Math.PI * 2); c.fillStyle = THEME_COL.rock; c.fill(); c.strokeStyle = THEME_COL.rockEdge; c.lineWidth = 0.025; c.stroke(); }
+}
+
+// ---------- заезд: опора под колёсами, тень, пыль, дым ----------
+const FX_MAX = 80;
+function touching(body) {   // касается ли тело чего-нибудь твёрдого
+  for (let e = body.getContactList(); e; e = e.next) if (e.contact.isTouching() && !e.contact.getFixtureA().isSensor() && !e.contact.getFixtureB().isSensor()) return true;
+  return false;
+}
+// настроение водителя: рад на финише, грустит при проигрыше, удивлён, когда машинка летит
+const AIR = new WeakMap();
+function faceOf(S) {
+  const won = S.state === 'win' || S.state === 'won', lost = S.state === 'fail' || S.state === 'failed', v = S.cab.getLinearVelocity();
+  const legs = S.wheels.concat(S.legs, S.skis);
+  if (!AIR.has(S) || !legs.length || legs.some((w) => touching(w.body)) || touching(S.cab)) AIR.set(S, S.t);
+  const wow = S.state === 'run' && S.t - AIR.get(S) > 0.35 && Math.hypot(v.x, v.y) > 2.5;
+  return { sad: lost, joy: won, wow, blink: Math.floor(S.t * 10) % 37 === 0, lx: clamp(v.x / 4, -1, 1), ly: clamp(v.y / 4, -1, 1) };
+}
+// мягкая тень на дороге: чем выше машинка, тем бледнее
+function drawShadow(c, S) {
+  let x0 = Infinity, x1 = -Infinity, lo = Infinity;
+  const eat = (p, r) => { x0 = Math.min(x0, p.x - r); x1 = Math.max(x1, p.x + r); lo = Math.min(lo, p.y - r); };
+  eat(S.cabPos(), 0.5); for (const w of S.wheels) eat(w.body.getPosition(), w.r * 0.7); for (const w of S.skis) eat(w.body.getPosition(), 0.7); for (const w of S.legs) eat(w.body.getPosition(), 0.3);
+  const mid = groundAt(S.tr, (x0 + x1) / 2); if (mid === null) return;
+  const a = 0.2 * clamp(1 - (lo - mid) / 5, 0, 1); if (a < 0.02) return;
+  c.beginPath(); let pen = false;
+  for (let k = 0; k <= 12; k++) { const x = x0 + (x1 - x0) * k / 12, y = groundAt(S.tr, x); if (y === null) { pen = false; continue; } if (pen) c.lineTo(x, y + 0.02); else c.moveTo(x, y + 0.02); pen = true; }
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [w, k] of [[0.17, 0.6], [0.09, 1]]) { c.strokeStyle = `rgba(0,0,0,${(a * k).toFixed(3)})`; c.lineWidth = w; c.stroke(); }
+}
+// частицы: G.fx = { ps, t, w: состояние каждого колеса }
+function fxStep(F, S) {
+  const dt = clamp(S.t - F.t, 0, 0.1); F.t = S.t; if (!dt) return;
+  const w = S.lv.w || 1, moon = w === 3, ps = F.ps;
+  const add = (x, y, vx, vy, r, gr, max, col, a) => { if (ps.length < FX_MAX) ps.push({ x, y, vx, vy, r, gr, t: 0, max, col, a }); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  S.wheels.forEach((q, i) => {
+    const p = q.body.getPosition(), v = q.body.getLinearVelocity(), st = F.w[i] || (F.w[i] = { air: 0, vy: 0 }), on = touching(q.body), g = groundAt(S.tr, p.x);
+    const road = on && g !== null && Math.abs(p.y - q.r - g) < 0.3 && !onIce(S.tr, p.x);
+    const col = onSnow(S.tr, p.x) ? '255,255,255' : THEME_COL.puff;
+    if (road && w <= 3) {
+      const slip = Math.abs(q.body.getAngularVelocity() * q.r + v.x), sp = Math.abs(v.x), rate = (sp > 2.5 ? sp * 1.1 : 0) + (q.motor && slip > 1.5 ? 14 : 0);
+      if (Math.random() < rate * dt) add(p.x - Math.sign(v.x || 1) * q.r * 0.5, g + 0.1, -v.x * 0.08 + rnd(-0.4, 0.4), rnd(0.3, 1.1), rnd(0.07, 0.14) * (0.6 + q.r * 0.5), rnd(0.25, 0.5), moon ? 1.1 : 0.7, col, 0.5);
+    }
+    if (on) {
+      if (road && st.air > 0.25 && st.vy < -2.5) for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1; add(p.x + s * q.r * 0.4, g + 0.08, s * rnd(0.6, 2.4), rnd(0.3, 1.4), rnd(0.09, 0.17), rnd(0.35, 0.7), rnd(0.45, 0.8), col, 0.6); }
+      st.air = 0;
+    } else st.air += dt;
+    st.vy = v.y;
+  });
+  for (const r of S.rockets) if (r.on && Math.random() < 34 * dt) {
+    const p = r.body.getWorldPoint(r.lp), d = r.body.getWorldVector(r.dir), v = r.body.getLinearVelocity();
+    add(p.x - d.x * 0.95, p.y - d.y * 0.95, v.x * 0.3 - d.x * 2 + rnd(-0.3, 0.3), v.y * 0.3 - d.y * 2 + rnd(-0.3, 0.3), rnd(0.09, 0.15), 0.6, rnd(0.6, 1), THEME_DARK || moon ? '190,195,204' : '125,130,140', 0.38);
+  }
+  for (let k = ps.length - 1; k >= 0; k--) {
+    const q = ps[k]; q.t += dt; if (q.t >= q.max) { ps.splice(k, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.gr * dt; const f = 1 - 2.2 * dt; q.vx *= f; q.vy = q.vy * f - (moon ? 0.6 : 0.3) * dt;
+  }
+}
+function drawFx(c, F) { for (const q of F.ps) { const u = q.t / q.max; disc(c, q.x, q.y, q.r, `rgba(${q.col},${(q.a * (1 - u) * (1 - u)).toFixed(3)})`); } }
+
+// ---------- мастерская: деталь встаёт со «щелчком» ----------
+const POP_T = 380;   // мс
+const partPt = (q) => q.p || (q.c ? [q.c[0] + 0.5, q.c[1] + 0.5] : q.a ? [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2] : null);
+function popStart(q) { const p = q && partPt(q); if (p && G && !reduceMotion()) G.pop = { p, at: performance.now(), r: q.a ? 0.3 : q.t === 'big' ? 0.95 : 0.5 }; }
+function drawPop(c, now) {
+  const P = G.pop; if (!P) return;
+  const e = (now - P.at) / POP_T; if (e >= 1) { G.pop = null; return; }
+  const u = 1 - (1 - Math.max(0, e)) ** 2, r0 = P.r + u * 0.35, r1 = r0 + 0.22 * (1 - u) + 0.03;
+  c.beginPath(); for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; c.moveTo(P.p[0] + Math.cos(a) * r0, P.p[1] + Math.sin(a) * r0); c.lineTo(P.p[0] + Math.cos(a) * r1, P.p[1] + Math.sin(a) * r1); }
+  c.lineCap = 'round'; c.strokeStyle = '#F2B630'; c.lineWidth = 0.09 * (1 - u) + 0.02; c.stroke();
 }
 
 /* ===== js/70-ui.js ===== */
@@ -5555,7 +5952,7 @@ function renderHome() {
       <span class="mc-s">${starSvg(true)}<b>${st}</b><small>из ${n * 3}</small></span></button>`;
   };
   $('#app').innerHTML = `<div class="home">
-    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span></button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span>${saveBadge()}</button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hero">${logoSvg()}<h1>Sandbox</h1><p>Собери машинку из деталей — и вперёд</p></div>
     ${contBtn()}
     <div class="mcards">${card('drive')}${card('auto')}
@@ -5714,7 +6111,7 @@ const hintOpen = () => !G.sbx && failsOf() >= HINT_AFTER;
 function hintParts() {
   const lv = G.lv, ids = lv.all.filter((t) => lv.ref.m.parts.some((q) => q.t === t));
   const pads = lv.mode === 'drive' ? PADS.filter((p) => ids.some((t) => p.t.includes(t)) && (p.k !== 'pop' || lv.w === 2)) : [];
-  return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="88" height="88" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
+  return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="150" height="150" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
     <p class="muted">Из этих деталей уровень проходится на три звезды${pads.length ? '. По дороге жмите: ' + pads.map((p) => `«${p.n}»`).join(', ') : ''}. Как их соединить — решать вам.</p>`;
 }
 function showHint() {
@@ -5842,43 +6239,44 @@ function buildPalette() {
   const ids = G.parts.slice();
   const items = ids.map((t) => ({ t, n: PARTS[t].name }));
   items.push({ t: 'cab', n: 'Кабина' }, { t: 'erase', n: 'Ластик' });
-  $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="88" height="88" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
+  $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="150" height="150" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
   $('#pal').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
 }
 function drawIcon(cv) {
   const t = cv.dataset.ico, c = cv.getContext('2d');
-  c.clearRect(0, 0, 88, 88);
-  c.setTransform(44, 0, 0, -44, 44, 44); // 1 клетка = 44 px (иконка 2×2 клетки), y вверх
+  const K = cv.width / 2;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(K, 0, 0, -K, K, K); // значок — 2×2 клетки, y вверх
   c.lineCap = 'round';
   if (t === 'beam') drawBeam(c, [-0.75, -0.55], [0.75, 0.55]);
-  else if (t === 'wheel') drawWheel(c, 0, 0, 0.6, 0.3, false);
-  else if (t === 'big') drawWheel(c, 0, 0, 0.85, 0.3, false);
-  else if (t === 'motor') { drawWheel(c, 0, 0, 0.62, 0.3, true); }
-  else if (t === 'weight') { c.save(); c.scale(1.4, 1.4); drawWeight(c, 0, -0.03); c.restore(); }
+  else if (t === 'wheel') drawWheel(c, 0, 0, 0.7, 0.3, false);
+  else if (t === 'big') drawWheel(c, 0, 0, 0.96, 0.3, false);
+  else if (t === 'motor') { drawWheel(c, 0, 0, 0.7, 0.3, true); }
+  else if (t === 'weight') { c.save(); c.scale(2.3, 2.3); drawWeight(c, 0, -0.02); c.restore(); }
   else if (t === 'hinge') { drawBeam(c, [-0.75, -0.3], [0, 0.1]); drawBeam(c, [0, 0.1], [0.7, -0.45]); c.save(); c.scale(1.6, 1.6); drawBolt(c, 0, 0.0625, true); c.restore(); }
-  else if (t === 'spring') drawSpring(c, [-0.7, -0.5], [0.7, 0.5]);
-  else if (t === 'rocket') { c.save(); c.scale(1.4, 1.4); drawRocket(c, 0.05, 0, 0, false, 0); c.restore(); }
-  else if (t === 'plate') { c.save(); c.scale(1.3, 1.3); drawPlate(c, -0.5, -0.5); c.restore(); }
-  else if (t === 'balloon') drawBalloon(c, 0, -0.85, 0, 0.2, 0);
-  else if (t === 'wing') { c.save(); c.scale(0.8, 1.3); drawWing(c, 0, 0); c.restore(); }
-  else if (t === 'fan') { c.save(); c.scale(1.5, 1.5); drawFan(c, 0, 0, 0, false, 0); c.restore(); }
-  else if (t === 'prop') { c.save(); c.scale(1.4, 1.4); drawBeam(c, [0, -0.45], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
+  else if (t === 'spring') { c.save(); c.scale(1.7, 1.7); drawSpring(c, [-0.42, -0.32], [0.42, 0.32]); c.restore(); }
+  else if (t === 'rocket') { c.save(); c.scale(2, 2); drawRocket(c, -0.03, 0, 0, false, 0); c.restore(); }
+  else if (t === 'plate') { c.save(); c.scale(1.6, 1.6); drawPlate(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'balloon') { c.save(); c.scale(1.25, 1.25); drawBalloon(c, 0, -0.78, 0, 0.27, 0); c.restore(); }
+  else if (t === 'wing') { c.save(); c.scale(0.95, 1.7); drawWing(c, 0, 0); c.restore(); }
+  else if (t === 'fan') { c.save(); c.scale(2.4, 2.4); drawFan(c, -0.05, 0, 0, false, 0); c.restore(); }
+  else if (t === 'prop') { c.save(); c.scale(1.5, 1.5); drawBeam(c, [0, -0.5], [0, 0]); drawProp(c, 0, 0, false, 0); c.restore(); }
   else if (t === 'hook') { c.save(); c.translate(0, 0.5); drawBeam(c, [-0.7, 0.05], [0.7, 0.05]); drawDrop(c, 0, -0.6, 0); drawHook(c, 0, 0.05); c.restore(); }
   else if (t === 'umbrella') { c.save(); c.scale(0.95, 0.95); drawUmbrella(c, 0, -0.75); c.restore(); }
-  else if (t === 'ski') { c.save(); c.translate(-0.12, 0.25); c.scale(0.85, 0.85); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
-  else if (t === 'float') { c.save(); c.scale(1.6, 1.6); drawFloat(c, 0, 0); c.restore(); }
-  else if (t === 'winch') { c.save(); c.scale(1.6, 1.6); drawWinch(c, -0.1, -0.1, false, 0); c.beginPath(); c.moveTo(0.04, 0.05); c.lineTo(0.45, 0.4); c.strokeStyle = PAINT.steelEdge; c.lineWidth = 0.04; c.stroke(); c.restore(); }
-  else if (t === 'jet') { c.save(); c.scale(1.5, 1.5); drawJet(c, 0.08, 0, 0, false, 0); c.restore(); }
-  else if (t === 'tank') { c.save(); c.scale(1.5, 1.5); drawTank(c, 0, 0); c.restore(); }
+  else if (t === 'ski') { c.save(); c.translate(-0.17, 0.22); c.scale(0.93, 0.93); drawBeam(c, [-0.6, 0], [0.6, 0]); drawSki(c, 0, 0, 0); c.restore(); }
+  else if (t === 'float') { c.save(); c.scale(2, 2); drawFloat(c, 0, 0); c.restore(); }
+  else if (t === 'winch') { c.save(); c.scale(2.2, 2.2); drawWinch(c, -0.08, -0.08, false, 0); c.beginPath(); c.moveTo(0.08, 0.09); c.lineTo(0.42, 0.4); c.strokeStyle = '#A87B45'; c.lineWidth = 0.04; c.stroke(); c.restore(); }
+  else if (t === 'jet') { c.save(); c.scale(1.9, 1.9); drawJet(c, 0.02, 0, 0, false, 0); c.restore(); }
+  else if (t === 'tank') { c.save(); c.scale(2.3, 2.3); drawTank(c, 0, -0.04); c.restore(); }
   else if (t === 'leg') { c.save(); c.translate(0, 0.35); c.scale(1.2, 1.2); drawBeam(c, [-0.6, 0], [0.6, 0]); drawLeg(c, 0, 0, 0, 0); c.restore(); }
   else if (t === 'hitch') { drawBeam(c, [-0.8, -0.1], [0.35, -0.1]); c.save(); c.scale(1.9, 1.9); drawHitch(c, 0.18, -0.05); c.restore(); }
-  else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.7]); c.save(); c.translate(0, -0.35); c.scale(1.5, 1.5); drawServo(c, 0, 0, 1, false); c.restore(); }
-  else if (t === 'sensor') { c.save(); c.translate(-0.45, -0.1); c.scale(1.6, 1.6); drawSensor(c, 0, 0, 0, true); c.restore(); }
-  else if (t === 'magnet') { c.save(); c.scale(1.6, 1.6); drawMagnet(c, 0, 0, true); c.restore(); }
-  else if (t === 'battery') { c.save(); c.scale(1.7, 1.7); drawBattery(c, 0, 0, null); c.restore(); }
-  else if (t === 'piston') drawPiston(c, [-0.75, -0.3], [0.75, 0.3], 1.6);
+  else if (t === 'servo') { drawBeam(c, [-0.8, -0.35], [0, -0.35]); drawBeam(c, [0, -0.35], [0, 0.75]); c.save(); c.translate(0, -0.35); c.scale(1.7, 1.7); drawServo(c, 0, 0, 1, false); c.restore(); }
+  else if (t === 'sensor') { c.save(); c.translate(-0.42, 0); c.scale(1.85, 1.85); drawSensor(c, 0, 0, 0, true); c.restore(); }
+  else if (t === 'magnet') { c.save(); c.scale(2.05, 2.05); drawMagnet(c, 0, 0, true); c.restore(); }
+  else if (t === 'battery') { c.save(); c.scale(2.6, 2.6); drawBattery(c, 0, -0.01, null); c.restore(); }
+  else if (t === 'piston') drawPiston(c, [-0.8, -0.35], [0.78, 0.35], 1.7);
   else if (t === 'claw') { drawBeam(c, [-0.8, 0], [-0.1, 0]); c.save(); c.translate(-0.1, 0); c.scale(1.6, 1.6); drawClaw(c, 0, 0, false); c.restore(); }
-  else if (t === 'cab') { c.save(); c.scale(1.5, 1.5); drawCab(c, -0.5, -0.5); c.restore(); }
+  else if (t === 'cab') { c.save(); c.scale(1.75, 1.75); drawCab(c, -0.52, -0.5); c.restore(); }
   else if (t === 'erase') {
     c.save(); c.rotate(-0.6);
     rrect(c, -0.55, -0.25, 1.1, 0.5, 0.1); c.fillStyle = '#E8A0A0'; c.fill(); c.strokeStyle = '#B46A6A'; c.lineWidth = 0.05; c.stroke();
@@ -6297,14 +6695,14 @@ function drawScene(cam, t) {
   if (w3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
     c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
-    const sx = cam.ox * 0.03;
+    const sx = -cam.ox * 0.03;   // фон отстаёт от трассы, а не бежит вперёд
     c.fillStyle = THEME_COL.star;
     for (let k = 0; k < 90; k++) {
       const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678, fx = u - Math.floor(u), fy = v - Math.floor(v);
       const x = ((fx * (VW + 200) - sx) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = fy * VH * 0.75, r = k % 7 === 0 ? 1.6 : 0.9;
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     }
-    const ex = VW * 0.78 - cam.ox * 0.01 % 40, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
+    const ex = VW * 0.78 + cam.ox * 0.008, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
     c.beginPath(); c.arc(ex, ey, er, 0, Math.PI * 2); c.fillStyle = '#3E7CC9'; c.fill();
     c.save(); c.clip();
     c.fillStyle = '#6FAE5A'; for (const [a, b, r] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { c.beginPath(); c.ellipse(ex + a * er, ey + b * er, r * er, r * er * 0.7, 0.4, 0, Math.PI * 2); c.fill(); }
@@ -6326,26 +6724,9 @@ function drawScene(cam, t) {
   } else if (w4) {
     drawHall(c, cam, base);
   } else if (w2) {
-    // горы: два ряда острых вершин, у дальних — снег
-    for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 7, 0.07], [0.32, THEME_COL.far, 4.5, 0.11]]) {
-      const s = cam.s * 0.6, pts = [];
-      for (let x = -20; x <= VW + 40; x += 14) {
-        const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), peak = 1 - Math.abs(f * 2 - 1), sd = Math.sin(Math.floor(u) * 12.9898) * 0.5 + 0.5;
-        pts.push([x, base - (peak * amp * (0.55 + 0.45 * sd) + 1.5) * s]);
-      }
-      c.beginPath(); c.moveTo(0, VH); for (const p of pts) c.lineTo(p[0], p[1]); c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
-      if (k < 0.2) { c.save(); c.clip(); c.fillStyle = THEME_COL.snow; c.globalAlpha = 0.7; c.fillRect(0, 0, VW, base - (amp * 0.62 + 1.5) * s); c.restore(); }
-    }
+    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base);
   } else {
-    // дальние холмы (медленнее камеры)
-    c.fillStyle = THEME_COL.far;
-    c.beginPath();
-    c.moveTo(0, VH);
-    for (let x = 0; x <= VW + 20; x += 20) {
-      const wx = (x - cam.ox * 0.3) / (cam.s * 0.6);
-      c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * cam.s * 0.6);
-    }
-    c.lineTo(VW, VH); c.closePath(); c.fill();
+    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base);
   }
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -6366,12 +6747,12 @@ function drawScene(cam, t) {
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
   drawWinds(c, tr, t);
-  drawTrack(c, tr, { w: lv.w });
+  drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1 });
   drawMoonStatic(c, tr, t);
   drawFactoryStatic(c, tr, t);
   drawLabStatic(c, tr, t);
   if (lv.basket != null) drawBasket(c, lv.basket, groundAt(tr, lv.basket) || 0);
-  drawFlag(c, flagX, groundAt(tr, flagX) || 0);
+  drawFlag(c, flagX, groundAt(tr, flagX) || 0, G.phase === 'run' && !reduceMotion() ? t : null);
   return { tr, flagX };
 }
 
@@ -6447,9 +6828,10 @@ function render(now) {
       disc(c, G.drag.b[0], G.drag.b[1], 0.24, null, okk ? '#2F9E5A' : '#D9443A', 0.07);
       disc(c, G.drag.a[0], G.drag.a[1], 0.24, null, '#2F9E5A', 0.07);
     }
+    drawPop(c, now);
     if (G.flash && now - G.flash.at < 400) disc(c, G.flash.p[0], G.flash.p[1], 0.3, null, '#D9443A', 0.08);
     c.restore();
-    G.dirty = !!G.fly || !!(G.flash && now - G.flash.at < 400);
+    G.dirty = !!G.fly || !!G.pop || !!(G.flash && now - G.flash.at < 400);
     return;
   }
   // заезд
@@ -6477,7 +6859,9 @@ function render(now) {
   drawLabRun(c, S);
   for (const st of S.stones) { const p = st.body.getPosition(); if (st.met) { const v = st.body.getLinearVelocity(); drawMeteor(c, p.x, p.y, v.x, v.y); } else drawRock(c, p.x, p.y, st.body.getAngle()); }
   for (const w of S.winches) if (w.a) drawRope(c, w.body.getWorldPoint(w.lp), w.a);
+  drawShadow(c, S);
   if (G.ghost) drawGhost(c, S, G.ghost);
+  if (!reduceMotion()) { if (!G.fx || G.fx.S !== S) G.fx = { S, ps: [], t: S.t, w: [] }; fxStep(G.fx, S); drawFx(c, G.fx); }
   drawSim(c, S, { noSki: true });
   drawSnow(c, S.tr);
   drawSkis(c, S);
@@ -6552,7 +6936,7 @@ function flash(p, why) { G.flash = { p, at: performance.now() }; G.dirty = true;
 function commit(part) {
   const r = canPlace(G.m, part, G.grid);
   if (!r.ok) { flash(part.p || part.b || part.c || [0, 0], r.why); return false; }
-  remember(); G.m.parts.push(part); sfx('put'); saved();
+  remember(); G.m.parts.push(part); popStart(part); sfx('put'); saved();
   return true;
 }
 // прицеп в мастерской (уровень или песочница со сцепкой)
@@ -6579,7 +6963,7 @@ function tapAt(p) {
   if (t === 'cab') {
     const c = cellAt(p); if (!c) return;
     if (G.m.parts.some((q) => q.c && sameNode(q.c, c))) { flash([c[0] + 0.5, c[1] + 0.5], 'Здесь пластина'); return; }
-    remember(); G.m.cab = c; sfx('put'); saved(); return;
+    remember(); G.m.cab = c; popStart({ c }); sfx('put'); saved(); return;
   }
   const P = PARTS[t];
   if (P.kind === 'cell') {
@@ -6609,7 +6993,7 @@ function tapAt(p) {
   }
   if (t === 'hitch') {   // сцепка одна: нажатие на другой узел переносит её
     const old = G.m.parts.find((q) => q.t === 'hitch');
-    if (old) { remember(); old.p = n; sfx('put'); saved(); return; }
+    if (old) { remember(); old.p = n; popStart(old); sfx('put'); saved(); return; }
   }
   commit(PARTS[t].dir ? { t, p: n, d: 0 } : { t, p: n });
 }
@@ -6802,7 +7186,7 @@ const dayTxt = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'lo
 function saveFileName() { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `Sandbox ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.txt`; }
 function saveToFile() {
   const text = JSON.stringify(saveData()), name = saveFileName();
-  const done = () => { store.set('saved', Date.now()); toast('Прогресс сохранён', 2600); const el = $('#svLast'); if (el) el.textContent = savedTxt(); };
+  const done = () => { store.set('saved', Date.now()); store.set('savedN', allStars()); toast('Прогресс сохранён', 2600); const el = $('#svLast'); if (el) el.textContent = savedTxt(); };
   const down = () => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); done();
@@ -6812,7 +7196,17 @@ function saveToFile() {
   if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).then(done, (e) => { if (!e || e.name !== 'AbortError') down(); });
   else down();
 }
-const savedTxt = () => { const t = store.get('saved', 0); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' : 'Вы ещё ни разу не сохраняли.'; };
+const savedTxt = () => { const t = store.get('saved', 0), n = newStars(); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' + (n ? ` С тех пор — ${n} ${plural(n, 'новая звезда', 'новые звезды', 'новых звёзд')}.` : '') : 'Вы ещё ни разу не сохраняли.'; };
+// напоминание: сколько звёзд прибавилось с последнего сохранения; от SAVE_NUDGE — метка на кнопке главного экрана
+const SAVE_NUDGE = 25;
+const allStars = () => PROG_KEYS.reduce((a, k) => a + starTotal(k), 0);
+function newStars() {
+  const n = allStars(); let was = store.get('savedN', null);
+  if (was === null && store.get('saved', 0)) store.set('savedN', was = n);   // сохраняли в версии 20, счёта ещё не было — считаем с этого дня
+  if (was !== null && was > n) store.set('savedN', was = n);                 // звёзды сбросили
+  return n - (was || 0);
+}
+const saveBadge = () => { const n = newStars(); return n >= SAVE_NUDGE ? `<i>+${n} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></i>` : ''; };
 function renderSave() {
   let rd = null, no = 0;
   const none = saveEmpty();
@@ -6830,6 +7224,7 @@ function renderSave() {
     else if (act === 'code') renderCode();
     else if (act === 'load' && rd && rd.any) {
       if (!saveApply(rd)) { toast('На устройстве не хватило места. Ничего не изменилось', 3600); return; }
+      if (rd.stars) store.set('savedN', (store.get('savedN', 0) || 0) + rd.stars);   // эти звёзды уже есть в файле
       closeSheet(); toast('Прогресс загружен', 2600); if (UI.view === 'home') renderHome();
     }
   });
@@ -7037,12 +7432,6 @@ function splashInit(sc) {
     reduce: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   cv.dataset.scene = sc.name;
 }
-// где ставится деталь (для «щелчка»)
-function spPartPt(q) {
-  if (q.p) return q.p;
-  if (q.c) return [q.c[0] + 0.5, q.c[1] + 0.5];
-  return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2];
-}
 function splashFrame(t) {
   const P = SP, cv = P.cv, S = P.S;
   const dpr = Math.min(window.devicePixelRatio || 1, 3), w = cv.clientWidth, h = cv.clientHeight;
@@ -7063,16 +7452,11 @@ function splashFrame(t) {
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: h * 0.5 + P.cam.y * s };  // машинка — посередине полотна
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, w, h);
-  // дальние холмы
-  c.fillStyle = THEME_COL.far; c.beginPath();
   const base = cam.oy - 0.5 * s;
-  c.moveTo(0, h);
-  for (let x0 = 0; x0 < w + 20; x0 += 20) { const x = Math.min(x0, w), wx = (x - cam.ox * 0.3) / (s * 0.6); c.lineTo(x, base - (Math.sin(wx * 0.13) * 1.6 + Math.sin(wx * 0.29 + 1) * 0.8 + 2.4) * s * 0.6); }
-  c.lineTo(w, h); c.closePath(); c.fill();
+  skyFill(c, w, h, true); drawHills(c, cam, w, h, base);
   c.setTransform(s * dpr, 0, 0, -s * dpr, cam.ox * dpr, cam.oy * dpr);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  drawTrack(c, P.tr);
+  drawTrack(c, P.tr, { x0: -cam.ox / s - 1, x1: (w - cam.ox) / s + 1 });
   if (t < SP_GO) {
     // мастерская: сетка проступает, детали встают по одной с «щелчком»
     c.save(); c.translate(S.X0, S.Y0);
@@ -7090,7 +7474,7 @@ function splashFrame(t) {
     P.parts.forEach((q, k) => {
       const d = t - P.at[k];
       if (d < 0 || d > 0.45) return;
-      const [x, y] = spPartPt(q), e = d / 0.45;
+      const [x, y] = partPt(q), e = d / 0.45;
       c.globalAlpha = 1 - e;
       disc(c, x, y, 0.25 + e * 0.7, null, PAINT.star, 0.09 * (1 - e) + 0.02);
       c.globalAlpha = 1;
@@ -7098,6 +7482,8 @@ function splashFrame(t) {
     if (P.sc.cargo && t > SP_BUILD[1]) for (const col of P.sc.cargo) { c.globalAlpha = Math.min(1, (t - SP_BUILD[1]) / 0.4); drawCrate(c, col + 0.5, topAt(P.sc.m, col) + 0.4, 0, true); c.globalAlpha = 1; }
     c.restore();
   } else {
+    drawShadow(c, S);
+    if (!P.reduce) { P.fx = P.fx || { ps: [], t: S.t, w: [] }; fxStep(P.fx, S); drawFx(c, P.fx); }
     drawSim(c, S);
     for (const cb of S.crates) { const p = cb.getPosition(); drawCrate(c, p.x, p.y, cb.getAngle()); }
   }

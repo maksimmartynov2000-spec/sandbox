@@ -34,7 +34,9 @@ function drawFutBack(c, cam, base) {
     const q = hash1(n + 41), w = (2.3 + 1.1 * q) * s, h = (3.2 + 4.6 * hash1(n + 53)) * s, x = n * st * s + off + q * s; tower(x, w, h, Math.floor(hash1(n + 61) * 4), THEME_COL.far, n + 60, true);
     if (hash1(n + 71) > 0.66) { const col = NEON[((n % 5) + 5) % 5], yy = base - h * 0.84; c.globalAlpha = (D ? 0.85 : 0.6) * (0.8 + 0.2 * Math.sin(t * 2 + n)); c.strokeStyle = col; c.lineWidth = Math.max(1.5, 0.1 * s); rrect(c, x + w * 0.22, yy, w * 0.56, 0.9 * s, 0.14 * s); c.stroke(); c.beginPath(); c.arc(x + w * 0.5, yy + 0.45 * s, 0.2 * s, 0, 7); c.stroke(); c.globalAlpha = 1; }
   } }
-  c.fillStyle = THEME_COL.far; c.fillRect(0, base + 0.2 * s, VW, VH);
+  // нижние этажи города — в пропастях
+  { const q = c.createLinearGradient(0, base + 0.2 * s, 0, base + 9 * s); q.addColorStop(0, THEME_COL.far); q.addColorStop(1, D ? '#0B0E24' : '#5E7196'); c.fillStyle = q; c.fillRect(0, base + 0.2 * s, VW, VH);
+    for (let n = Math.floor(-cam.ox * 0.16 / (1.1 * s)) - 1; n * 1.1 * s + cam.ox * 0.16 < VW + s; n++) for (let j = 0; j < 9; j++) { const h = hash1(n * 13 + j * 5); if (h < 0.7) continue; c.fillStyle = h > 0.95 ? NEON[(j + n + 500) % 5] : D ? 'rgba(255,226,150,.4)' : 'rgba(255,255,255,.32)'; c.fillRect(n * 1.1 * s + cam.ox * 0.16, base + (1.1 + j * 0.9) * s, 0.42 * s, 0.24 * s); } }
 }
 const futBusy = (tr) => tr.busy10 || (tr.busy10 = [].concat(tr.fbars.map((q) => [q[0] - 2, q[0] + 2]), tr.lases.map((q) => [q[0] - 2, q[0] + 2]), tr.crushes.map((q) => [q[0] - 2, q[0] + 4]), tr.ports.map((q) => [q[0] - 3, q[2] + 3]), tr.scans.map((q) => [q[0] - 1, q[1] + 1]), tr.plas.map((q) => [q[0] - 1, q[1] + 1]), tr.holos.map((q) => [q[0] - 1, q[1] + 1]), tr.gcs.map((q) => [q[0] - 2, q[2] + 2])));
 // дорога: плиты с швами и огоньками, столбы-светильники, голограммы

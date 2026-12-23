@@ -8,11 +8,11 @@
 // Звёзды: доехать, без чекпойнтов, быстрее time (часы при продолжении с чекпойнта идут дальше).
 const TRIAL_TAIL = 10;   // ровного в конце участка — не больше
 
-// дорога уровня без его задания: колбы, образцы, метки и кнопки с земли убраны, длинный ровный хвост подрезан
+// дорога уровня без его задания: колбы, образцы, мишени тира и метки убраны, длинный ровный хвост подрезан
 function stageOps(lv) {
   const t = [];
   for (const o of lv.tr) {
-    if (o[0] === 'O' || o[0] === 'Y' || o[0] === 'm') continue;
+    if (o[0] === 'O' || o[0] === 'Y' || o[0] === 'm' || o[0] === 'tgt') continue;
     const p = t[t.length - 1];
     if (o[0] === 'f' && p && p[0] === 'f') p[1] += o[1]; else t.push(o.slice());
   }
@@ -27,6 +27,7 @@ function stageOf(w, i) {
   if (!STAGES[k]) {
     const lv = LEVELS[wkey('drive', w)][i - 1], ops = stageOps(lv), tr = buildTrack(ops);
     STAGES[k] = { i, lv, ops, len: tr.endX, n: { f: tr.ferries.length, q: tr.quakes.length, m: tr.mets.length, d: tr.doors.length, x: tr.presses.length, z: tr.lasers.length, lift: tr.lifts.length, rock: tr.rocks.length } };
+    for (const q in XCNT) STAGES[k].n[q] = XCNT[q](tr);
   }
   return STAGES[k];
 }
@@ -40,7 +41,8 @@ function glueStages(w, list) {
     for (const op of T.ops) tr.push(op);
     stages.push({ i, x0: x, x1: x + T.len });
     // эталон участка — сдвинуть отрезки и номера участков-механизмов
-    for (const k of ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'slow', 'stop']) for (const [a, b] of r[k] || []) add(k, [x + a, x + b]);
+    for (const k of ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'slow', 'stop', ...XHOLD]) if (r[k] === 1) add(k, [x, x + T.len]); else for (const [a, b] of r[k] || []) add(k, [x + a, x + b]);
+    for (const k of XPRESS) for (const a of r[k] || []) add(k, x + a);
     if (r.mag === 1) add('mag', [x, x + T.len]); else for (const [a, b] of r.mag || []) add('mag', [x + a, x + b]);
     for (const a of r.pop || []) add('pop', x + a);   // груза в испытаниях нет — tip и drop эталона не нужны
     for (const [a, b, xw, need, want] of r.wait || []) add('wait', [x + a, x + b, x + xw, need, want]);
@@ -57,7 +59,7 @@ LEVELS.trial = [];
 // На экране — номер no внутри своего мира; следующее испытание — trialNext (того же мира, потом следующего)
 const trialNext = (lv) => LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no + 1) || LEVELS.trial.find((x) => x.w > lv.w && x.no === 1) || null;
 const refM = (w, i) => LEVELS[wkey('drive', w)][i - 1].ref.m;
-const trialParts = (w) => (w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
+const trialParts = (w) => (WX[w] ? partsForX(w, 100, 'drive') : w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
 const trialGrid = (w) => ({ W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1] });
 function T(w, o) {
   const g = glueStages(w, o.st), i = LEVELS.trial.length + 1;

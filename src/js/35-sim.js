@@ -9,7 +9,7 @@
 // lv.drops — сколько ящиков нужно, по умолчанию 1).
 // Ввод: { gas, gad — ракеты, fan — вентиляторы и винты (держать), drop — сбросить ящик, pop — лопнуть шар (по нажатию) }.
 // В автопилоте: ракеты — в зоне lv.zone (нет зоны — сразу), вентиляторы и винты — в зонах lv.zones.fan (нет зон — всегда),
-// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире и в песочнице
+// каждая зона lv.zones.drop — один ящик, каждая зона lv.zones.pop — один шар. Шары лопаются только во втором мире
 // (кнопкой, в зоне и о камень потолка или сосульку); первым лопается передний шар, первым сбрасывается передний ящик.
 const DT = 1 / 60;
 const AUTO_LIMIT = 60;      // автопилот: не дольше минуты
@@ -60,6 +60,9 @@ function machineGeom(m) {
       el.push({ k: 'claw', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1], 0.14, 0.14, 0], d: PHYS.clawD } });
     } else if (q.t === 'umbrella') {
       el.push({ k: 'umbrella', q, nodes: [nkey(q.p[0], q.p[1])], f: { box: [q.p[0], q.p[1] + 0.9, 0.9, 0.08, 0], d: PHYS.umbD } });
+    } else if (PARTS[q.t] && PARTS[q.t].x && !PARTS[q.t].wheel) {   // детали миров с шестого
+      const X = PARTS[q.t].x, dv = X.turn ? ROCKET_DIRS[q.d || 0] : [1, 0], y = q.p[1] + (X.dy || 0);
+      el.push({ k: q.t, q, x: true, nodes: [nkey(q.p[0], q.p[1])], f: X.r ? { circle: [q.p[0], y, X.r], d: X.d } : { box: [q.p[0], y, X.hb[0], X.hb[1], Math.atan2(dv[1], dv[0])], d: X.d } });
     }
   }
   return el;
@@ -68,12 +71,12 @@ function machineGeom(m) {
 // opt.cp — начать с чекпойнта (номер в lv.cps) — в испытаниях
 function simCreate(lv, m, mode, opt) {
   const pl = planck;
-  const g = lv.w === 3 ? PHYS.moonG : PHYS.g;   // на Луне тяжесть втрое слабее
+  const X = WX[lv.w], g = lv.w === 3 ? PHYS.moonG : X && X.g ? X.g : PHYS.g;   // на Луне тяжесть втрое слабее
   const world = new pl.World({ gravity: pl.Vec2(0, -g) });
   const tr = buildTrack(lv.tr);
   const S = { lv, m, mode, world, tr, t: 0, state: 'run', why: '', picked: false, bodies: [], wheels: [], springs: [], balloons: [], rockets: [], wings: [], crates: [], glass: new Map(), targets: [], trl: null, star: null, cab: null, best: 0, bestT: 0, zoneOn: false, endT: 0, events: [],
-    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2 || !!lv.sbx, zl: {}, inPrev: {},
-    g, tq: lv.w === 3 ? PHYS.moonTq : 1, jets: [], legs: [], fuel: 0, hitMax: 0,
+    fans: [], props: [], umbs: [], hooks: [], drops: [], walls: [], debris: [], boxes: [], basket: null, thin: [], shards: [], gates: [], buttons: [], lifts: [], scree: [], cables: [], skis: [], floats: [], floatFx: new Set(), wet: 0, rocks: [], stones: [], geys: [], avs: [], winches: [], anchors: [], canPop: lv.w === 2, zl: {}, inPrev: {},
+    g, tq: lv.w === 3 ? PHYS.moonTq : X && X.tq ? X.tq : 1, X, xi: {}, xp: {}, jets: [], legs: [], fuel: 0, hitMax: 0,
     servos: [], sensors: [], sense: false, senseT: 0, presses: [], wgates: [], lasers: [],
     mags: [], charge: 0, chargeMax: 0, pistons: [], claws: [], items: [] };
   S.flagX = lv.flag != null ? lv.flag : tr.endX + 3;
@@ -297,11 +300,13 @@ function simCreate(lv, m, mode, opt) {
     const body = world.createDynamicBody({ position: W(0, 0), angularDamping: 0.05 });
     const draw = [];
     for (const e of list) {
-      if (e.f.circle) { const [cx, cy, r] = e.f.circle; S.floatFx.add(body.createFixture(pl.Circle(pl.Vec2(cx, cy), r), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF))); }
+      if (e.f.circle && e.x) { const [cx, cy, r] = e.f.circle; body.createFixture(pl.Circle(pl.Vec2(cx, cy), r), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF)); }
+      else if (e.f.circle) { const [cx, cy, r] = e.f.circle; S.floatFx.add(body.createFixture(pl.Circle(pl.Vec2(cx, cy), r), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF))); }
       else { const [cx, cy, hx, hy, a] = e.f.box; body.createFixture(pl.Box(hx, hy, pl.Vec2(cx, cy), a), Object.assign({ density: e.f.d, friction: 0.6, restitution: 0.05, userData: 'm' }, MF)); }
       if (e.k === 'float') S.floats.push({ body, q: e.q });
       draw.push(e);
       if (e.k === 'cab') S.cab = body;
+      if (e.x) (S.xp[e.k] = S.xp[e.k] || []).push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1] + (PARTS[e.k].x.dy || 0)), dir: pl.Vec2(...ROCKET_DIRS[PARTS[e.k].dirs === 2 && e.q.d ? 2 : e.q.d || 0]) });
       if (e.k === 'rocket') S.rockets.push({ body, q: e.q, fuel: PHYS.rocketFuel, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]) });
       if (e.k === 'wing') S.wings.push({ body, lp: pl.Vec2(e.q.p[0], e.q.p[1]) });
       if (e.k === 'fan') S.fans.push({ body, q: e.q, on: false, lp: pl.Vec2(e.q.p[0], e.q.p[1]), dir: pl.Vec2(...ROCKET_DIRS[e.q.d || 0]), spin: 0 });
@@ -339,7 +344,7 @@ function simCreate(lv, m, mode, opt) {
   // колёса
   const wheelAt = new Map();
   for (const q of m.parts) {
-    if (q.t !== 'wheel' && q.t !== 'big') continue;
+    if (!isWheelT(q.t)) continue;
     const P = PHYS[q.t], r = PARTS[q.t].r, k = nkey(q.p[0], q.p[1]);
     const body = world.createDynamicBody({ position: W(q.p[0], q.p[1]), angularDamping: 0.02 });
     body.createFixture(pl.Circle(r), Object.assign({ density: P.d, friction: P.fr, restitution: 0.08, userData: 'm' }, MF));
@@ -440,7 +445,7 @@ function simCreate(lv, m, mode, opt) {
   // ветер и поток ловят и колёса
   for (const w of S.wheels) w.area = Math.PI * w.r * w.r;
   // прицеп: цепляется к сцепке; без сцепки стоит за машинкой; секции — друг за другом
-  const tspec = lv.trailer || (lv.sbx && m.parts.some((q) => q.t === 'hitch') ? {} : null);
+  const tspec = lv.trailer || null;
   if (tspec) {
     const secs = trailerAt(m, tspec).map((g) => trailerGeom(X0 + g.hx, Y0 + g.hy, Y0 + g.gy, g.len));
     const TF = { filterGroupIndex: -1, userData: 'trl' }, susp = trlSprings(m);
@@ -516,6 +521,7 @@ function simCreate(lv, m, mode, opt) {
   S.cabPos = () => S.cab.getWorldPoint(S.cabLP);
   S.startX = S.cabPos().x;
   S.best = S.startX;
+  if (X) { for (const id in PARTS) if (PARTS[id].x && !S.xp[id]) S.xp[id] = []; X.create(S); }
   return S;
 }
 
@@ -658,7 +664,8 @@ function simStep(S, inp) {
       drop = !!inp.drop && !S.inPrev.drop; pop = !!inp.pop && !S.inPrev.pop;   // по нажатию, а не пока держат
     }
     if (sense) { gad = true; servo = true; pist = true; } if (senseUp) drop = true;
-  }
+    if (S.X) { S.xi = S.X.ctl(S, inp, S.mode === 'auto', sense, senseUp); if (S.X.keep) drop = !!inp.drop && !S.inPrev.drop; }   // keep — датчики не отпускают груз клешни и крюка
+  } else if (S.X) S.xi = {};
   S.servoOn = servo; S.magOn = mag; S.pistOn = pist;
   for (const P of S.pistons) if (P.joint) { P.on = pist; P.joint.setMotorSpeed(pist ? PHYS.pistonV : -PHYS.pistonV); }
   for (const sv of S.servos) {   // серво: к четверти оборота, пока включено, и обратно к нулю
@@ -687,10 +694,11 @@ function simStep(S, inp) {
     const pd = S.lv.task === 'land' && S.tr.pads[S.lv.pad || 0];
     if (pd && cx > pd[0] - 10 && cx <= pd[0] + 0.6) gas = 0.3;   // к площадке подъезжает тихо
     if ((pd && cx > pd[0] + 0.6 && cx < pd[1]) || doorWait(S, cx)) gas = -2;
+    if (S.X && S.X.wait && S.X.wait(S, cx)) gas = -2;
     // платформа по вызову: подъезжает тихо (иначе с разгона перевернётся о бортик) и стоит, пока везут
     for (const F of S.ferries || []) if (!F.F[3] && F.st !== 'right' && cx > F.F[0] - 5 && cx < F.F[1]) gas = 0.3;
   }
-  if (S.lv.w === 3 && S.mode !== 'auto' && gas === 0 && S.state === 'run') gas = -2;   // на Луне без газа колёса с мотором держат (иначе катится без конца)
+  if ((S.lv.w === 3 || (S.X && S.X.brake)) && S.mode !== 'auto' && gas === 0 && S.state === 'run') gas = -2;   // на Луне без газа колёса с мотором держат (иначе катится без конца)
   if (S.legs.length) {   // ноги выдвигаются в полёте, на двигателях и без газа (когда машинка почти стоит)
     // в полёте: ни колёса, ни ноги не касаются, и до земли больше 0,6 м (иначе поджатые ноги сразу выдвигались бы снова)
     const air = !S.wheels.concat(S.legs).some((w) => { for (let e = w.body.getContactList(); e; e = e.next) if (e.contact.isTouching()) return true; return false; })
@@ -708,7 +716,7 @@ function simStep(S, inp) {
     if (!w.motor || !w.joint) continue;
     const dark = S.tr.shade.length && inSpan(S.tr.shade, w.body.getPosition().x);   // лунная ночь: в тени мотор не крутит
     w.joint.enableMotor(gas !== 0 && !dark);
-    w.joint.setMotorSpeed((gas === -2 ? 0 : gas > 0 ? -w.P.speed * Math.min(1, gas) : gas < 0 ? w.P.speed * 0.6 : 0) * (w.rev ? -1 : 1));
+    w.joint.setMotorSpeed((gas === -2 ? 0 : gas > 0 ? -w.P.speed * Math.min(1, gas) : gas < 0 ? w.P.speed * 0.6 : 0) * (w.rev ? -1 : 1) * (S.gup ? -1 : 1));
   }
   for (const r of S.rockets) {
     r.on = gad && r.fuel > 0;
@@ -808,6 +816,7 @@ function simStep(S, inp) {
   if (S.lv.w >= 3) moonStep(S);
   if (S.presses.length || S.wgates.length || S.lasers.length) factoryStep(S);
   if (S.mags.length || S.claws.length) labStep(S, mag);
+  if (S.X) S.X.step(S, gas);
   if (S.braking) for (const body of S.bodies.map((b) => b.body).concat(S.trl ? S.trl.secs.map((x) => x.body) : [])) {   // после финиша: в воздухе тоже гасим скорость вперёд (шары, крылья)
     const v = body.getLinearVelocity();
     body.applyForceToCenter(pl.Vec2(-v.x * body.getMass() * PHYS.brakeAir * (S.lv.w === 3 ? 2.5 : 1), 0), true);   // на Луне колёса держат слабее
@@ -826,6 +835,7 @@ function simStep(S, inp) {
     sc.fall = true; sc.body.setDynamic(); sc.body.setLinearVelocity(planck.Vec2(0, -0.5)); sc.body.setAngularVelocity((sc.x * 7) % 2 > 1 ? 0.8 : -0.8); S.events.push('crumble');
   }
   if (S.cables.length) cableStep(S);
+  if (S.X && S.X.after) S.X.after(S);
   // лавина: сходит, когда кабина въехала на участок, и катится, пока не дойдёт до его конца
   for (const a of S.avs) {
     if (a.front === null) { if (S.state === 'run' && S.cabPos().x > a.x0) { a.front = a.x0 - a.d; a.t0 = S.t; S.events.push('avalanche'); } continue; }
@@ -889,10 +899,13 @@ function simStep(S, inp) {
     }
     else if (lv.task === 'bring') win = S.items.length > 0 && S.items.every((it) => it.body.getPosition().x >= S.flagX) && c.x >= S.flagX && nearGround(S, c);
     else if (lv.task === 'collect') win = S.gems.every((k) => k.got) && c.x >= S.flagX && nearGround(S, c);
+    else if (S.X && S.X.goal && S.X.goal[lv.task]) win = S.X.goal[lv.task](S) && c.x >= S.flagX && nearGround(S, c);
     else if (lv.task === 'tow') win = !!S.trl && S.trl.joint && trailerRear(S) >= S.flagX && S.crates.every((b) => b.getPosition().x >= S.flagX);
     else win = c.x >= S.flagX && (S.lv.w < 2 || nearGround(S, c));   // во втором и третьем мире пролететь высоко над флагом мало — надо приземлиться
     if (lv.time && S.t > lv.time) win = false;
+    const xf = S.X && !win ? S.X.fail(S, c) : null;
     if (win) { S.state = 'win'; S.endT = S.t; S.events.push('win'); simBrake(S); }
+    else if (xf) fail(S, xf);
     else if (c.y < (lv.cps ? killAt(S, c.x) : S.tr.killY)) fail(S, 'Машинка упала');
     else if (S.left !== null && S.left <= 0) fail(S, 'Время вышло');
     else if (S.crash) fail(S, 'Слишком жёсткий удар — машинка разбилась');
@@ -931,7 +944,7 @@ function dumpCrates(S) { return S.crates.concat(S.hooks.map((h) => h.crate), S.i
 function inHopper(S, b) { const p = b.getPosition(); return S.tr.hoppers.some(([x0, x1, y]) => p.x > x0 && p.x < x1 && p.y < y - 0.3); }
 // датчики: обновить каждый, вернуть — сработал ли хоть один
 function sensorStep(S) {
-  const pl = planck, w = S.world, solid = (f) => { const u = f.getUserData(); return u !== 'm' && u !== 'cargo' && u !== 'drop' && u !== 'trl' && u !== 'trolley' && u !== 'ski' && u !== 'debris' && u !== 'grate' && u !== 'basket' && u !== 'item'; };
+  const pl = planck, w = S.world, solid = (f) => { const u = f.getUserData(); return f.getFilterMaskBits() !== 0 && u !== 'm' && u !== 'cargo' && u !== 'drop' && u !== 'trl' && u !== 'trolley' && u !== 'ski' && u !== 'debris' && u !== 'grate' && u !== 'basket' && u !== 'item'; };
   // в полёте: ни одно колесо (лыжа, нога) не касается земли
   const touch = S.wheels.concat(S.skis, S.legs).some((x) => { for (let e = x.body.getContactList(); e; e = e.next) if (e.contact.isTouching()) return true; return false; });
   S.airT = touch ? 0 : (S.airT || 0) + DT;
@@ -940,7 +953,7 @@ function sensorStep(S) {
     const p = z.body.getWorldPoint(z.lp), f = z.body.getWorldVector(pl.Vec2(1, 0)), k = z.q.d || 0;
     let on = false;
     const ray = (a, b, hitOn) => { let hit = false; w.rayCast(a, b, (fx, pt, n, fr) => { if (!solid(fx)) return -1; hit = true; return 0; }); return hitOn ? hit : !hit; };
-    if (k === 0) on = ray(p, pl.Vec2(p.x + f.x * PHYS.sensorL, p.y + f.y * PHYS.sensorL), true);
+    if (k === 0) on = ray(p, pl.Vec2(p.x + f.x * PHYS.sensorL, p.y + f.y * PHYS.sensorL), true) || !!(S.X && S.X.see && S.X.see(S, p, f));
     else if (k === 1) { const q = pl.Vec2(p.x + f.x * 0.8, p.y + f.y * 0.8); on = ray(q, pl.Vec2(q.x, q.y - PHYS.cliffL), false); }
     else if (k === 2) on = S.airT > PHYS.airT;
     else on = !!inSpan(S.tr.marks, p.x);
@@ -1266,15 +1279,17 @@ function dropLost(S) {
 // ref.lift — где ждать площадку подъёмника
 function refCtl(ref) {
   const st = { d: 0, p: 0 };
+  for (const q of XPRESS) st['x' + q] = 0;
   return (S) => {
     const x = S.cabPos().x, inR = (r) => !!(r && r.some(([a, b]) => x >= a && x <= b));
     const o = { gas: inR(ref && ref.stop) ? 0 : inR(ref && ref.slow) ? 0.3 : 1, gad: inR(ref && ref.gad), fan: inR(ref && ref.fan), winch: inR(ref && ref.winch), jet: inR(ref && ref.jet), servo: inR(ref && ref.servo), mag: !!ref && (ref.mag === 1 || inR(ref.mag)), pist: inR(ref && ref.pist), drop: false, pop: false };
+    for (const k of XHOLD) o[k] = !!ref && (ref[k] === 1 || inR(ref[k]));
     // Лаборатория: ref.mag — где держать «Магнит» (1 — всё время), ref.pist — где держать «Поршни»
     // ref.tip — где остановиться и держать «Серво» (опрокинуть кузов над бункером)
     if (inR(ref && ref.tip)) { o.servo = true; o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0; }
     // ref.slow — отрезки, где эталон едет тихо (как игрок, который подгазовывает), ref.stop — где отпускает газ (на Луне — тормозит)
     // нажатие: одна позиция — один шаг «нажато», следующий — «отпущено»
-    for (const [k, list] of [['d', 'drop'], ['p', 'pop']]) {
+    for (const [k, list] of [['d', 'drop'], ['p', 'pop'], ...XPRESS.map((q) => ['x' + q, q])]) {
       const L = (ref && ref[list]) || [];
       if (st[k + 'h']) { st[k + 'h'] = 0; continue; }
       if (st[k] < L.length && x >= L[st[k]]) { st[k]++; st[k + 'h'] = 1; o[list] = true; }
@@ -1307,13 +1322,14 @@ function refCtl(ref) {
         if (!D || D.st === 'open') { st['h' + i] = 1; return; }
         o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0; return;
       }
-      const L = k === 'f' ? S.tr.ferries[j] : k === 'q' ? S.tr.quakes[j] : k === 'x' ? S.tr.presses[j] : k === 'z' ? S.tr.lasers[j] : S.tr.mets[j];
+      const xq = XPH[k] && XPH[k](S, j), L = xq ? xq : k === 'f' ? S.tr.ferries[j] : k === 'q' ? S.tr.quakes[j] : k === 'x' ? S.tr.presses[j] : k === 'z' ? S.tr.lasers[j] : S.tr.mets[j];
       if (!L) return;
-      const per = k === 'm' || k === 'x' || k === 'z' ? L[2] : L[3], sh = k === 'm' || k === 'x' || k === 'z' ? L[3] : L[4];
+      const per = xq ? xq[0] : k === 'm' || k === 'x' || k === 'z' ? L[2] : L[3], sh = xq ? xq[1] : k === 'm' || k === 'x' || k === 'z' ? L[3] : L[4];
       let ph = ((((S.t - sh) % per) + per) % per);
       if (k === 'f') ph /= per;
       if (lo <= hi ? ph >= lo && ph <= hi : ph >= lo || ph <= hi) { st['h' + i] = 1; return; }   // от > до — через конец периода
       o.gas = S.cab.getLinearVelocity().x > 0.2 ? -1 : 0;
+      for (const q of XHOLD) if (ref[q] === 1) o[q] = false;   // то, что эталон держит всё время (винты), на время ожидания отпускает
     });
     // камнепад: ref.rock — [x0, x1, i, a]: на x0…x1 стоять, пока после очередного камня i-й скалы не пройдёт a секунд (камень пролетел)
     (ref && ref.rock || []).forEach(([a, b, ri, after], i) => {
@@ -1340,7 +1356,7 @@ function trailerRear(S) {
 // мишень сбита: упала или сдвинута с места
 function targetDown(t) { const b = t.body, p = b.getPosition(); return Math.abs(b.getAngle()) > 0.7 || Math.hypot(p.x - t.x, p.y - t.y) > 1.2; }
 function targetsOf(lv) { return lv.target == null ? [] : [].concat(lv.target); }
-// испытания: проехали чекпойнт — ракеты, баки и батареи снова полные, на бесконечной трассе прибавилось время
+// испытания: проехали чекпойнт — ракеты, баки, батареи и запасы новых миров снова полные, на бесконечной трассе прибавилось время
 function cpStep(S, c) {
   if (S.left !== null) S.left -= DT;
   const cps = S.lv.cps;
@@ -1348,6 +1364,7 @@ function cpStep(S, c) {
     S.cp++; S.events.push('cp');
     for (const r of S.rockets) r.fuel = PHYS.rocketFuel;
     S.fuel = Math.max(S.fuel, S.fuel0); S.charge = S.chargeMax;
+    if (S.X && S.X.refill) S.X.refill(S);   // воздух, торпеды, вода, мячи, заряд замедлителя
     if (S.left !== null) S.left += S.lv.allow[S.cp + 1] || 0;
   }
 }
@@ -1357,7 +1374,7 @@ function killAt(S, x) {
   for (let d = -24; d <= 24; d += 4) { const g = groundAt(S.tr, x + d); if (g !== null) lo = Math.min(lo, g); }
   return lo === Infinity ? S.tr.killY : lo - 8;
 }
-function fail(S, why) { S.state = 'fail'; S.why = why; S.endT = S.t; S.events.push('fail'); }
+function fail(S, why) { S.state = 'fail'; S.why = (S.X && S.X.whyMap && S.X.whyMap[why]) || why; S.endT = S.t; S.events.push('fail'); }
 
 // Итог заезда: какие звёзды заработаны
 function simStars(S) {

@@ -7,9 +7,10 @@ const G = load();
 let fails = 0, oks = 0;
 function ok(cond, msg) { if (cond) oks++; else { fails++; console.log('  ✗ ' + msg); } }
 
-const only = process.argv.slice(2);
+// node tests/levels.js x          — всё, кроме уровней и испытаний (правила, физика, заставка)
+const only = process.argv.slice(2), base = !only.length || only[0] === 'x';
 
-if (!only.length) {
+if (base) {
   console.log('Правила сборки');
   const grid = { W: 8, H: 4, cab: [3, 1] };
   const m = G.newMachine(grid);
@@ -33,19 +34,12 @@ if (!only.length) {
   ok(fit.parts.length === 2, 'подгонка под уровень убирает лишнее (длинную балку, шар)');
 
   console.log('Трассы');
-  for (const t of G.TRACKS) {
-    const tr = G.buildTrack(t.tr);
-    ok(tr.endX > 40 && tr.segs.length >= 1, 'трасса песочницы ' + t.n);
-  }
-  const h = G.flatHeights(); for (let k = 30; k < 33; k++) h[k] = null; for (let k = 50; k < 60; k++) h[k] = 2;
-  const own = G.buildTrack(G.heightsToTrack(h));
-  ok(own.segs.length === 2 && G.groundAt(own, 12 + 31) === null && G.groundAt(own, 12 + 55) === 2, 'своя трасса: яма и подъём');
   const tr = G.buildTrack([['f', 5], ['g', 3, 1], ['f', 5]]);
   ok(G.groundAt(tr, 18.5) === null && Math.abs(G.groundAt(tr, 21) - 1) < 1e-9, 'яма: земли нет, за ней выше на 1');
 }
 
 console.log('Тоннель, лёд, груз');
-if (!only.length) {
+if (base) {
   const tr = G.buildTrack([['f', 4], ['c', 6, 2], ['i', 5, 1], ['f', 4]]);
   ok(tr.roofs.length === 1 && tr.roofs[0][0] === 16 && tr.roofs[0][1] === 22 && tr.roofs[0][2] === 2, 'тоннель: потолок на 16…22 м, на высоте 2');
   ok(G.onIce(tr, 24) && !G.onIce(tr, 21) && Math.abs(G.groundAt(tr, 27) - 1) < 1e-9, 'лёд: 22…27 м, подъём на 1');
@@ -67,7 +61,7 @@ if (!only.length) {
 }
 
 console.log('Прицеп');
-if (!only.length) {
+if (base) {
   const grid = { W: 8, H: 4, cab: [3, 1] };
   const m = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
   ok(G.placePart(m, { t: 'hitch', p: [0, 0] }, grid).ok, 'сцепка ставится');
@@ -105,11 +99,9 @@ if (!only.length) {
   const Sg1 = G.simRun(glass, big, 'drive', () => ({ gas: 1 }), 30), Sg2 = G.simRun(glass, G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; c 0 0; S 0; S 1'), 'drive', () => ({ gas: 1 }), 30);
   ok(Sg1.state === 'fail' && /Стекло/.test(Sg1.why) && Sg2.state === 'win', `стекло на прицепе: без пружин бьётся на кочках, с пружинами — доезжает (${Sg1.why}, ${Sg2.state})`);
   ok(G.mCount(G.mkM([1, 0], 'b 0 0 1 0; c 0 0; S 0; S 1')) === 4, 'пружины прицепа считаются деталями');
-  const Ss = G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, m, 'drive');
-  ok(!!Ss.trl && !!Ss.trl.joint && !G.simCreate({ sbx: true, task: 'flag', tr: [['f', 20]], lim: 999 }, no, 'drive').trl, 'в песочнице прицеп появляется, если есть сцепка');
 }
 
-if (!only.length) {
+if (base) {
   console.log('Второй мир: механизмы и рельеф');
   const CARS = 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0', BIGS = 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0';
   const M = (s, cab) => G.mkM(cab || [1, 0], s);
@@ -173,15 +165,7 @@ if (!only.length) {
   const hi = lv2({ tr: [['f', 10], ['w', 5], ['f', 20]] });
   const Sf = run(hi, M(CARS + '; o 1 1; o 2 1; o 0 0; o 3 0; b 3 0 3 1; f 3 1 0'), { fan: [[0, 99]] }, 30);
   ok(Sf.state !== 'win' || G.groundAt(G.buildTrack(hi.tr), Sf.cabPos().x) !== null, 'финиш во втором мире — у земли, а не в небе над флагом');
-  // трассы второго мира в песочнице проходимы
-  const sb = (id) => Object.assign({ sbx: true, task: 'flag', lim: 999, w: 2 }, { tr: G.TRACKS.find((t) => t.id === id).tr });
-  ok(run(sb('caves'), M(BIGS + '; g 1 0; g 2 0')).state === 'win', 'песочница: «Пещеры» проходит тяжёлая машинка');
-  ok(run(sb('gale'), M(CARS + '; u 1 1; f 2 0 0'), { fan: [[0, 999]] }).state === 'win', 'песочница: «Ветер и скалы» проходит машинка с зонтом и вентилятором');
-  ok(run(sb('snow'), M(BIGS)).state === 'win' && run(sb('snow'), M(CARS)).state !== 'win', 'песочница: «Снег и лёд» — большие колёса проезжают, маленькие вязнут');
-  const lpl = sb('lakepass'), lpL = G.buildTrack(lpl.tr).lifts[0][0], lpW = { lift: [[lpL - 6, lpL - 1.5, 0, 2.4]] }, FHC = M(CARS + '; b 3 0 3 2; q 3 2; P 0 0; P 3 0');
-  const Sp1 = run(lpl, FHC, lpW, 90), Sp2 = run(lpl, FHC, {}, 90), Sp3 = run(lpl, M(CARS + '; b 3 0 3 2; q 3 2'), lpW, 90);
-  ok(Sp1.state === 'win' && Sp2.state === 'fail' && /шахт/.test(Sp2.why) && Sp3.state !== 'win', 'песочница: «Озёрный перевал» — дождаться площадку, проехать по канату и переплыть озеро на поплавках');
-  // третий мир «Луна»: жёсткий удар, двигатели, тяжёлая аномалия, шлюзы, лунотрясение, своя трасса песочницы
+  // третий мир «Луна»: жёсткий удар, двигатели, тяжёлая аномалия, шлюзы, лунотрясение
   {
     const lv3 = (o) => Object.assign({ w: 3, task: 'flag', lim: 99, W: 12, H: 6, cab: [1, 1] }, o), M3 = G.M3;
     const drop = lv3({ tr: [['f', 16], ['w', -12], ['f', 30]] });
@@ -196,8 +180,6 @@ if (!only.length) {
     ok(run(dr(3), M3.SUS).state === 'win' && Sd.state === 'fail' && /Шлюз/.test(Sd.why) && run(dr(3, 3), M3.ROOF).state !== 'win', 'Луна: шлюз открывается с площадки, закрывается через T секунд; в низкую дверь высокая машинка не проходит');
     const qk = lv3({ tr: [['f', 16], ['Q', 10, 6, 4], ['f', 30]] }), xq = G.buildTrack(qk.tr.slice(0, 1)).endX;
     ok(run(qk, M3.SUS, { hold: [[xq - 8, xq - 1, 'q', 0, 2.4, 2.8]] }).state === 'win' && run(qk, M3.SUS).state !== 'win', 'Луна: на трясущемся мосту — дождаться, пока толчки стихнут');
-    const mb = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 3 }, { tr: G.TRACKS.find((t) => t.id === 'moonbase').tr });
-    ok(run(mb, M3.SUS, null, 90).state === 'win' && run(mb, M3.CAR, null, 90).state !== 'win', 'песочница: «Лунная база» — машинка на подвеске проходит, без подвески нет');
   }
   // с 26-го уровня: тонкий лёд, порывы, ворота с кнопкой, снег
   const thin = lv2({ tr: [['f', 10], ['k', 10, 5], ['f', 14]] });
@@ -303,11 +285,6 @@ if (!only.length) {
   ok(run(gp, M4.ROCKUC).state === 'win' && run(gp, M4.ROCKU).state !== 'win', 'датчик обрыва впереди включает ракеты над ямой');
   const jp = au([['f', 10], ['f', 20], ['r', 4, 1.5], ['g', 10, -1.5], ['f', 36]]);
   ok(run(jp, M4.ROCKFA).state === 'win' && run(jp, M4.ROCKF).state !== 'win', 'датчик полёта включает ракету вперёд');
-  // трасса песочницы «Цех»
-  const fc = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 4 }, { tr: G.TRACKS.find((t) => t.id === 'factory').tr }), ft = G.buildTrack(fc.tr);
-  const fx = (i) => x0(fc.tr, i), Bx = ft.wgates[0][0], Px = ft.presses[0][0], Zx = ft.lasers[0][0];
-  const fctl = { servo: [[Bx - 12, Bx - 4]], hold: [[Px - 8, Px - 2, 'x', 0, 1.6, 2.1], [Zx - 7, Zx - 3, 'z', 0, 2, 2.4]] };
-  ok(fx && run(fc, M4.ARMB, fctl, 90).state === 'win' && run(fc, M4.ARMB, null, 90).state !== 'win', 'песочница: «Цех» — стрела у ворот, пресс и лазер надо переждать');
 }
 
 // пятый мир «Лаборатория»: магниты и сталь, батарея, поле, поршни, клешни, обратный мотор
@@ -350,16 +327,53 @@ if (!only.length) {
   const ag = lv5({ mode: 'auto', tr: [['f', 10], ['f', 16], ['m', 4], ['f', 6], ['B', 3.9], ['f', 60]] });
   ok(run(ag, M5.LIFTM).state === 'win' && run(ag, M5.LIFT).state !== 'win', 'автопилот: датчик метки выдвигает поршень к кнопке');
   ok(run(lv5({ mode: 'auto', tr: wall.tr }), M5.CLIMB).state === 'win', 'автопилот: магниты включены всегда');
-  // трасса песочницы «Лаборатория»
-  const lb = Object.assign({ sbx: true, task: 'flag', lim: 999, w: 5 }, { tr: G.TRACKS.find((t) => t.id === 'lab').tr });
-  ok(run(lb, M5.CLIMB, MG, 60).state === 'win' && run(lb, M5.CAR, MG, 60).state !== 'win', 'песочница: «Лаборатория» — стена, зарядка, поле и колба');
+}
+
+if (base) {
+  // миры с шестого: правила, которые не видны на самих уровнях (каждую новинку проверяют эталон и «плохие» машинки её первых уровней)
+  console.log('Миры 6–10');
+  const lvx = (w, tr, o) => Object.assign({ w, task: 'flag', lim: 99, W: 10, H: 5, cab: [3, 1], tr }, o), run = (lv, m, ctl, T) => G.simRun(lv, m, lv.mode || 'drive', G.refCtl(ctl || {}), T || 40);
+  const at = (lv, m, ctl, x, T) => { const S = G.simCreate(lv, m, 'drive'), c = G.refCtl(ctl || {}); while (S.state === 'run' && S.t < (T || 40) && S.cabPos().x < x) G.simStep(S, c(S)); return S; };
+  const { M6, M7, M8, M9, M10 } = G;
+  for (const { w } of G.WORLDS) if (w > 5) ok(G.WX[w].pads.every((p) => p.t.every((t) => G.PARTS[t] && G.PARTS[t].x) && (G.XHOLD.includes(p.k) || G.XPRESS.includes(p.k)) && p.keys.length), `мир ${w}: у каждой кнопки есть деталь, управление и клавиши`);
+  // океан: в водорослях винты не крутятся, балласт кончается
+  const bal = at(lvx(6, [['f', 80]]), M6.SUB4, { scr: 1, up: [[5, 999]] }, 30, 25);
+  ok(bal.cabPos().y > 3, `океан: с балластом машинка всплывает (${bal.cabPos().y.toFixed(1)} м)`);
+  // испытания: у флажка запасы снова полные — воздух, торпеды, вода, мячи, заряд замедлителя
+  const cpt = (w, m, ctl, get) => { const lv = lvx(w, w === 7 ? [['f', 18], ['lava', 6, 0], ['f', 70]] : [['f', 90]], { cps: [42], trial: 1 }), S = at(lv, m, ctl, 40), a = get(S), c = G.refCtl(ctl); while (S.state === 'run' && S.cp < 0) G.simStep(S, c(S)); return [a, get(S), S.cp]; };
+  for (const [w, m, ctl, get, full, what] of [[6, M6.SUB, { scr: 1, up: [[20, 24]] }, (S) => S.air, (S) => S.airMax, 'воздух'], [6, M6.TOR, { scr: 1, torp: [20] }, (S) => S.torpQ.length, (S) => S.xp.torpedo.length, 'торпеды'], [7, M7.CO, { cool: [[25, 36]] }, (S) => S.water, (S) => S.waterMax, 'вода'],
+    [8, M8.GNB, { fire: [18, 24] }, (S) => S.ammo, (S) => S.ammoMax, 'мячи'], [10, M10.CHB, { chron: [[16, 38]] }, (S) => S.chg, () => G.PHYS.chronT, 'заряд']]) {
+    const f = full(at(lvx(w, [['f', 60]]), m, {}, 15)), [a, b, cp] = cpt(w, m, ctl, get);
+    ok(cp === 0 && a < f && b === f, `мир ${w}: у флажка снова полный запас — ${what} (было ${a.toFixed(1)}, стало ${b.toFixed(1)} из ${f})`);
+  }
+  // вулкан: вода в охладителе кончается, источник её возвращает
+  const lake = (spr) => lvx(7, [['f', 26], ['lava', 14, 0], ['f', 12], ...(spr ? [['spr', 0]] : []), ['f', 6], ['lava', 14, 0], ['f', 40]]), wet = { cool: [[34, 48], [66, 80]] };
+  ok(run(lake(1), M7.COB, wet).state === 'win' && run(lake(0), M7.COB, wet).state !== 'win', 'вулкан: воды на второе озеро хватает только после источника');
+  // парк: приземлились на крышу — проигрыш
+  const Sr = run(lvx(8, [['f', 22], ['kat', 14, 45, 1], ['g', 16, 0], ['f', 48]]), M8.GYB, {});
+  ok(Sr.state === 'fail', `парк: без гироскопа с катапульты — неудачная посадка (${Sr.why})`);
+  // джунгли: прыгун отдыхает между прыжками
+  const sp = (n) => lvx(9, [['f', 28], ['spik', 2.5], ['f', n], ['spik', 2.5], ['f', 40]]), js = (n) => ({ jump: [35, 35 + 2.5 + n] });
+  ok(run(sp(16), M9.JMB2, js(16)).state === 'win' && run(sp(5), M9.JMB2, js(5)).state !== 'win', 'джунгли: два прыжка подряд — только если между ними прыгун отдохнул');
+  // будущее
+  const wall = lvx(10, [['f', 30], ['bar', 3], ['f', 50]]), Sb = at(wall, M10.BKB, { blink: [37] }, 46);
+  ok(Sb.blinks.length === 1 && Math.abs(Sb.blinks[0].x1 - Sb.blinks[0].x - G.PHYS.blinkD) < 1e-6, 'будущее: скачок — ровно на свою длину');
+  ok(run(wall, M10.LONGK, { blink: [37] }).state !== 'win' && run(wall, M10.BKB, { blink: [25] }).state !== 'win', 'будущее: длинная машинка в стену не помещается, далеко от стены скачок не поможет');
+  const two = lvx(10, [['f', 26], ['bar', 3], ['f', 7], ['bar', 3], ['f', 50]]);
+  ok(run(two, M10.BKB, { blink: [33, 40] }, 14).state !== 'win', 'будущее: телепорт заряжается две секунды — вторая стена сразу за первой не пускает с ходу');
+  const Sy = run(lvx(10, [['f', 90]]), M10.GVB, { grav: [[20, 90]] });
+  ok(Sy.state === 'fail' && /небо/.test(Sy.why), 'будущее: гравитация без магистрали уносит в небо');
+  const Sc = at(lvx(10, [['f', 90]]), M10.CHB, { chron: [[16, 90]] }, 90, 9);
+  ok(Sc.chg < 2 && Sc.wt < Sc.t - 3, `будущее: замедлитель тратит заряд, часы мира отстают (${Sc.wt.toFixed(1)} из ${Sc.t.toFixed(1)} с)`);
+  const pr = lvx(10, [['f', 26], ['port', 14, 0], ['f', 50]]), v0 = at(pr, M10.BIG, {}, 34).cab.getLinearVelocity().x, Sp = at(pr, M10.BIG, {}, 54);
+  ok(Sp.ports[0].t > 0 && Sp.cab.getLinearVelocity().x > v0 * 0.85, 'будущее: портал скорость не отнимает');
 }
 
 console.log('Уровни');
-for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive4', 'auto4', 'drive5', 'auto5']) {
+for (const key of G.WORLDS.flatMap((W) => [G.wkey('drive', W.w), G.wkey('auto', W.w)])) {
   if (only[0] && only[0] !== key) continue;
-  const list = G.LEVELS[key], mode = key.replace(/[2-5]$/, ''), total = 100;
-  if (!only.length) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
+  const list = G.LEVELS[key], mode = key.replace(/\d+$/, ''), total = 100;
+  if (!only[1]) ok(list.length === total, `${key}: ${total} уровней (сейчас ${list.length})`);
   const names = new Set();
   for (const lv of list) {
     if (only[1] && +only[1] !== lv.i) continue;
@@ -388,7 +402,7 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
     if (lv.cargo) ok(lv.cargo.every((c) => c >= 0 && c < lv.W), tag + ': груз над сеткой');
     if (lv.nw) ok(lv.parts.includes(lv.nw), tag + ': новая деталь доступна');
     if (lv.target != null) for (const x of [].concat(lv.target)) ok(G.groundAt(G.buildTrack(lv.tr), x) !== null, tag + ': мишень стоит на земле');
-    if (/скал/i.test(lv.hint || '') && (lv.target != null || lv.basket != null)) ok([].concat(lv.target != null ? lv.target : lv.basket).every((x) => G.groundAt(G.buildTrack(lv.tr), x) > 1.5), tag + ': цель и правда на скале');
+    if ((lv.w === 7 ? /на скал/i : /скал/i).test(lv.hint || '') && (lv.target != null || lv.basket != null)) ok([].concat(lv.target != null ? lv.target : lv.basket).every((x) => G.groundAt(G.buildTrack(lv.tr), x) > 1.5), tag + ': цель и правда на скале');
     const S = G.simRun(lv, m, mode, G.refCtl(lv.ref), 70);   // эталон жмёт кнопки там, где сказано в lv.ref (gad, fan — отрезки, drop, pop — точки)
     const st = G.simStars(S), t1 = S.t, x1 = S.cabPos().x;
     for (let k = 0; k < 400; k++) G.simStep(S, { gas: 1 });
@@ -408,8 +422,8 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
     // мишени стоят сами: машинка на месте, 8 секунд
     if (lv.w >= 2) {
       const L = G.buildTrack(lv.tr).endX - 12;
-      ok(L >= 80 && L <= 150, tag + `: трасса ${lv.w === 2 ? 'второго' : 'третьего'} мира 80–150 м (${L.toFixed(0)})`);
-      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch', 'jet', 'slow', 'stop', 'hold'].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
+      ok(L >= 80 && L <= 150, tag + `: трасса 80–150 м (${L.toFixed(0)})`);
+      if (lv.mode === 'auto') ok(!['gad', 'fan', 'drop', 'pop', 'wait', 'lift', 'rock', 'winch', 'jet', 'slow', 'stop', 'hold', 'servo', 'pist', ...G.XHOLD, ...G.XPRESS].some((k) => lv.ref[k]), tag + ': в автопилоте эталон ничего не жмёт — всё делают зоны');
     }
     if (lv.task === 'target') {
       const S3 = G.simCreate(lv, m, 'drive');
@@ -423,9 +437,9 @@ for (const key of ['drive', 'auto', 'drive2', 'auto2', 'drive3', 'auto3', 'drive
 if (!only.length || only[0] === 'trial') {
   console.log('Испытания');
   const CART = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0'), CARTB = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');
-  const won = (S) => S.state === 'won' || S.state === 'win', KS = ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'mag'];
+  const won = (S) => S.state === 'won' || S.state === 'win', KS = ['gad', 'fan', 'winch', 'jet', 'servo', 'pist', 'mag', ...G.XHOLD];
   // эталон, у которого все нажатия сдвинуты на d метров
-  const shift = (ref, d) => Object.assign({}, ref, Object.fromEntries(KS.filter((k) => Array.isArray(ref[k])).map((k) => [k, ref[k].map(([a, b]) => [a + d, b + d])])), ref.pop ? { pop: ref.pop.map((x) => x + d) } : {});
+  const shift = (ref, d) => Object.assign({}, ref, Object.fromEntries(KS.filter((k) => Array.isArray(ref[k])).map((k) => [k, ref[k].map(([a, b]) => [a + d, b + d])])), ...['pop', ...G.XPRESS].filter((k) => ref[k]).map((k) => ({ [k]: ref[k].map((x) => x + d) })));
   // opt.idle — сколько кадров машинка стоит на старте, прежде чем нажали «Газ» (игрок не обязан стартовать сразу)
   const run = (lv, m, ref, opt) => { const S = G.simCreate(lv, m, 'drive', opt), ctl = G.refCtl(ref); for (let k = 0; opt && k < (opt.idle || 0); k++) G.simStep(S, { gas: 0 }); while (S.state === 'run' && S.t < (lv.endless ? 600 : 300)) G.simStep(S, ctl(S)); while (S.state === 'win') G.simStep(S, ctl(S)); return S; };
   const names = new Set();
@@ -449,7 +463,7 @@ if (!only.length || only[0] === 'trial') {
     });
     for (const [n, c] of [['маленьких', CART], ['больших', CARTB]]) ok(!won(run(lv, c, lv.ref)), tag + `: простая тележка на ${n} колёсах не проходит`);
   }
-  for (const w of [1, 2, 3, 4, 5]) {
+  for (const { w } of G.WORLDS) {
     if (only[1] && +only[1] !== w) continue;
     const E = G.ENDLESS[w], tag = `бесконечная трасса, мир ${w}`;
     ok(E.st.length >= 10 && new Set(E.st.map((q) => q[0])).size === E.st.length, tag + `: участков достаточно (${E.st.length})`);
@@ -465,7 +479,7 @@ if (!only.length || only[0] === 'trial') {
   }
 }
 
-if (!only.length) {
+if (base) {
   console.log('Заставка');
   ok(G.SPLASH.length === 6, 'шесть сцен');
   for (const sc of G.SPLASH) {

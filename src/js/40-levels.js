@@ -46,8 +46,8 @@ const WORLDS = [
   { w: 5, name: 'Лаборатория', sub: 'Магниты, стальные стены и потолки, поршни и клешни' }
 ];
 const wkey = (mode, w) => (w > 1 ? mode + w : mode);
-const keyWorld = (key) => (/[2-5]$/.test(key) ? +key.slice(-1) : 1);
-const keyMode = (key) => key.replace(/[2-5]$/, '');
+const keyWorld = (key) => +((/\d+$/.exec(key) || [1])[0]);
+const keyMode = (key) => key.replace(/\d+$/, '');
 
 // эталонные машинки
 const CAR = mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0');
@@ -88,8 +88,9 @@ const B = (m) => ({ m });
 // Набор деталей уровня (решение от 23.12.2026): то, что нужно (эталон, «плохие» машинки, новинка, упомянутое в подсказке), и ещё немного
 // лишних — чтобы выбирать, но не искать нужное среди пятнадцати. На экзаменах (25, 50, 75, 100) — все открытые детали.
 const SPARE = 3;            // сколько видов деталей сверх эталона
-const HINT_PARTS = { big: /больш\S* кол[её]с/i, spring: /пружин|подвеск/i, hinge: /шарнир/i, rocket: /ракет/i, plate: /пластин/i, balloon: /шар[аы]?(?![а-яё])|шаров/i, weight: /гир[яиюе]/i, wing: /крыл/i, hitch: /сцепк/i, fan: /вентилятор/i, prop: /винт/i, hook: /крюк/i, umbrella: /зонт/i, ski: /лыж|(?:^|[^а-яё])сан(?:и|ях)/i, float: /поплав/i, winch: /лебёдк/i, jet: /двигател/i, tank: /(?:^|[^а-яё])бак/i, leg: /посадочн\S* ног|на ног/i, servo: /серво|стрел[аыу]/i, sensor: /датчик/i, magnet: /магнит(?!н)/i, battery: /батаре/i, piston: /порш/i, claw: /клешн/i };
-const NEEDS = { tank: 'jet', jet: 'tank', battery: 'magnet', magnet: 'battery', sensor: 'servo' };   // лишняя деталь без пары бесполезна — не предлагаем
+const HINT_PARTS = { big: /больш\S* кол[её]с/i, spring: /пружин|подвеск/i, hinge: /шарнир/i, rocket: /ракет/i, plate: /пластин/i, balloon: /шар[аы]?(?![а-яё])|шаров/i, weight: /гир[яиюе]/i, wing: /крыл/i, hitch: /сцепк/i, fan: /вентилятор/i, prop: /винт/i, hook: /крюк/i, umbrella: /зонт/i, ski: /лыж|(?:^|[^а-яё])сан(?:и|ях)/i, float: /поплав/i, winch: /лебёдк/i, jet: /двигател/i, tank: /(?:^|[^а-яё])бак/i, leg: /посадочн\S* ног|на ног/i, servo: /серво|стрел[аыу]/i, sensor: /датчик/i, magnet: /магнит(?!н)/i, battery: /батаре/i, piston: /порш/i, claw: /клешн/i,
+  screw: /винт/i, ballast: /балласт/i, torpedo: /торпед/i, cooler: /охлад/i, stonew: /каменн\S* кол/i, drill: /бур(?![а-яё])|бур(?:ом|а|у|ы)(?![а-яё])/i, turbo: /турбо/i, gyro: /гироскоп/i, gun: /мячем/i, jumper: /прыгун/i, paw: /когт/i, grap: /кошк/i, blink: /телепорт|скач/i, grav: /гравита/i, chron: /замедл/i };
+const NEEDS = { tank: 'jet', jet: 'tank', battery: 'magnet', magnet: 'battery' };   // лишняя деталь без пары бесполезна — не предлагаем
 function pickParts(lv, all) {
   if (lv.no) all = all.filter((t) => !lv.no.includes(t));   // без этих деталей уровень требует своей новинки
   if (lv.i % 25 === 0 || !lv.ref) return all;
@@ -103,19 +104,25 @@ function pickParts(lv, all) {
   if (set.has('jet')) set.add('tank');
   if (set.has('magnet')) set.add('battery');
   // на Заводе и в Лаборатории «Автопилота» механизмы слушаются датчиков — без датчика они тоже бесполезны
-  const need = (t) => (lv.mode === 'auto' && lv.w >= 4 && ['servo', 'hook', 'piston', 'claw'].includes(t) ? 'sensor' : NEEDS[t]);
-  const pool = all.filter((t) => !set.has(t) && !(need(t) && !set.has(need(t))) && (t !== 'hitch' || lv.trailer));
+  // (с шестого мира механизмы — те, у которых есть своя кнопка; гребные винты в автопилоте крутятся сами)
+  const mech = WX[lv.w] ? WX[lv.w].pads.flatMap((p) => p.t).filter((t) => t !== 'screw') : ['servo', 'hook', 'piston', 'claw'];
+  const need = (t) => (t === 'sensor' ? mech : lv.mode === 'auto' && lv.w >= 4 && mech.concat('claw').includes(t) ? ['sensor'] : NEEDS[t] ? [NEEDS[t]] : null);
+  const pool = all.filter((t) => !set.has(t) && !(need(t) && !need(t).some((x) => set.has(x))) && (t !== 'hitch' || lv.trailer));
   for (let k = lv.i * 7; pool.length && set.size - own.size < SPARE; k += 3) set.add(pool.splice(k % pool.length, 1)[0]);
   return all.filter((t) => set.has(t));
 }
 
 const LEVELS = { drive: [], auto: [], drive2: [], auto2: [], drive3: [], auto3: [], drive4: [], auto4: [], drive5: [], auto5: [] };
+// миры с шестого описаны в WX (15-wx.js): детали и порядок их появления — там же
+for (const w in WX) { LEVELS['drive' + w] = []; LEVELS['auto' + w] = []; WORLDS.push({ w: +w, name: WX[w].name, sub: WX[w].sub }); }
+function partsForX(w, n, mode) { const X = WX[w], out = X.base.slice(0, 3); for (const [k, ids] of X.unlock[mode]) if (n >= k) out.push(...ids); return out.concat(X.base.slice(3)); }
+function newAtX(w, n, mode) { const u = WX[w].unlock[mode].find(([k]) => k === n); return u ? u[1][0] : null; }
 function L(key, o) {
   const w = keyWorld(key), mode = keyMode(key);
   const n = LEVELS[key].length + 1;
   const lv = Object.assign({ mode, key, w, i: n, task: 'flag', W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1], lim: 8 }, o);
-  lv.all = o.parts || (w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
-  if (lv.nw === undefined) lv.nw = w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
+  lv.all = o.parts || (WX[w] ? partsForX(w, n, mode) : w === 5 ? partsFor5(n, mode) : w === 4 ? partsFor4(n, mode) : w === 3 ? partsFor3(n) : w === 2 ? partsFor2(n) : partsFor(n));
+  if (lv.nw === undefined) lv.nw = WX[w] ? newAtX(w, n, mode) : w === 5 ? newAt5(n, mode) : w === 4 ? newAt4(n, mode) : w === 3 ? newAt3(n) : w === 2 ? newAt2(n) : newAt(n);
   lv.parts = o.parts || pickParts(lv, lv.all);
   LEVELS[key].push(lv);
 }

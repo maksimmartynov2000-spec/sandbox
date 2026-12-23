@@ -60,7 +60,7 @@ function drawPeaks(c, cam, w, h, base) {
 // ---------- мелочи на земле: трава, цветы, камешки ----------
 // x0…x1 — что видно; координаты трассы
 function drawDecor(c, tr, w, x0, x1) {
-  if (w > 3) return;
+  if (w > 3) { const X = WX[w]; if (X && X.look.decor) X.look.decor(c, tr, x0, x1); return; }
   const soil = [], big = [];
   for (let k = Math.floor(x0 / 1.3); k <= x1 / 1.3; k++) {   // камни в толще земли
     const x = (k + hash1(k + 31) * 0.8) * 1.3, g = groundAt(tr, x); if (g === null || groundAt(tr, x + 0.5) === null || groundAt(tr, x - 0.5) === null) continue;
@@ -122,7 +122,7 @@ function fxStep(F, S) {
     const p = q.body.getPosition(), v = q.body.getLinearVelocity(), st = F.w[i] || (F.w[i] = { air: 0, vy: 0 }), on = touching(q.body), g = groundAt(S.tr, p.x);
     const road = on && g !== null && Math.abs(p.y - q.r - g) < 0.3 && !onIce(S.tr, p.x);
     const col = onSnow(S.tr, p.x) ? '255,255,255' : THEME_COL.puff;
-    if (road && w <= 3) {
+    if (road && (w <= 3 || (WX[w] && WX[w].look.dust))) {
       const slip = Math.abs(q.body.getAngularVelocity() * q.r + v.x), sp = Math.abs(v.x), rate = (sp > 2.5 ? sp * 1.1 : 0) + (q.motor && slip > 1.5 ? 14 : 0);
       if (Math.random() < rate * dt) add(p.x - Math.sign(v.x || 1) * q.r * 0.5, g + 0.1, -v.x * 0.08 + rnd(-0.4, 0.4), rnd(0.3, 1.1), rnd(0.07, 0.14) * (0.6 + q.r * 0.5), rnd(0.25, 0.5), moon ? 1.1 : 0.7, col, 0.5);
     }
@@ -136,6 +136,7 @@ function fxStep(F, S) {
     const p = r.body.getWorldPoint(r.lp), d = r.body.getWorldVector(r.dir), v = r.body.getLinearVelocity();
     add(p.x - d.x * 0.95, p.y - d.y * 0.95, v.x * 0.3 - d.x * 2 + rnd(-0.3, 0.3), v.y * 0.3 - d.y * 2 + rnd(-0.3, 0.3), rnd(0.09, 0.15), 0.6, rnd(0.6, 1), THEME_DARK || moon ? '190,195,204' : '125,130,140', 0.38);
   }
+  if (S.X && S.X.look.fx) S.X.look.fx(S, add, rnd, dt);
   for (let k = ps.length - 1; k >= 0; k--) {
     const q = ps[k]; q.t += dt; if (q.t >= q.max) { ps.splice(k, 1); continue; }
     q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.gr * dt; const f = 1 - 2.2 * dt; q.vx *= f; q.vy = q.vy * f - (moon ? 0.6 : 0.3) * dt;

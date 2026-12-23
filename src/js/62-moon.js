@@ -81,6 +81,7 @@ function drawCan(c, x, y, t) {
 }
 // образец — фиолетовый кристалл
 function drawGem(c, x, y, t) {
+  const X = G && WX[curLv().w]; if (X && X.look.gem) { X.look.gem(c, x, y, t); return; }
   const bob = Math.sin(t * 2 + x * 1.3) * 0.07;
   c.save(); c.translate(x, y + bob);
   c.beginPath(); c.moveTo(0, 0.36); c.lineTo(0.24, 0.08); c.lineTo(0.14, -0.3); c.lineTo(-0.14, -0.3); c.lineTo(-0.24, 0.08); c.closePath();
@@ -91,6 +92,7 @@ function drawGem(c, x, y, t) {
 }
 // парящая платформа: плита с соплами снизу
 function drawFerry(c, x, y) {
+  const X = G && WX[curLv().w]; if (X && X.look.ferry) { X.look.ferry(c, x, y); return; }
   const w = FERRY_W / 2;
   rrect(c, x - w, y - 0.4, 2 * w, 0.4, 0.1); c.fillStyle = '#A9B3BE'; c.fill(); c.strokeStyle = '#5C6470'; c.lineWidth = 0.05; c.stroke();
   c.fillStyle = '#F2B630'; c.fillRect(x - w + 0.1, y - 0.1, 2 * w - 0.2, 0.06);
@@ -101,6 +103,7 @@ function drawFerry(c, x, y) {
 }
 // бортик платформы (виден над плитой)
 function drawFerryGate(c, x, y, top) {
+  const X = G && WX[curLv().w]; if (X && X.look.ferryGate) { X.look.ferryGate(c, x, y, top); return; }
   const h = y + 0.35 - top; if (h < 0.05) return;
   c.fillStyle = '#F2B630'; c.fillRect(x - 0.08, top, 0.16, h); c.strokeStyle = '#7A4F10'; c.lineWidth = 0.04; c.strokeRect(x - 0.08, top, 0.16, h);
 }

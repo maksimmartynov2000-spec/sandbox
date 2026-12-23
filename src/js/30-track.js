@@ -77,7 +77,7 @@ const PIT = 30;
 function buildTrack(ops) {
   const segs = [], tops = [], roofs = [], ice = [], spikes = [], walls = [], boxes = [], winds = [], thin = [], buttons = [], gates = [], snow = [], lifts = [], scree = [], cables = [], lakes = [], rocks = [], geysers = [], avs = [], anchors = [],
     pads = [], cans = [], gems = [], zerog = [], shade = [], mets = [], heavy = [], rails = [], ferries = [], dust = [], quakes = [], doors = [],
-    belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [], steel = [], fields = [], chargers = [], items = [];
+    xl = Object.fromEntries(XLISTS.map((k) => [k, []])), belts = [], presses = [], wgates = [], hoppers = [], lasers = [], marks = [], steel = [], fields = [], chargers = [], items = [];
   let x = -14, y = 0;
   let cur = [[-14, 20], [-14, 0]], top = [[-14, 0]];
   const r3 = (v) => +v.toFixed(3);
@@ -87,9 +87,13 @@ function buildTrack(ops) {
     for (let k = 1; k <= n; k++) pt(x0 + L * k / n, y0 + f(k / n));
   };
   pt(12, 0);
+  // карандаш для команд новых миров (XOPS, 15-wx.js); gap(L, dy) — пропасть, дальше земля выше на dy
+  const pen = { get x() { return x; }, get y() { return y; }, pt, curve, r3, add: (k, v) => xl[k].push(v),
+    gap: (L, dy) => { cur.push([r3(x), r3(y - PIT)]); segs.push(cur); tops.push(top); x += L; y += dy || 0; cur = [[r3(x), r3(y - PIT)], [r3(x), r3(y)]]; top = [[r3(x), r3(y)]]; } };
   for (const op of ops) {
     const [c, a, b, n] = op;
-    if (c === 'f') pt(x + a, y);
+    if (XOPS[c]) XOPS[c](pen, op);
+    else if (c === 'f') pt(x + a, y);
     else if (c === 's') curve(a, (t) => b * (1 - Math.cos(Math.PI * t)) / 2);
     else if (c === 'r') pt(x + a, y + b);
     else if (c === 'h') curve(a, (t) => b * (1 - Math.cos(2 * Math.PI * t)) / 2);
@@ -179,7 +183,8 @@ function buildTrack(ops) {
   for (const t of tops) for (const p of t) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
   for (const k of items) { const g = groundAt({ tops }, k[0]); k[1] = r3(g === null ? k[1] : g); }   // [x, земля]
   for (const k of cans.concat(gems, chargers)) { const g = groundAt({ tops }, k[0]); k[1] = r3((g === null ? k[2] : g) + k[1]); k.length = 2; }   // над пропастью — от карандаша
-  return { segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
+  for (const f of XPOST) f({ tops, roofs }, xl);
+  return { ...xl, segs, tops, roofs, ice, spikes, walls, boxes, winds, thin, buttons, gates, snow, lifts, scree, cables, lakes, rocks, geysers, avs, anchors,
     pads, cans, gems, zerog, shade, mets, heavy, rails, ferries, dust, quakes, doors, belts, presses, wgates, hoppers, lasers, marks, steel, fields, chargers, items, endX, x0: -14, lo, hi, killY: lo - 8 };
 }
 // высота потолка пещеры над x (или null)

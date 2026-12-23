@@ -716,7 +716,7 @@ function simStep(S, inp) {
     if (!w.motor || !w.joint) continue;
     const dark = S.tr.shade.length && inSpan(S.tr.shade, w.body.getPosition().x);   // лунная ночь: в тени мотор не крутит
     w.joint.enableMotor(gas !== 0 && !dark);
-    w.joint.setMotorSpeed((gas === -2 ? 0 : gas > 0 ? -w.P.speed * Math.min(1, gas) : gas < 0 ? w.P.speed * 0.6 : 0) * (w.rev ? -1 : 1));
+    w.joint.setMotorSpeed((gas === -2 ? 0 : gas > 0 ? -w.P.speed * Math.min(1, gas) : gas < 0 ? w.P.speed * 0.6 : 0) * (w.rev ? -1 : 1) * (S.gup ? -1 : 1));
   }
   for (const r of S.rockets) {
     r.on = gad && r.fuel > 0;

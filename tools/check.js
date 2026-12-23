@@ -1,7 +1,7 @@
 // Проверка «Sandbox» в браузере: вид на телефонах, планшетах и компьютере (обе ориентации, светлая и тёмная тема),
 // главный экран, уровни, мастерская всех 2000 уровней, сборка касаниями, заезд и итог, новинки 51–100 в заезде (тоннель, лёд, мяч, стекло, прицеп — короткий, длинный, двойной, пружины на колёсах прицепа, финальный экзамен,
 // мишени, таймер «на время»), новинки миров 6–10, испытания и бесконечные трассы,
-// настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
+// обучение, перенос деталей, «Вернуть», «Гараж», пауза, награды, музыка, настройки, облёт трассы при открытии уровня, конфетти и торможение на финише, заставка (все сцены на всех экранах, касание с 5-й секунды, сама через 10 с, не та же сцена подряд,
 // «уменьшение движения», нет после самообновления), самообновление и работа без интернета. Скриншоты — в .work/check/ (посмотреть глазами).
 // Запуск: node tools/check.js   (нужен Playwright)      node tools/check.js quick — только iPhone 15 и iPad Pro 11
 const { chromium } = require('playwright');
@@ -25,7 +25,7 @@ const ONLY = (process.argv.find((a) => a.startsWith('only=')) || '').slice(5).sp
 const SITE = path.join(ROOT, '.work', 'site' + TAG);
 fs.mkdirSync(SITE, { recursive: true });
 const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '23')));
+const put = (build, ver) => fs.writeFileSync(path.join(SITE, 'index.html'), SRC.replace(/(name="app-build" content=")[^"]*/, '$1' + build).replace(/(name="app-version" content=")[^"]*/, '$1' + (ver || '24')));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(SITE, f));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
@@ -84,7 +84,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   put('2026-01-01·aaaaaaaa');
   let SPLASH_NAMES = [];
   {
-    const ctx = await browser.newContext(); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
+    const ctx = await browser.newContext(); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; window.__noTut = true; });
     const page = await ctx.newPage(); await page.goto(url);
     SPLASH_NAMES = await page.evaluate(() => window.__app.SPLASH.map((s) => s.name));
     await ctx.close();
@@ -93,7 +93,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   for (const [name, w, h] of NODEV ? [] : ONLY.length ? DEVICES.filter((d) => ONLY.includes(d[0])) : QUICK ? DEVICES.filter((d) => ['iphone15', 'ipadpro11'].includes(d[0])) : DEVICES) {
     for (const scheme of PK > 1 ? ['light'] : ['light', 'dark']) {
       turn = 0; const mineL = () => scheme === 'dark' || mine();
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; window.__noTut = true; });
       const page = await ctx.newPage();
       const errs = [];
       page.on('pageerror', (e) => errs.push(String(e)));
@@ -720,6 +720,69 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
       ok(errs.length === 0, `${L}: без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
       await ctx.close();
+      // ---------- версия 24: обучение, перенос деталей, «Вернуть», «Гараж», пауза, итог, награды, музыка ----------
+      if (PK === 1) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: 1, hasTouch: name !== 'desktop' }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
+        const page = await ctx.newPage(), errs = [];
+        page.on('pageerror', (e) => errs.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+        const shot = async (s) => { if (main) await page.screenshot({ path: path.join(WORK, `${name}-${scheme}-24${s}.png`) }); };
+        const P = () => page.evaluate(() => JSON.stringify(window.__app.game().m)), xy = (i, j) => page.evaluate(([i, j]) => window.__app.nodeXY(i, j), [i, j]);
+        const drag = async (a, b, hold) => { const A = await xy(...a), B = await xy(...b); await page.mouse.move(...A); await page.mouse.down(); if (hold) await page.waitForTimeout(hold); await page.mouse.move((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, { steps: 4 }); await page.mouse.move(...B, { steps: 4 }); };
+        await page.goto(url); await page.waitForTimeout(200);
+        ok(await page.evaluate(() => { const q = document.querySelector('.hero').getBoundingClientRect(); return document.documentElement.scrollHeight <= innerHeight + 1 && q.height > 100 && [...document.querySelectorAll('.tile')].length === 4; }), `${L}: главный экран целиком без прокрутки, четыре плитки`);
+        const hb = await (await page.$('.hero canvas')).boundingBox(); await page.mouse.click(hb.x + hb.width / 2, hb.y + hb.height * 0.75); await page.waitForTimeout(120);   // машинка подпрыгивает
+        // обучение: шаги идут сами, лишней подсказки нет
+        const step = () => page.evaluate(() => (document.querySelector('#gNote.step') && !document.querySelector('#gNote').hidden ? document.querySelector('#gNote small').textContent : ''));
+        await page.evaluate(() => window.__app.openLevel('drive', 1)); await page.waitForTimeout(150);
+        ok(/Шаг 1 из 5/.test(await step()), `${L}: у новичка на первом уровне — обучение (${await step()})`); await layoutOk(page, L + ' обучение', w, h); await shot('tut1');
+        const [ci, cj] = await page.evaluate(() => window.__app.game().m.cab);
+        await drag([ci, cj], [ci - 1, cj]); await page.mouse.up(); await drag([ci + 1, cj], [ci + 2, cj]); await page.mouse.up(); await page.waitForTimeout(60);
+        ok(/Шаг 2/.test(await step()), `${L}: обучение: балки стоят — дальше колёса (${await step()})`);
+        await tool(page, 'wheel'); await tapNode(page, ci - 1, cj); await tapNode(page, ci + 2, cj); ok(/Шаг 3/.test(await step()), `${L}: обучение: дальше моторы (${await step()})`);
+        await tool(page, 'motor'); await tapNode(page, ci - 1, cj); await tapNode(page, ci + 2, cj); ok(/Шаг 4/.test(await step()), `${L}: обучение: дальше «Пуск» (${await step()})`); await shot('tut4');
+        ok(await nparts(page) === 6, `${L}: обучение: машинка собрана (${await nparts(page)})`);
+        // перенос: колесо с мотором — просто тянуть; с балкой в руках — подержать; отпустить за сеткой — деталь остаётся где была
+        const was = await P(); await tool(page, 'wheel'); await drag([ci + 2, cj], [ci + 2, cj + 1]); await page.waitForTimeout(60); await shot('move'); await page.mouse.up(); await page.waitForTimeout(60);
+        const moved = await page.evaluate(([i, j]) => ['wheel', 'motor'].every((t) => window.__app.game().m.parts.some((q) => q.t === t && q.p[0] === i && q.p[1] === j)), [ci + 2, cj + 1]);
+        ok(moved && await nparts(page) === 6, `${L}: колесо вместе с мотором переехало пальцем`);
+        await page.click('[data-g="undo"]'); ok(await P() === was, `${L}: «Отменить» возвращает деталь на место`);
+        await page.click('[data-g="redo"]'); ok(await P() !== was && await page.evaluate(() => document.querySelector('[data-g="redo"]').classList.contains('dim')), `${L}: «Вернуть» повторяет отменённое`);
+        await page.click('[data-g="undo"]'); await tool(page, 'beam'); await drag([ci - 1, cj], [ci - 1, cj + 1], 450); await page.mouse.up(); await page.waitForTimeout(60);
+        ok(await page.evaluate(([i, j]) => window.__app.game().m.parts.some((q) => q.t === 'wheel' && q.p[0] === i && q.p[1] === j), [ci - 1, cj + 1]), `${L}: с балкой в руках деталь переносится после удержания`);
+        await page.click('[data-g="undo"]'); ok(await P() === was, `${L}: после отмены — прежняя машинка`);
+        // «Гараж»
+        await page.click('[data-g="garage"]'); await page.waitForTimeout(60); await page.click('#sheet [data-act="put"]'); await page.waitForTimeout(80); await layoutOk(page, L + ' гараж', w, h); await shot('garage');
+        await page.click('#sheet [data-act="name"]'); await page.waitForTimeout(40); await page.click('#sheet [data-act="close"]');
+        ok(await page.evaluate(() => garGet().length === 1 && same(garGet()[0].m, G.m)), `${L}: машинка сохранилась в «Гараж»`);
+        // заезд: последний шаг обучения, пауза, итог
+        await page.click('[data-g="go"]'); await page.waitForTimeout(120); ok(/Шаг 5/.test(await step()), `${L}: обучение: в заезде — про «Газ» (${await step()})`);
+        await page.click('[data-g="pause"]'); await page.waitForTimeout(80); const t0 = await page.evaluate(() => window.__app.game().S.t); await page.waitForTimeout(250);
+        ok(await page.isVisible('#gPause') && await page.evaluate(() => window.__app.game().S.t) === t0, `${L}: на паузе время стоит`); await layoutOk(page, L + ' пауза', w, h); await shot('pause');
+        await page.click('#gPause [data-g="tmus"]'); ok(await page.evaluate(() => !MUS.on && store.get('music', true) === false && SND.on), `${L}: музыка выключается отдельно от звука`); await page.click('#gPause [data-g="tmus"]');
+        await page.click('#gPause [data-g="resume"]'); await page.evaluate(() => { const G = window.__app.game(), c = refCtl(G.lv.ref); let n = 0; while (G.S.state === 'run' && n++ < 9000) simStep(G.S, c(G.S)); }); await page.waitForSelector('#gRes:not([hidden])', { timeout: 6000 }).catch(() => {}); await page.waitForTimeout(900);
+        ok(await page.evaluate(() => document.querySelectorAll('#gRes .r3 .st').length === 3 && /Первый финиш/.test(document.querySelector('#gRes').textContent)), `${L}: в итоге — три звезды и первое достижение`);
+        ok(await page.evaluate(() => { const r = document.querySelector('#gRes .rc'), b = [...r.querySelectorAll('.rbtns .btn')].pop().getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0 && r.scrollHeight <= r.clientHeight + 2; }), `${L}: итог помещается на экран целиком`); await layoutOk(page, L + ' итог с наградой', w, h); await shot('result');
+        ok(await page.evaluate(() => { openLevel('drive', 1); return !document.querySelector('#gNote.step') || document.querySelector('#gNote').hidden; }), `${L}: обучение второй раз не показывается`);
+        // машинка из «Гаража» в другом мире
+        await page.evaluate(() => { openLevel('drive4', 6); G.m.parts = []; }); await closeNote(page); await page.click('[data-g="garage"]'); await page.waitForTimeout(60); await page.click('#sheet [data-act="take"]'); await page.waitForTimeout(80);
+        ok(await nparts(page) === 6, `${L}: машинка из «Гаража» встала на уровень другого мира`);
+        // награды: карточки, выбор раскраски и образа, рисунок машинки меняется
+        await page.evaluate(() => { const p = Object.fromEntries(PROG_KEYS.map((k) => [k, {}])); for (let i = 1; i <= 100; i++) p.drive[i] = p.auto[i] = [1, 1, 1]; store.set('prog', p); renderHome(); }); await page.click('[data-act="rewards"]'); await page.waitForTimeout(80);
+        await layoutOk(page, L + ' награды, раскраски', w, h); await shot('rw-p');
+        const px = () => page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 120; const x = c.getContext('2d'); x.setTransform(40, 0, 0, -40, 20, 80); drawBeam(x, [0, 0], [2, 0]); return c.toDataURL(); });
+        const c0 = await px(); await page.click('.rwi:not(.off):not(.on)'); await page.waitForTimeout(40); ok(await px() !== c0 && await page.evaluate(() => skinGet().p.id === store.get('skin', {}).p), `${L}: раскраска меняет машинку и запоминается`);
+        await page.click('[data-act="rwtab"][data-t="h"]'); await page.waitForTimeout(60); await layoutOk(page, L + ' награды, водитель', w, h); await shot('rw-h'); await page.click('.rwi:not(.off):not(.on)');
+        ok(await page.evaluate(() => store.get('skin', {}).h === skinGet().h.id && !!skinGet().h.id), `${L}: образ водителя запоминается`);
+        ok(await page.evaluate(() => { const off = document.querySelector('.rwi.off'); if (!off) return true; const a = JSON.stringify(store.get('skin', {})); off.click(); return JSON.stringify(store.get('skin', {})) === a; }), `${L}: закрытую награду выбрать нельзя`);
+        await page.click('[data-act="rwtab"][data-t="a"]'); await page.waitForTimeout(60); await layoutOk(page, L + ' награды, достижения', w, h); await shot('rw-a');
+        // новое — в файле прогресса
+        ok(await page.evaluate(() => { const t = JSON.stringify(saveData()), a = [store.get('garage', []).length, store.get('ach', {}), store.get('skin', {})]; for (const k of Object.keys(localStorage)) if (k.startsWith('btk:')) localStorage.removeItem(k); const r = saveRead(t); if (!r || !saveApply(r)) return false; return store.get('garage', []).length === a[0] && same(Object.keys(store.get('ach', {})).sort(), Object.keys(a[1]).sort()) && same(store.get('skin', {}), a[2]); }), `${L}: «Гараж», достижения и раскраска переезжают в файле прогресса`);
+        // музыка своя у каждого мира
+        await page.evaluate(() => { renderHome(); sndUnlock(); });
+        ok(await page.evaluate(() => { const seen = new Set(); for (const W of WORLDS) seen.add(JSON.stringify(WMUS[W.w])); for (const n of Object.keys(SFX)) sfx(n); return seen.size === WORLDS.length; }), `${L}: у каждого мира своя музыка`);
+        await page.waitForTimeout(200); ok(errs.length === 0, `${L}: версия 24 — без ошибок JS ${errs.slice(0, 3).join(' | ')}`);
+        await ctx.close();
+      }
     }
   }
 
@@ -727,7 +790,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   // ---------- облёт трассы при открытии и праздник на финише ----------
   for (const [name, w, h] of [['iphone15', 393, 852], ['iphone15-land', 852, 393], ['ipadpro11', 834, 1194]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: true });
-    await ctx.addInitScript(() => { window.__noSplash = true; });
+    await ctx.addInitScript(() => { window.__noSplash = true; window.__noTut = true; });
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e)));
@@ -775,7 +838,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   {
     // «уменьшение движения»: без облёта, подсказка сразу
     const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { window.__noSplash = true; });
+    await ctx.addInitScript(() => { window.__noSplash = true; window.__noTut = true; });
     const page = await ctx.newPage();
     await page.goto(url);
     await page.evaluate(() => window.__app.openLevel('drive', 1));
@@ -873,7 +936,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
 
   // ---------- самообновление ----------
   {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; window.__noTut = true; });
     const page = await ctx.newPage();
     put('2026-01-01·aaaaaaaa');
     await page.goto(url);
@@ -888,11 +951,11 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await page.evaluate(() => { window.__app.openLevel('drive', 1); const G = window.__app.game(); G.m = JSON.parse(JSON.stringify(window.__app.LEVELS.drive[0].ref.m)); window.__app.store.set('m:drive:1', G.m); });
     if (await page.isVisible('#gNote')) await page.click('#gNote [data-g="note"]');
     await page.click('[data-g="go"]');
-    put('2026-01-03·cccccccc', '24');
+    put('2026-01-03·cccccccc', '25');
     await page.evaluate(() => window.__upd.check());
     await page.waitForTimeout(700);
     const ub = await page.evaluate(() => (document.querySelector('#updbar b') || {}).textContent || '');
-    ok(ub === 'Вышла версия\u00a024', `обновление: на плашке номер версии числом («${ub}»)`);
+    ok(ub === 'Вышла версия\u00a025', `обновление: на плашке номер версии числом («${ub}»)`);
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-02·bbbbbbbb', 'обновление: во время заезда не перезагружается');
     ok(await page.isVisible('#updbar'), 'обновление: показана плашка «Обновить»');
     await page.screenshot({ path: path.join(WORK, 'updbar.png') });
@@ -901,14 +964,14 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     ok(await page.evaluate(() => window.__upd.build) === '2026-01-03·cccccccc', 'обновление: кнопка «Обновить» — обновилось');
     await page.waitForTimeout(600);
     const tt = await page.evaluate(() => [window.__upd.ver, document.querySelector('#toast').textContent]);
-    ok(tt[0] === '24' && tt[1] === 'Обновлено до версии\u00a024', `обновление: после обновления — «Обновлено до версии 24» (${tt.join(' | ')})`);
+    ok(tt[0] === '25' && tt[1] === 'Обновлено до версии\u00a025', `обновление: после обновления — «Обновлено до версии 25» (${tt.join(' | ')})`);
     ok(await page.evaluate(() => (window.__app.store.get('m:drive:1') || { parts: [] }).parts.length) === 6, 'обновление: машинка уровня сохранилась');
     await ctx.close();
   }
 
   // ---------- без интернета (service worker работает только на https или localhost) ----------
   {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { window.__noSplash = true; window.__noFly = true; window.__noTut = true; });
     const page = await ctx.newPage();
     await page.goto(url.replace('127.0.0.1', 'localhost'));
     await page.evaluate(() => navigator.serviceWorker.register('sw.js'));

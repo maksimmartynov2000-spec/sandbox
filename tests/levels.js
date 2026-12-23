@@ -33,6 +33,25 @@ if (base) {
   const fit = G.fitMachine(big, { W: 8, H: 4, cab: [3, 1] }, ['beam', 'wheel', 'motor']);
   ok(fit.parts.length === 2, 'подгонка под уровень убирает лишнее (длинную балку, шар)');
 
+  console.log('Перенос деталей и «Гараж»');
+  {
+    const g8 = { W: 8, H: 4, cab: [3, 1] }, a = G.mkM([1, 0], 'b 0 0 1 0; w 0 0; m 0 0; r 1 1 2; p 2 0');
+    const wh = a.parts[1], r1 = G.movePart(a, wh, 3, 1, g8);
+    ok(r1.ok && r1.m.parts.length === 5 && ['wheel', 'motor'].every((t) => r1.m.parts.some((q) => q.t === t && q.p[0] === 3 && q.p[1] === 1)), 'колесо переносится вместе с мотором');
+    ok(a.parts.length === 5 && wh.p[0] === 0, 'прежняя машинка при переносе не меняется');
+    ok(!G.movePart(a, wh, -1, 0, g8).ok && !G.movePart(a, a.parts[0], 8, 0, g8).ok, 'за сетку деталь не переносится');
+    const r2 = G.movePart(a, a.parts[3], 1, 1, g8);
+    ok(r2.ok && r2.m.parts[3].d === 2, 'ракета переносится со своим поворотом и остаётся на своём месте в списке');
+    ok(G.movePart(a, a.parts[0], 0, 0, g8).ok, 'деталь можно вернуть на то же место');
+    ok(!G.movePart(a, 'cab', 1, 0, g8).ok && G.movePart(a, 'cab', 2, 1, g8).ok, 'кабина не встаёт на пластину, на пустую клетку — встаёт');
+    const b = G.mkM([1, 0], 'w 0 0; w 1 0; m 0 0');
+    ok(!G.movePart(b, b.parts[0], 1, 0, g8).ok, 'на занятый узел колесо не переносится');
+    const far = G.mkM([7, 4], 'b 6 4 7 4; w 6 4; m 6 4; b 8 4 9 4; w 9 4; f 8 5 0'), br = G.bringMachine(far, g8, ['beam', 'wheel', 'motor']);
+    ok(br.m.parts.length === 5 && br.miss.fan === 1 && Object.keys(br.miss).length === 1 && br.m.cab[0] === 6, 'машинка из «Гаража» сдвигается на меньшую сетку, лишняя деталь отпадает и названа');
+    const sm = G.bringMachine(a, { W: 10, H: 5, cab: [3, 1] }, G.PART_IDS);
+    ok(JSON.stringify(sm.m) === JSON.stringify(a) && !Object.keys(sm.miss).length, 'если место есть, машинка встаёт как была');
+  }
+
   console.log('Трассы');
   const tr = G.buildTrack([['f', 5], ['g', 3, 1], ['f', 5]]);
   ok(G.groundAt(tr, 18.5) === null && Math.abs(G.groundAt(tr, 21) - 1) < 1e-9, 'яма: земли нет, за ней выше на 1');

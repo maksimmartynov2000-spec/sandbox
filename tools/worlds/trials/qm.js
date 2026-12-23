@@ -1,0 +1,8 @@
+// qm.js [миры…]: общая очередь — сначала участки (good) мира, потом составы (chain) этого мира; 4 процесса; журнал $OUT/trials/qm.log.
+//   Готовое пропускает: можно остановить и запустить снова. Без аргументов — все десять миров
+const { spawn } = require('child_process'), { CACHE, fs, machines } = require('./lib.js'); process.env.SEC = '99999';
+const ORD = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [9, 10, 5, 8, 4, 3, 6, 7, 2, 1], CAP = 18, ex = (p) => fs.existsSync(CACHE + '/' + p);   // CAP — сколько машинок мира хватает для миров, где их много
+const T = []; for (const w of ORD) { const N = machines(w).length, sel = [...Array(N).keys()].filter((i) => N <= CAP || w > 8 || ex(`g/${w}-${i}.json`) || i * CAP % N < CAP); for (const i of sel) if (!ex(`g/${w}-${i}.json`)) T.push({ k: 'good', w, i, dep: () => true }); for (const i of sel) T.push({ k: 'chain', w, i, dep: () => sel.every((j) => ex(`g/${w}-${j}.json`)) && !T.some((t) => t.k === 'good' && t.w === w && t.run) }); }
+const log = (s) => fs.appendFileSync(CACHE + '/qm.log', s + '\n'); let run = 0;
+function next() { while (run < 4) { const t = T.find((x) => !x.run && !x.end && x.dep()); if (!t) break; t.run = 1; run++; const p = spawn('node', [`${__dirname}/${t.k}.js`, t.w, t.i, 999], { env: Object.assign({}, process.env, t.k === 'chain' ? { SEC: '25' } : {}) }); let o = ''; p.stdout.on('data', (d) => o += d); p.stderr.on('data', (d) => o += d); p.on('close', (c) => { t.run = 0; t.end = 1; run--; if (o || c) log((c ? `ОШИБКА ${c} ` : '') + o.trim()); if (T.filter((x) => x.w === t.w).every((x) => x.end)) log('== мир ' + t.w + ' готов ' + new Date().toISOString().slice(11, 19)); next(); }); } }
+next();

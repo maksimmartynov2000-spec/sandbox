@@ -5,6 +5,7 @@ function applyTheme(t) {
   const dark = t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   THEME_DARK = dark; THEME_COL = dark ? COL.dark : COL.light;
   if (G) G.dirty = true;
+  if (UI.view === 'worlds') drawWpics(); else if (UI.view === 'home' && HS && reduceMotion()) homeDraw();
 }
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(store.get('theme', 'auto')));
 
@@ -94,6 +95,8 @@ function updBar(on) {
 // ---------- запуск ----------
 function boot() {
   SND.on = store.get('sound', true) !== false;
+  MUS.on = store.get('music', true) !== false; MUS.w = 1;   // заиграет после первого касания: раньше браузер не даёт
+  rwBoot(); skinApply();
   applyTheme(store.get('theme', 'auto'));
   splashStart();
   $('#veil').addEventListener('click', closeSheet);
@@ -115,7 +118,7 @@ function boot() {
 // для проверок (tools/check.js)
 window.__app = {
   get build() { return BUILD; }, get ver() { return VER; }, get on() { return UPD_ON; }, get found() { return updNew; }, check: () => updCheck(true), busy: isBusy,
-  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, renderHome, renderLevels, simStars, store, mCount,
+  ui: UI, game: () => G, splashGone: () => splashGone, splashScene: () => (SP ? SP.sc.name : null), SPLASH, LEVELS, mkM, openLevel, renderHome, renderLevels, simStars, store, mCount, SND, MUS, ACHS, PAINTS, OUTFITS,
   // экранная точка узла сетки мастерской (i, j)
   nodeXY: (i, j) => { const r = cv.getBoundingClientRect(), [x, y] = toScreen(G.camB, i, j + BUILD_Y); return [r.left + x, r.top + y]; }
 };

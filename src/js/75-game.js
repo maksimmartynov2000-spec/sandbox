@@ -41,7 +41,12 @@ function addFail() {
 }
 function clearFails() { const f = store.get('fails', {}); if (f[failKey()]) { delete f[failKey()]; store.set('fails', f); } }
 // бросили заезд на полпути (в «Водителе» застрявшая машинка сама не проигрывает) — тоже неудача
-function quitRun() { if (G.phase === 'run' && G.S && G.S.state === 'run' && G.S.t > 4) addFail(); }
+function quitRun() {
+  if (G.phase !== 'run' || !G.S || G.S.state !== 'run' || G.S.left0) return;
+  G.S.left0 = true; statRun(G.S, false); if (G.S.t > 4) addFail();
+}
+// счётчики наград: заезд кончился (победа, проигрыш или вышли сами)
+function statRun(S, won) { return statAdd({ runs: 1, wins: won ? 1 : 0, m: S.best - S.startX }); }
 const hintOpen = () => failsOf() >= HINT_AFTER;
 function hintParts() {
   const lv = G.lv, ids = lv.all.filter((t) => lv.ref.m.parts.some((q) => q.t === t));
@@ -111,20 +116,23 @@ const whyTip = (S) => { const X = WX[S.lv.w] || {}, y = S.why; return (S.mode ==
 
 function gameStart(o) {
   if (G) cancelAnimationFrame(G.raf);   // «Дальше» открывает уровень поверх прежнего: без этого кадр рисовался бы дважды, трижды…
-  G = Object.assign({ undo: [], tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
+  G = Object.assign({ undo: [], redo: [], paused: false, tut: null, tool: o.parts[0], phase: 'build', S: null, pend: null, drag: null, preview: false, inp: { gas: 0, gad: false, fan: false, drop: false, pop: false }, acc: 0, last: 0, raf: 0, dirty: true, t0: performance.now() }, o);
   show('game');
   buildPalette();
   setPhase('build');
   const seen = store.get('seen', {});
   const sk = seenKey(G.lv);
   hideNote();
+  musWorld(G.lv.w, false);
+  if (tutNeed()) G.tut = { gas: 0 };
   resize();
   // облёт трассы от финиша к старту; подсказка уровня — после него
   const flying = flyStart();
-  if (!seen[sk] && (G.lv.hint || G.lv.nw)) { if (flying) G.noteAfter = true; else showNote(); }
+  if (G.tut) { if (flying) G.noteAfter = true; else showNote(); }
+  else if (!seen[sk] && (G.lv.hint || G.lv.nw)) { if (flying) G.noteAfter = true; else showNote(); }
   loop();
 }
-function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } themeFor(1); }
+function gameStop() { if (G) { cancelAnimationFrame(G.raf); G = null; sndStop(); } themeFor(1); musWorld(1, false); }
 
 // ---------- шапка, палитра, подвал ----------
 function partsLine() {
@@ -147,10 +155,15 @@ function setPhase(ph) {
   $('#gTask').textContent = partsLine();
   const tools = build
     ? `${G.lv.endless ? '' : '<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">' + ICO.eye + '</button>'}
-       <button type="button" class="ib" data-g="undo" aria-label="Отменить" title="Отменить">${ICO.undo}</button>
-       <button type="button" class="ib" data-g="clear" aria-label="Очистить" title="Очистить">${ICO.trash}</button>
        <button type="button" class="ib" data-g="info" aria-label="Задание и детали" title="Задание и детали">${ICO.info}</button>`
-    : `${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>`;
+    : `${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>
+      <button type="button" class="ib" data-g="pause" aria-label="Пауза" title="Пауза">${ICO.pause}</button>`;
+  G.paused = false; $('#gPause').hidden = true;
+  $('#gEdit').hidden = !build;
+  if (build) $('#gEdit').innerHTML = `<button type="button" class="ib" data-g="undo" aria-label="Отменить" title="Отменить">${ICO.undo}</button>
+    <button type="button" class="ib" data-g="redo" aria-label="Вернуть" title="Вернуть">${ICO.redo2}</button>
+    <button type="button" class="ib" data-g="garage" aria-label="Гараж" title="Гараж">${ICO.garage}</button>
+    <button type="button" class="ib" data-g="clear" aria-label="Очистить" title="Очистить">${ICO.trash}</button>`;
   $('#gTools').innerHTML = tools;
   $('#gBack').setAttribute('aria-label', build ? 'Назад' : 'В мастерскую');
   $('#gBack').innerHTML = build ? ICO.back : ICO.wrench;
@@ -169,8 +182,30 @@ function setPhase(ph) {
   }
   $('#gRes').hidden = true;
   if (!build) hideNote();
+  musWorld(G.lv.w, !build);
+  updUndo(); if (G.tut) tutShow();
   G.dirty = true;
 }
+// «Отменить» и «Вернуть» бледнеют, когда нечего
+function updUndo() { for (const [k, a] of [['undo', G.undo], ['redo', G.redo]]) { const b = $(`#gEdit [data-g="${k}"]`); if (b) b.classList.toggle('dim', !a.length); } }
+// ---------- пауза ----------
+function pauseOn() {
+  if (!G || G.phase !== 'run' || G.paused || !G.S || G.S.state !== 'run') return;
+  G.paused = true; G.dirty = true; for (const k in KEYS) delete KEYS[k];
+  for (const k in G.inp) G.inp[k] = k === 'gas' ? 0 : false;
+  $('#gFoot').querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on'));
+  const el = $('#gPause'), tg = (k, on, t) => `<button type="button" class="btn ghost" data-g="${k}" aria-pressed="${on}">${on ? ICO.vol : ICO.mute} ${t}</button>`;
+  el.innerHTML = `<div class="rc"><h3>Пауза</h3><p class="muted">${taskTxt(G.lv)}</p>
+    <button type="button" class="btn wide big" data-g="resume">${ICO.play} Продолжить</button>
+    <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} В мастерскую</button><button type="button" class="btn ghost" data-g="again">${ICO.redo} Сначала</button></div>
+    <div class="rbtns">${tg('tsnd', SND.on, 'Звук')}${tg('tmus', MUS.on, 'Музыка')}</div></div>`;
+  el.hidden = false; musDuck(true); sndLoop(0, false, 0);
+}
+function pauseOff() { if (!G || !G.paused) return; G.paused = false; G.last = 0; $('#gPause').hidden = true; musDuck(false); }
+function setSound(on) { SND.on = on; store.set('sound', on); if (!on) sndStop(); else sndUnlock(); }
+function setMusic(on) { MUS.on = on; store.set('music', on); if (on) sndUnlock(); else musTick(); }
+// свернули приложение посреди заезда — он ждёт
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOn(); });
 function buildPalette() {
   const ids = G.parts.slice();
   const items = ids.map((t) => ({ t, n: PARTS[t].name }));
@@ -221,31 +256,69 @@ function drawIcon(cv) {
     c.restore();
   }
 }
+// коротко о детали: в подсказках; полностью — в «Задание и детали» (PARTS[t].about)
+const TIPS = {
+  motor: 'Крутит колесо, на которое поставлен.',
+  sensor: 'Включает серво, ракеты и крюк, когда что-то заметит. Нажмите ещё раз — сменится вид: стена, обрыв, полёт, метка.',
+  servo: 'Поворачивает детали в своём узле на четверть оборота. Нажмите ещё раз — в другую сторону.',
+  cooler: 'Остужает лаву впереди: на 7 секунд она становится камнем.',
+  blink: 'Скачок на пять с половиной метров вперёд: сквозь стену, через яму, на уступ.',
+  winch: 'Цепляет трос за якорь впереди и подтягивает машинку — даже на скалу.',
+  magnet: 'Пока включён, держит машинку на стали. Работает от батареи.',
+  piston: 'Выдвигается на метр и толкает то, что на конце.',
+  battery: 'Заряд для магнитов: 8 секунд на один магнит.',
+  spring: 'Мягкая связь. Колесо, которое держится только на пружине, — подвеска.',
+  jet: 'Толкает машинку, пока включён. Нужен бак. Нажмите ещё раз — повернётся.',
+  tank: 'Топливо для двигателей: 4 секунды на один двигатель.',
+  chron: 'Замедляет лазеры, тиски, дроны и мосты вчетверо, а машинку — нет.',
+  ski: 'Скользит по снегу и льду и не вязнет. Мотор на лыжу не ставится.',
+  ballast: 'Поднимает машинку под водой, пока есть воздух, — 4 секунды.',
+  claw: 'Хватает колбу или ящик ближе метра и держит под собой.',
+  screw: 'Толкает машинку в воде. Нажмите ещё раз — развернётся.',
+  fan: 'Толкает машинку, топлива не нужно. Нажмите ещё раз — повернётся.',
+  grap: 'Цепляется за кольцо впереди и качает машинку, как на лиане.',
+  gun: 'Стреляет мячами по мишеням, в запасе четыре. Нажмите ещё раз — будет целиться вверх.',
+  hitch: 'Держит прицеп: ставится сзади, на узел с балкой.',
+  prop: 'Пока включён, тянет машинку вверх.',
+  leg: 'Мягко садится и не катится. Мотор на ногу не ставится.',
+  float: 'Держит на воде. Ставьте низко, у колёс.',
+  torpedo: 'Плывёт прямо и взрывается о завал, мину или мишень.',
+  grav: 'Тянет машинку вверх: она переворачивается и едет по потолку.',
+  rocket: 'Толкает 3 секунды. Нажмите на поставленную ещё раз — повернётся.',
+  jumper: 'Подбрасывает машинку на два метра. Тяжёлой нужно два прыгуна.'
+};
+const partTip = (t) => (t === 'motor' && G.lv.w === 5 ? 'Крутит колесо. Нажмите на поставленный мотор ещё раз — будет крутить назад.' : TIPS[t] || PARTS[t].about);
 function selectTool(t) {
   G.tool = t; G.pend = null;
   $('#pal').querySelectorAll('.pi').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
-  const about = t === 'cab' ? 'Нажмите на клетку — кабина переедет туда.' : t === 'erase' ? 'Нажмите на деталь (или ведите пальцем) — она исчезнет.' : PARTS[t].about;
-  toast(about, 2600);
+  sfx('tap');
+  if (G.tut) tutShow(); else toast(t === 'cab' ? 'Нажмите на клетку — кабина переедет туда.' : t === 'erase' ? 'Нажмите на деталь или ведите пальцем — она исчезнет.' : partTip(t), 2600);
   G.dirty = true;
 }
 $('#pal').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) { sndUnlock(); selectTool(b.dataset.tool); } });
 
 // подсказка уровня / новая деталь
 function showNote() {
+  if (G.tut) { tutShow(); return; }
   const lv = G.lv, el = $('#gNote');
-  const nw = lv.nw ? `<p><b>Новая деталь — ${PARTS[lv.nw].name}.</b> ${PARTS[lv.nw].about}</p>` : '';
-  el.innerHTML = `${nw}${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}<button type="button" class="btn sm" data-g="note">Понятно</button>`;
+  const nw = lv.nw ? `<p><b>Новая деталь — ${PARTS[lv.nw].name}.</b> ${partTip(lv.nw)}</p>` : '';
+  const mv = G.m.parts.length && !store.get('seen', {}).mv ? '<p class="muted">Поставленную деталь можно передвинуть: подержите на ней палец и ведите.</p>' : '';
+  el.classList.remove('step');
+  el.innerHTML = `${nw}${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${mv}<button type="button" class="btn sm" data-g="note">Понятно</button>`;
   el.hidden = false;
 }
 function hideNote() { $('#gNote').hidden = true; }
 
 // ---------- действия ----------
-function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); }
+function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); G.redo = []; }
+// шаг назад или вперёд: from — откуда взять, to — куда положить нынешнюю машинку
+function stepBack(from, to) { to.push(JSON.stringify(G.m)); G.m = JSON.parse(from.pop()); G.pend = null; sfx('turn'); saved(); }
 function saved() {
   const k = machineKey(G);
   store.set(k, G.m);
   $('#gTask').textContent = partsLine();
-  updCount();
+  updCount(); updUndo();
+  if (G.tut) tutShow();
   G.dirty = true;
 }
 $('#game').addEventListener('click', (e) => {
@@ -254,13 +327,20 @@ $('#game').addEventListener('click', (e) => {
   const a = b.dataset.g;
   if (a === 'go') runStart();
   else if (a === 'again') { quitRun(); runStart(); }
-  else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') runStart(G.S.cp); }
+  else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') { if (G.S.state === 'run') statRun(G.S, false); runStart(G.S.cp); } }
   else if (a === 'hint') showHint();
-  else if (a === 'build') setPhase('build');
+  else if (a === 'build') { quitRun(); setPhase('build'); }
   else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
-  else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; store.set('seen', seen); hideNote(); }
+  else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; if (G.m.parts.length) seen.mv = 1; store.set('seen', seen); hideNote(); }
   else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
-  else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } G.m = JSON.parse(G.undo.pop()); sfx('del'); saved(); }
+  else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } stepBack(G.undo, G.redo); }
+  else if (a === 'redo') { if (!G.redo.length) { toast('Возвращать нечего'); return; } stepBack(G.redo, G.undo); }
+  else if (a === 'garage') renderGarage();
+  else if (a === 'tutskip') tutEnd();
+  else if (a === 'pause') pauseOn();
+  else if (a === 'resume') pauseOff();
+  else if (a === 'tsnd' || a === 'tmus') { if (a === 'tsnd') setSound(!SND.on); else setMusic(!MUS.on); G.paused = false; pauseOn(); }
+  else if (a === 'rewards') renderRewards(b.dataset.tab, [G.wk, G.lv.i, G.lv.w]);
   else if (a === 'clear') {
     if (!G.m.parts.length) { toast('Сетка и так пустая'); return; }
     if (b.dataset.armed) { remember(); G.m.parts = []; sfx('del'); saved(); delete b.dataset.armed; b.classList.remove('warn'); toast('Очищено — «Отменить» вернёт'); }
@@ -281,6 +361,7 @@ function showInfo() {
     <ul class="goals">${rows.join('')}</ul>
     ${lv.trial ? `<p class="muted">${lv.endless ? 'Время даётся на каждый участок, и чем дальше, тем его меньше.' : 'Проиграли — можно продолжить с последнего флажка. Часы при этом идут дальше.'} У флажка ракеты, баки и батареи снова полные.</p>` : ''}
     ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${hintOpen() ? hintParts() : ''}
+    <p class="muted">Поставленную деталь можно передвинуть: подержите на ней палец и ведите. Удачную машинку сохраните в «Гараж» — она встанет на любой уровень.</p>
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
     <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
   $('#sheet').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
@@ -350,6 +431,7 @@ function bindPads() {
       if (k === 'gas') G.inp.gas = on ? 1 : (G.inp.gas === 1 ? 0 : G.inp.gas);
       else if (k === 'back') G.inp.gas = on ? -1 : (G.inp.gas === -1 ? 0 : G.inp.gas);
       else G.inp[k] = on;
+      if (on && k === 'gas' && G.tut && !G.tut.gas) { G.tut.gas = 1; tutShow(); }
     };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); sndUnlock(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } set(true); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => set(false));
@@ -360,7 +442,10 @@ const KEYS = {};
 document.addEventListener('keydown', (e) => {
   if (!G || UI.sheet) return;
   if (G.phase === 'build' && (e.key === ' ' || e.key === 'Enter') && e.target === document.body) { e.preventDefault(); runStart(); return; }
-  if (G.phase !== 'run') return;
+  if (G.phase === 'build' && (e.ctrlKey || e.metaKey) && ['z', 'Z', 'я', 'Я', 'y', 'н'].includes(e.key)) { e.preventDefault(); const r = e.shiftKey || e.key === 'y' || e.key === 'н'; $(`#gEdit [data-g="${r ? 'redo' : 'undo'}"]`).click(); return; }
+  if (G.phase !== 'run' || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'p' || e.key === 'з') { if (G.paused) pauseOff(); else pauseOn(); return; }
+  if (G.paused) { if (e.key === 'Escape') pauseOff(); return; }
   KEYS[e.key] = 1; keyInput();
   if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
   if (e.key === 'r' || e.key === 'к') { quitRun(); runStart(); return; }
@@ -368,7 +453,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { delete KEYS[e.key]; if (G && G.phase === 'run') keyInput(); });
 function keyInput() {
-  if (G.mode === 'auto') return;
+  if (G.mode === 'auto' || G.paused) return;
   const r = KEYS.ArrowRight || KEYS.d || KEYS['в'], l = KEYS.ArrowLeft || KEYS.a || KEYS['ф'];
   G.inp.gas = r ? 1 : l ? -1 : 0;
   G.inp.gad = !!(KEYS[' '] || KEYS.ArrowUp || KEYS.w || KEYS['ц']);
@@ -381,32 +466,40 @@ function showResult() {
   const el = $('#gRes');
   if (G.lv.endless) { showRun(S, el); return; }
   const st = simStars(S), tl = G.lv.trial;
+  const n0 = allStars(), tough = won && !tl && failsOf() >= 5;
   const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
   const gr = won && !(tl && S.cpFrom >= 0) ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
   const best = starsOf(G.wk, G.lv.i);
   if (won) clearFails(); else addFail();
+  statRun(S, won); if (won) statAdd({ lean: !tl && mCount(G.m) < G.lv.lim ? 1 : 0, rec: gr && gr.rec && gr.prev !== null ? 1 : 0, stub: tough ? 1 : 0 });
+  const prize = rwResult(n0, achCheck());
+  if (won && G.tut) tutEnd();
   const tip = won ? '' : whyTip(S);
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
   const hasNext = tl ? !!trialNext(G.lv) : !!LEVELS[G.wk][G.lv.i];
-  el.innerHTML = `<div class="rc">
-    <h3>${won ? (tl ? 'Испытание пройдено!' : 'Уровень пройден!') : esc(S.why)}</h3>${tip ? `
+  const three = [st.goal, st.budget, st.pick].filter(Boolean).length;
+  el.innerHTML = `<div class="rc res${won ? ' won' : ''}"><div class="rc-a">
+    ${won ? `<div class="r3" role="img" aria-label="Звёзд: ${three} из 3">${[0, 1, 2].map((k) => `<span class="${k < three ? 'on' : ''}" style="--d:${k}">${starSvg(k < three)}</span>`).join('')}</div>` : ''}
+    <h3>${won ? (tl ? 'Испытание пройдено!' : three === 3 ? 'Отлично!' : 'Уровень пройден!') : esc(S.why)}</h3>${tip ? `
     <p class="tip">${tip}</p>` : ''}
+    ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}</div><div class="rc-b">
     <ul class="goals">${row(st.goal, taskTxt(G.lv))}${tl ? row(st.budget, 'Без продолжения с флажков') + row(st.pick, `Быстрее ${G.lv.limT} с${won ? ` (у вас ${(S.t0 + S.endT).toFixed(1)})` : ''}`) : row(st.budget, `Не больше ${G.lv.lim} деталей (у вас ${n})`) + row(st.pick, 'Звёздочка на трассе')}</ul>
     ${won && best.some((v, k) => v && !st[['goal', 'budget', 'pick'][k]]) ? `<p class="muted">Всего${tl ? '' : ' на уровне'}: ${best.reduce((a, b) => a + b, 0)} из 3</p>` : ''}
-    ${fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
-    ${gr ? `<p class="rtime">Время ${S.endT.toFixed(1)} с${gr.rec && gr.prev !== null ? ' — новый рекорд!' : !gr.rec ? ` · лучшее ${gr.best.toFixed(1)} с` : ''}</p>` : ''}
+    ${three < 3 && fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
+    ${prize}</div>
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">${!won && tl ? 'Сначала' : 'Ещё раз'}</button>
     ${!won && tl && S.cp >= 0 ? '<button type="button" class="btn" data-g="cp">С флажка</button>' : ''}${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : tl ? 'К списку' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
-  el.hidden = false;
+  el.hidden = false; drawRws(el);
+  if (won) for (let k = 0; k < three; k++) setTimeout(() => { if (!el.hidden && G && G.S === S) sfx('pop' + (k + 1)); }, 180 + k * 220);
 }
 // бесконечная трасса: сколько проехали и рекорд
 const runMeters = (S) => Math.max(0, Math.floor(S.best - S.startX));
 function showRun(S, el) {
-  const m = runMeters(S), won = S.state === 'won', old = saveRun(G.lv.w, m), tip = won || S.why === 'Время вышло' ? '' : whyTip(S);
+  const m = runMeters(S), won = S.state === 'won', old = saveRun(G.lv.w, m), prize = (statRun(S, won), rwResult(allStars(), achCheck())), tip = won || S.why === 'Время вышло' ? '' : whyTip(S);
   el.innerHTML = `<div class="rc"><h3 class="rmet">${m} м</h3>
     <p>${won ? 'Вся трасса пройдена — дальше дороги нет!' : esc(S.why)}</p>${tip ? `<p class="tip">${tip}</p>` : ''}
-    <p class="rtime">${old === null ? `Рекорд — ${runBest(G.lv.w)} м` : old ? `Новый рекорд! Прежний — ${old} м` : 'Первый рекорд!'}</p>
+    <p class="rtime">${old === null ? `Рекорд — ${runBest(G.lv.w)} м` : old ? `Новый рекорд! Прежний — ${old} м` : 'Первый рекорд!'}</p>${prize}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn" data-g="again">Ещё раз</button></div></div>`;
   el.hidden = false;
 }

@@ -25,7 +25,7 @@ const STAGES = {};
 function stageOf(w, i) {
   const k = w + ':' + i;
   if (!STAGES[k]) {
-    const lv = LEVELS[wkey('drive', w)][i - 1], ops = stageOps(lv), tr = buildTrack(ops);
+    const L0 = LEVELS[wkey('drive', w)][i - 1], lv = L0.was ? Object.assign({}, L0, L0.was) : L0, ops = stageOps(lv), tr = buildTrack(ops);
     STAGES[k] = { i, lv, ops, len: tr.endX, n: { f: tr.ferries.length, q: tr.quakes.length, m: tr.mets.length, d: tr.doors.length, x: tr.presses.length, z: tr.lasers.length, lift: tr.lifts.length, rock: tr.rocks.length } };
     for (const q in XCNT) STAGES[k].n[q] = XCNT[q](tr);
   }

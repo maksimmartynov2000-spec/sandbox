@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-23·f83282e0">
+<meta name="app-build" content="2026-12-23·b2fbdede">
 <meta name="app-version" content="23">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
@@ -8819,7 +8819,6 @@ PARTS.cooler.x.draw = (c, x, y, q, o) => {
   drawDropIco(c, 0.03, 0, 0.13);
   c.restore();
 };
-PARTS.drill.x.icx = -0.3;   // значок — по центру палитры
 PARTS.drill.x.draw = (c, x, y, q, o) => {
   const e = xState(o, q), on = !!(e && e.on), t = o && o.t || 0, ph = on ? (t * 6) % 1 : 0.2;
   c.save(); c.translate(x, y);
@@ -8841,7 +8840,7 @@ PARTS.stonew.x.wheel = (c, x, y, r, ang, motor, rev) => {
   disc(c, 0, 0, r * 0.26, motor ? (rev ? '#3D70B8' : '#D9443A') : '#6A5E5B', '#3B3030', 0.03); disc(c, -r * 0.07, r * 0.08, r * 0.07, 'rgba(255,255,255,.55)');
   c.restore();
 };
-Object.assign(PARTS.cooler.x, { ico: 2.1, icx: 0.02 }); Object.assign(PARTS.drill.x, { ico: 1.75, icx: -0.1 });
+Object.assign(PARTS.cooler.x, { ico: 2.1, icx: 0.02 }); Object.assign(PARTS.drill.x, { ico: 1.7, icx: -0.18 });
 
 WX[7].look = {
   dust: true,

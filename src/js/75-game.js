@@ -106,8 +106,8 @@ const WHY_AUTO = {
   'Шлюз закрылся': 'Нужна машинка побыстрее или покороче.',
   'Машинка провалилась в шахту подъёмника': 'На площадке должны уместиться все колёса.'
 };
-for (const w in WX) { Object.assign(WHY_TIP, WX[w].why); Object.assign(WHY_AUTO, WX[w].whyAuto); }   // миры с шестого
-const whyTip = (S) => (S.mode === 'auto' && WHY_AUTO[S.why]) || WHY_TIP[S.why] || '';
+// у миров с шестого советы свои; чего там нет — общие
+const whyTip = (S) => { const X = WX[S.lv.w] || {}, y = S.why; return (S.mode === 'auto' && ((X.whyAuto || {})[y] || WHY_AUTO[y])) || (X.why || {})[y] || WHY_TIP[y] || ''; };
 
 function gameStart(o) {
   if (G) cancelAnimationFrame(G.raf);   // «Дальше» открывает уровень поверх прежнего: без этого кадр рисовался бы дважды, трижды…

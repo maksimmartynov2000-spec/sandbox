@@ -52,8 +52,8 @@ function homeDraw() {
   P.cam.x += (tx - P.cam.x) * 0.14; P.cam.y += (ty - P.cam.y) * 0.07;
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: gy - 2.3 * s + P.cam.y * s };
   const lv = { w: P.w, mode: 'drive', tr: HOME_TR, flag: 1e4 };
-  onCanvas(c, w, h, dpr, { lv, tr: S.tr, mode: 'drive', phase: 'build', S: null }, () => {
-    drawScene(cam, S.t);
+  onCanvas(c, w, h, dpr, { lv, tr: S.tr, mode: 'drive', phase: 'build', S: null, part: P.part, home: { t: S.t, top: tb } }, () => {
+    drawScene(cam, S.t); P.part = G.part;
     drawShadow(c, S); if (!reduceMotion()) { fxStep(P.fx, S); drawFx(c, P.fx); }
     drawSim(c, S, {});
     if (WX[P.w] && WX[P.w].look.front) WX[P.w].look.front(c, S.tr, S.t, null);

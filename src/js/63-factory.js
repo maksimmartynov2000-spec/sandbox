@@ -5,7 +5,7 @@
 // фон: стена цеха с окнами (медленнее камеры) и фермы под крышей
 function drawHall(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
-  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
+  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s + 1);
   // колонны и окна в два ряда
   const step = 6;
   const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
@@ -13,10 +13,10 @@ function drawHall(c, cam, base) {
     const x = n * step * s + cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.fillRect(x - 0.35 * s, 0, 0.7 * s, base - 0.5 * s);
     for (const [y, h] of [[base - 5.6 * s, 2.4 * s], [base - 9.4 * s, 2.4 * s]]) {
-      c.fillStyle = THEME_COL.win; c.fillRect(x + 0.9 * s, y, 4.2 * s, h);
-      c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.12 * s);
-      c.strokeRect(x + 0.9 * s, y, 4.2 * s, h);
-      c.beginPath(); for (const f of [1 / 3, 2 / 3]) { c.moveTo(x + (0.9 + 4.2 * f) * s, y); c.lineTo(x + (0.9 + 4.2 * f) * s, y + h); } c.moveTo(x + 0.9 * s, y + h / 2); c.lineTo(x + 5.1 * s, y + h / 2); c.stroke();
+      if (x > VW || x + 5.2 * s < 0) continue;
+      const lw = Math.max(1, 0.12 * s), px = x + 0.9 * s, pw = 4.2 * s;   // рама и шесть стёкол — прямоугольниками: дешевле обводки
+      c.fillStyle = THEME_COL.truss; c.fillRect(px - lw / 2, y - lw / 2, pw + lw, h + lw);
+      c.fillStyle = THEME_COL.win; for (let i = 0; i < 6; i++) c.fillRect(px + (i % 3) * pw / 3 + lw / 2, y + (i > 2 ? h / 2 : 0) + lw / 2, pw / 3 - lw, h / 2 - lw);
     }
   }
   // фермы
@@ -26,6 +26,7 @@ function drawHall(c, cam, base) {
   const st = 1.5 * s, o = ((-cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
   for (let x = -o - 2 * st; x < VW + 2 * st; x += st) { c.moveTo(x, ty); c.lineTo(x + st, ty + 1.2 * s); c.moveTo(x + st, ty); c.lineTo(x, ty + 1.2 * s); }
   c.stroke();
+  drawHallMore(c, cam, base, ty);
   // полоса пола у стены
   c.fillStyle = THEME_COL.far; c.fillRect(0, base - 0.5 * s, VW, VH);
 }

@@ -141,11 +141,11 @@ function drawShade(c, tr) {
   for (const [a, b] of tr.shade || []) {
     const g = c.createLinearGradient(a - 1, 0, a + 1, 0);
     g.addColorStop(0, 'rgba(8,10,25,0)'); g.addColorStop(1, 'rgba(8,10,25,.55)');
-    c.fillStyle = g; c.fillRect(a - 1, tr.lo - 6, 2, tr.hi - tr.lo + 40);
-    c.fillStyle = 'rgba(8,10,25,.55)'; c.fillRect(a + 1, tr.lo - 6, b - a - 2, tr.hi - tr.lo + 40);
+    c.fillStyle = g; c.fillRect(a - 1, tr.lo - 40, 2, tr.hi - tr.lo + 74);
+    c.fillStyle = 'rgba(8,10,25,.55)'; c.fillRect(a + 1, tr.lo - 40, b - a - 2, tr.hi - tr.lo + 74);
     const g2 = c.createLinearGradient(b - 1, 0, b + 1, 0);
     g2.addColorStop(0, 'rgba(8,10,25,.55)'); g2.addColorStop(1, 'rgba(8,10,25,0)');
-    c.fillStyle = g2; c.fillRect(b - 1, tr.lo - 6, 2, tr.hi - tr.lo + 40);
+    c.fillStyle = g2; c.fillRect(b - 1, tr.lo - 40, 2, tr.hi - tr.lo + 74);
   }
 }
 // мастерская: подвижное — в начальном положении, предметы — все

@@ -4,14 +4,13 @@
 // фон: белая стена из плитки, синяя полоса, шкафы и экраны (медленнее камеры)
 function drawLabBack(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
-  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
+  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s + 1);
   // плитка
   const t = 1.2 * s, ox = ((-cam.ox * k) % t + t) % t;
-  c.strokeStyle = THEME_COL.tile; c.lineWidth = 1;
-  c.beginPath();
-  for (let x = -ox; x < VW + t; x += t) { c.moveTo(x, 0); c.lineTo(x, base); }
-  for (let y = base - 0.5 * s; y > 0; y -= t) { c.moveTo(0, y); c.lineTo(VW, y); }
-  c.stroke();
+  // швы — прямоугольниками ровно по точкам экрана: обводка всей сетки одной линией стоила вчетверо дороже
+  c.fillStyle = THEME_COL.tile; const d = c.getTransform().a, at = (v) => Math.round(v * d) / d, bt = base - 0.5 * s;
+  for (let x = -ox; x < VW + t; x += t) c.fillRect(at(x - 0.5), 0, 1, bt);
+  for (let y = bt; y > 0; y -= t) c.fillRect(0, at(y - 0.5), VW, 1);
   // синяя полоса
   c.fillStyle = THEME_COL.stripe; c.fillRect(0, base - 4.2 * s, VW, 0.35 * s);
   // шкафы с колбами и экраны
@@ -31,6 +30,7 @@ function drawLabBack(c, cam, base) {
       c.stroke();
     }
   }
+  drawLabMore(c, cam, base);
   c.fillStyle = THEME_COL.far; c.fillRect(0, base - 0.5 * s, VW, VH);
 }
 

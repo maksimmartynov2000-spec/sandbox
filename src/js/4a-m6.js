@@ -15,6 +15,12 @@ const M6 = (() => {
     CLW: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1'), CLWS: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1; sc 1 0 0'), CLWU: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1; ba 1 1; ba 2 1; ba 3 1; sc 1 0 0'), CLW2U: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1; K 3 1; b 0 0 0 1; ba 0 1; ba 1 1; ba 2 1; sc 1 0 0'), CLW2: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1; K 3 1; sc 1 0 0'),
     TOW: q(B + '; c 0 0'), TOWS: q(S + '; c 0 0; sc 1 0 0; sc 2 0 0'), TOWU: q(S + F + '; c 0 0; ba 0 1; ba 3 1; ba 1 1; ba 2 1; sc 1 0 0; sc 2 0 0'), TOWT: q(B + '; c 0 0; to 2 0; sc 1 0 0'), TOWP: q(B + '; c 0 0; S 0; S 1'),
     FLT: q(S + '; P 1 1; P 2 1'), FLTS: q(S + '; P 1 1; P 2 1; sc 1 0 0'),
+    // версия 28: четыре винта, тяжёлая с винтами, мачта из балок, стекло на балласте, торпеды с балластом, клешня с торпедой
+    SC4: q(S + '; sc 1 0 0; sc 2 0 0; sc 0 0 0; sc 3 0 0'), SUB3: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; sc 2 0 0; sc 0 0 0; sc 3 0 0'), WSC: q(S + '; g 1 0; g 2 0; sc 1 1 0; sc 2 1 0'),
+    MAST: q(S + '; b 2 1 2 3; b 1 1 2 3; b 2 3 2 5'), MASTB: q(B + '; b 2 1 2 3; b 1 1 2 3; b 2 3 2 5'),
+    GLSU: q(U + '; p 2 1; b 2 2 2 3; b 3 2 3 3; ba 0 1; ba 1 2; ba 3 1; sc 1 1 0', u),
+    TORB: q(B + '; to 2 0; sc 1 0 0; ba 1 1; ba 2 1'), TORU2: q(B + '; to 2 0; to 1 0; ba 1 1; ba 2 1; sc 0 0 0'), TORU3: q(S + F + '; to 2 0; to 1 0; to 3 1; ba 1 1; ba 2 1; sc 0 1 0'),
+    CLWT: q(S + '; b 2 1 4 1; b 3 0 4 1; K 4 1; ba 1 1; ba 2 1; ba 3 1; sc 1 0 0; to 2 0'),
     // «Автопилот»: датчики
     ACL: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 1'), ACL2: q(S + F + '; ba 0 1; ba 3 1; ba 1 1; ba 2 1; sc 1 0 0; sc 2 0 0; e 3 0 1'), AWL: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 0'), AMK: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 3'), AMK2: q(S + F + '; ba 0 1; ba 3 1; ba 1 1; ba 2 1; sc 1 0 0; sc 2 0 0; e 3 0 3'),
     AMT: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 3; b 3 0 3 1; to 2 0; e 3 1 0'), ABA: q(S + '; ba 1 1; ba 2 1; e 3 0 1'), ACL3: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; sc 2 0 0; e 3 0 1'), AMC: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 3; b 3 0 3 1; e 3 1 1'), AWC: q(S + '; ba 1 1; ba 2 1; sc 1 0 0; e 3 0 0; b 3 0 3 1; e 3 1 1'),

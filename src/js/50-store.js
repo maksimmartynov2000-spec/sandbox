@@ -5,6 +5,7 @@
 //   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (со второго мира)
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
+//   btk:skip            — пропущенные уровни: { 'drive6:12': 1 }
 //   btk:last            — последний открытый уровень: { k: 'drive3', i: 38 } (кнопка «Продолжить»)
 //   btk:saved           — когда последний раз сохраняли файл прогресса (78-save.js); btk:savedN — сколько звёзд тогда было
 //   btk:endless         — рекорды бесконечных трасс, метры: { 1: 342, … } (номер мира); машинка — btk:m:endless:<мир>, испытаний — btk:m:trial:<N>
@@ -36,11 +37,33 @@ const runBest = (w) => { const v = (store.get('endless', {}) || {})[w]; return N
 function saveRun(w, m) { const old = runBest(w); if (m <= old) return null; const d = store.get('endless', {}) || {}; d[w] = m; store.set('endless', d); return old; }
 function starTotal(mode) { const p = progGet()[mode]; let n = 0; for (const k in p) n += p[k].reduce((a, b) => a + b, 0); return n; }
 const allStars = () => { const p = progGet(); let n = 0; for (const r of PROG_KEYS) for (const i in p[r]) for (const v of p[r][i]) n += v; return n; };
-function levelOpen(mode, i) { return i === 1 || mode === 'trial' || starsOf(mode, i - 1)[0] === 1; }
+function levelOpen(mode, i) { return i === 1 || mode === 'trial' || starsOf(mode, i - 1)[0] === 1 || isSkip(mode, i - 1); }
+
+// номер уровня на экране: у испытаний — внутри мира (no); у обычных уровней no — это список деталей, которых нет
+const lvNo = (lv) => (lv.trial ? lv.no : lv.i);
+
+// ---------- пропуск уровня ----------
+// btk:skip — уровни, которые пропустили после SKIP_AFTER неудач подряд: звёзд за них нет, но следующий открыт. Прошли — отметка снимается.
+// Экзамены (25, 50, 75, 100) пропускать нельзя.
+const SKIP_AFTER = 5;
+const isExam = (i) => i % 25 === 0;
+function skipGet() { const s = store.get('skip', null); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; }
+const isSkip = (key, i) => !!skipGet()[key + ':' + i] && !starsOf(key, i)[0];
+function skipSet(key, i, on) { const s = skipGet(), k = key + ':' + i; if (!!s[k] === on) return; if (on) s[k] = 1; else delete s[k]; store.set('skip', s); }
+
+// ---------- где не хватает звёзд ----------
+// номера уровней ряда, пройденных не на три звезды, и пропущенных
+function lacking(key) { const p = progGet()[key], s = skipGet(); return LEVELS[key].map((lv) => lv.i).filter((i) => { const q = p[i]; return q && q[0] ? !(q[1] && q[2]) : !!s[key + ':' + i]; }); }
+// следующий такой после последнего открытого уровня этого ряда; дальше нет — с начала
+function nextLack(key) { const L = lacking(key), l = store.get('last', null), z = l && l.k === key ? l.i : 0; return L.find((i) => i > z) || L[0] || null; }
 
 // ---------- «Продолжить» ----------
-// первый непройденный уровень ряда (начиная с i); всё пройдено — null
-function firstOpen(key, i) { const p = progGet()[key]; for (let k = i || 1; k <= LEVELS[key].length; k++) if (!(p[k] && p[k][0])) return k; return null; }
+// первый непройденный уровень ряда (начиная с i), пропущенные — в последнюю очередь; всё пройдено — null
+function firstOpen(key, i) {
+  const p = progGet()[key], s = skipGet(); let z = null;
+  for (let k = i || 1; k <= LEVELS[key].length; k++) if (!(p[k] && p[k][0])) { if (!s[key + ':' + k]) return k; if (z === null) z = k; }
+  return z;
+}
 // куда ведёт «Продолжить»: последний открытый уровень, а если он уже пройден — первый непройденный после него
 function resumeAt() {
   let l = store.get('last', null);

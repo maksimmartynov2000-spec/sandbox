@@ -167,7 +167,7 @@ function drawParty(cam, now) {
   }
   // надпись: выпрыгивает и держится, пока не появится итог
   const plv = G.lv;
-  const txt = plv.task === 'target' && targetsOf(plv).length > 1 ? 'Мишени сбиты!' : PARTY_TXT[plv.task] || 'Финиш!';
+  const txt = plv.task === 'target' && targetsOf(plv).length > 1 ? 'Мишени сбиты!' : PARTY_TXT[plv.task === 'flag' && plv.load ? 'cargo' : plv.task] || 'Финиш!';
   const u = clamp(t / 0.35, 0, 1);
   const sc = 0.55 + 0.45 * (1 - Math.pow(1 - u, 3)) + 0.12 * Math.sin(u * Math.PI);
   const fs = clamp(Math.min(VW * 0.1, r.h * 0.13), 30, 64);

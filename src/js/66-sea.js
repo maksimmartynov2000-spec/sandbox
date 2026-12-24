@@ -1,8 +1,8 @@
 // Океан (шестой мир): рисунок. Толща воды с лучами, рыбами и пузырями, дно с кораллами, течения, водоросли, мины, раковины, завалы, торпеды.
 // Состояние заезда — S (время — S.t), в мастерской — по трассе и t = 0.
 COLX[6] = {
-  light: Object.assign({}, COL.light, { bg: '#7CC3D6', ground: '#D9C595', groundTop: '#B99F62', groundDeep: '#C6B07C', cave: '#2E5566', far: '#5FA9C0', far2: '#74B9CC', w0: '#A6DDE6', w1: '#4E9DB8', ray: 'rgba(255,255,255,.16)', fish: 'rgba(28,84,108,.34)', puff: '205,186,140', rock: '#8D8F8A', rockEdge: '#62655F', weed: '#3E8F5E', weed2: '#5BAA6B', board: 'rgba(255,255,255,.62)', boardLine: '#BFDCE4', grid: '#C3DCE2', node: '#7FA9B5' }),
-  dark: Object.assign({}, COL.dark, { bg: '#0A2230', ground: '#39372D', groundTop: '#6B6243', groundDeep: '#2F2D25', cave: '#050F16', far: '#0D3042', far2: '#0F384C', w0: '#12455A', w1: '#081C28', ray: 'rgba(160,220,235,.05)', fish: 'rgba(120,190,210,.2)', puff: '130,122,98', rock: '#4A4F50', rockEdge: '#2E3233', weed: '#2C6B48', weed2: '#357C52', board: 'rgba(255,255,255,.04)', boardLine: '#1F4252', grid: '#1A3947', node: '#3B6472' })
+  light: Object.assign({}, COL.light, { bg: '#7CC3D6', ground: '#D9C595', groundTop: '#B99F62', groundDeep: '#C6B07C', cave: '#2E5566', far: '#5FA9C0', far2: '#74B9CC', w0: '#A6DDE6', w1: '#4E9DB8', ray: 'rgba(255,255,255,.16)', fish: 'rgba(28,84,108,.34)', puff: '205,186,140', rock: '#8D8F8A', rockEdge: '#62655F', reef: '#7C95A0', reefEdge: '#5A7480', reef2: '#8BA4AE', reef3: '#6C8692', polyp: ['#D98A7A', '#C9A0C8', '#E0B56A'], weed: '#3E8F5E', weed2: '#5BAA6B', board: 'rgba(255,255,255,.62)', boardLine: '#BFDCE4', grid: '#C3DCE2', node: '#7FA9B5' }),
+  dark: Object.assign({}, COL.dark, { bg: '#0A2230', ground: '#39372D', groundTop: '#6B6243', groundDeep: '#2F2D25', cave: '#050F16', far: '#0D3042', far2: '#0F384C', w0: '#12455A', w1: '#081C28', ray: 'rgba(160,220,235,.05)', fish: 'rgba(120,190,210,.2)', puff: '130,122,98', rock: '#4A4F50', rockEdge: '#2E3233', reef: '#2B414B', reefEdge: '#1C2E37', reef2: '#344D58', reef3: '#243841', polyp: ['#7E5148', '#74597A', '#7D6740'], weed: '#2C6B48', weed2: '#357C52', board: 'rgba(255,255,255,.04)', boardLine: '#1F4252', grid: '#1A3947', node: '#3B6472' })
 };
 const seaT = () => (G && G.phase === 'run' && G.S ? G.S.t : 0);
 
@@ -90,6 +90,36 @@ function drawCurrents(c, tr, t) {
   }
 }
 // водоросли: ленты качаются; front — передний ряд, поверх машинки
+// скала с гротом до самой поверхности: слои, трещины, по краям — водоросли и кораллы. Стены — ровно там, где в них упирается машинка (рисунок гуляет на ±0,12 м)
+const REEF_H = 70;   // выше этого экран не заглядывает — там ровная заливка
+function drawReef(c, a, b, ceil) {
+  const K = THEME_COL, n = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233 + a * 3.17) * 43758.5453; return v - Math.floor(v); }, y0 = Math.min(ceil(a), ceil(b)), top = y0 + REEF_H, H = 1.3, R = Math.ceil(REEF_H / H);
+  const side = (x, k, sg) => (i) => x + sg * (i ? 0.12 - 0.24 * n(i, k) : 0), L = side(a, 1, -1), Rr = side(b, 2, 1);
+  const body = () => { c.beginPath(); c.moveTo(a, ceil(a)); c.lineTo(b, ceil(b)); for (let i = 1; i <= R; i++) c.lineTo(Rr(i), ceil(b) + i * H); c.lineTo(b, top + 500); c.lineTo(a, top + 500); for (let i = R; i > 0; i--) c.lineTo(L(i), ceil(a) + i * H); c.closePath(); };
+  body(); c.fillStyle = K.reef; c.fill();
+  c.save(); body(); c.clip();
+  // слои: пологие ленты посветлее и потемнее
+  for (let i = 0, y = y0 + 0.9; y < top; i++) {
+    const h = 0.5 + n(i, 3) * 0.9, w = (x) => 0.35 * Math.sin(x * 0.45 + i * 1.7) + 0.12 * Math.sin(x * 1.3 + i);
+    c.beginPath(); for (let x = a - 0.5; x <= b + 0.5; x += 0.6) x === a - 0.5 ? c.moveTo(x, y + w(x)) : c.lineTo(x, y + w(x));
+    for (let x = b + 0.5; x >= a - 0.5; x -= 0.6) c.lineTo(x, y + h + w(x) * 0.8); c.closePath(); c.fillStyle = i % 2 ? K.reef3 : K.reef2; c.fill();
+    y += h + 1.1 + n(i, 4) * 1.6;
+  }
+  // трещины
+  c.strokeStyle = K.reefEdge; c.lineWidth = 0.07; c.beginPath();
+  for (let i = 0, y = y0 + 1.6; y < top; i++, y += 2.6) { const x = a + 0.6 + n(i, 5) * (b - a - 1.2); c.moveTo(x, y); c.lineTo(x + 0.35 - n(i, 6) * 0.7, y + 0.6); c.lineTo(x + 0.5 - n(i, 7), y + 1.3); }
+  c.stroke();
+  // тень у кромки грота
+  c.beginPath(); c.moveTo(a, ceil(a)); c.lineTo(b, ceil(b)); c.strokeStyle = K.reef3; c.lineWidth = 0.7; c.stroke();
+  c.restore();
+  body(); c.strokeStyle = K.reefEdge; c.lineWidth = 0.1; c.lineJoin = 'round'; c.stroke();
+  // кораллы и пучки водорослей на стенах — наружу не дальше 0,45 м
+  for (const [x, sg, k, yy] of [[a, -1, 8, ceil(a)], [b, 1, 9, ceil(b)]]) for (let i = 0; i * 3.1 < REEF_H; i++) {
+    const y = yy + 0.9 + i * 3.1 + n(i, k) * 1.8;
+    if (n(i, k + 20) < 0.5) { c.fillStyle = K.polyp[i % 3]; for (const [dx, dy, r] of [[0.02, 0, 0.17], [0.16, 0.14, 0.12], [0.13, -0.15, 0.1]]) { c.beginPath(); c.arc(x + sg * dx, y + dy, r, 0, 7); c.fill(); } }
+    else { c.strokeStyle = i % 2 ? K.weed : K.weed2; c.lineWidth = 0.09; c.lineCap = 'round'; c.beginPath(); for (const q of [0.15, 0.3, 0.42]) { c.moveTo(x, y); c.quadraticCurveTo(x + sg * q, y + 0.1, x + sg * q, y + 0.35 + q * 0.7); } c.stroke(); }
+  }
+}
 function drawKelp(c, tr, t, front) {
   for (const [a, b] of tr.kelps || []) {
     c.lineCap = 'round';

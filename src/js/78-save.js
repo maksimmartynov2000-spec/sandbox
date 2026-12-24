@@ -14,7 +14,7 @@ function saveData() {
     const y = ghostGet(k, i); if (y) g[k + ':' + i] = y;
   }
   for (const W of WORLDS) { const x = store.get('m:endless:' + W.w, null); if (x && x.parts && x.parts.length) m['endless:' + W.w] = x; }
-  return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), seen: store.get('seen', {}), m, g, gar: garGet(), stat: statGet(), ach: Object.keys(store.get('ach', null) || {}), skin: store.get('skin', null) };
+  return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), skip: skipGet(), seen: store.get('seen', {}), m, g, gar: garGet(), stat: statGet(), ach: Object.keys(store.get('ach', null) || {}), skin: store.get('skin', null) };
 }
 
 // игра пустая (новое устройство или игру удаляли) — сохранять нечего, нужна загрузка
@@ -67,6 +67,9 @@ function saveRead(text) {
     if (add) { r.stars += add; p[k][i] = now; }
   }
   if (r.stars) r.set.prog = p;
+  // пропущенные уровни: только непройденные и не экзамены
+  const sk = skipGet(); let skn = false;
+  for (const k of PROG_KEYS) if (k !== 'trial') for (let i = 1; i < LEVELS[k].length; i++) if (src(d.skip)[k + ':' + i] === 1 && !sk[k + ':' + i] && !isExam(i) && !(p[k][i] || [])[0]) { sk[k + ':' + i] = 1; skn = true; }
   // машинки уровней — туда, где своей нет; рекорды — если быстрее
   const gm = src(d.m), gg = src(d.g), idx = (store.get('gidx', []) || []).slice(), fresh = [];
   for (const k of PROG_KEYS) for (let i = 1; i <= LEVELS[k].length; i++) {
@@ -104,8 +107,9 @@ function saveRead(text) {
   for (const a of ACHS) if (Array.isArray(d.ach) && d.ach.includes(a.id) && !ach[a.id]) { ach[a.id] = 1; r.ach++; }
   if (r.ach) r.set.ach = ach;
   for (const k of STAT_KEYS) { const v = src(d.stat)[k]; if (Number.isFinite(v) && v > st[k] && v < 1e9) { st[k] = Math.floor(v); sg = true; } }
-  // мелочи, которые не считаем: счётчики, раскраска, закрытые подсказки и место для «Продолжить»
+  // мелочи, которые не считаем: пропуски, счётчики, раскраска, закрытые подсказки и место для «Продолжить»
   if (Object.keys(r.set).length) {
+    if (skn) r.set.skip = sk;
     if (sg) r.set.stat = st;
     const k = src(d.skin); if (!store.get('skin', null) && PAINTS.some((x) => x.id === k.p) && OUTFITS.some((x) => x.id === k.h)) r.set.skin = { p: k.p, h: k.h };
     const seen = Object.assign({}, store.get('seen', {})); let sn = false;

@@ -340,20 +340,21 @@ function drawSnow(c, tr) {
 }
 // пещеры второго мира: тёмная пещера под каменной плитой, сверху — снег
 function drawCaves(c, tr) {
-  const top = (x, y) => y + ROOF_T + 0.25 * Math.sin(x * 1.3) + 0.18 * Math.sin(x * 2.9 + 1);
-  for (const [a, b, y0, y1] of tr.roofs || []) {
+  const top = (x, y, T) => y + T + 0.25 * Math.sin(x * 1.3) + 0.18 * Math.sin(x * 2.9 + 1);
+  for (const [a, b, y0, y1, T = ROOF_T] of tr.roofs || []) {
     const ceil = (x) => y0 + (y1 - y0) * (x - a) / (b - a || 1), n = Math.max(2, Math.ceil((b - a) / 0.5));
     // проём
     c.beginPath(); c.moveTo(a, (groundAt(tr, a) ?? y0) - 0.2);
     for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, (groundAt(tr, x) ?? ceil(x) - 3) - 0.2); }
     for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
     c.closePath(); c.fillStyle = THEME_COL.cave; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1;
+    if (T > ROOF_T) { drawReef(c, a, b, ceil); continue; }   // Океан: скала до поверхности (66-sea)
     // плита
     c.beginPath(); c.moveTo(a, y0);
     for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; c.lineTo(x, ceil(x)); }
-    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, top(x, ceil(x))); }
+    for (let k = n; k >= 0; k--) { const x = a + (b - a) * k / n; c.lineTo(x, top(x, ceil(x), T)); }
     c.closePath(); c.fillStyle = THEME_COL.rock || THEME_COL.ground; c.fill(); c.strokeStyle = THEME_COL.rockEdge || THEME_COL.groundDeep; c.lineWidth = 0.1; c.stroke();
-    c.beginPath(); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; const y = top(x, ceil(x)); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.beginPath(); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; const y = top(x, ceil(x), T); k ? c.lineTo(x, y) : c.moveTo(x, y); }
     c.strokeStyle = THEME_COL.snow || '#fff'; c.lineWidth = 0.22; c.stroke();
   }
   for (const [x, y, len, w] of tr.spikes || []) {

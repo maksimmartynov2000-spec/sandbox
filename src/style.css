@@ -191,6 +191,14 @@ svg .f { fill: currentColor; stroke: none; }
 .lt-x { position: absolute; top: 4px; right: 3px; width: 13px; height: 13px; color: var(--accent); }
 .lt[data-i="100"] b { font-size: 19px; }
 .lt-l { display: flex; }
+.lt-k { position: absolute; top: 3px; left: 3px; display: flex; color: var(--muted); }
+.lt-k svg { width: 13px; height: 13px; stroke-width: 3; }
+/* «Где не хватает звёзд»: на телефоне стоя — второй строкой шапки, на широком экране — в той же строке */
+.levels .hbar { flex-wrap: wrap; }
+.lack { order: 9; flex: 1 0 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; }
+.lack .st { width: 20px; height: 20px; fill: none; stroke: var(--gold); stroke-width: 2; }
+.lack b { min-width: 24px; padding: 1px 7px; border-radius: 12px; background: var(--card); font-size: 15px; text-align: center; }
+@media (min-width: 560px) { .levels .hbar { flex-wrap: nowrap; } .lack { order: 0; flex: none; } .levels .hbar .hs { order: 1; } }
 .lt-l svg { width: 18px; height: 18px; color: var(--muted); }
 .lt:active:not(.off) { transform: scale(.95); }
 .soon { text-align: center; color: var(--muted); margin: 22px 0 0; }
@@ -369,6 +377,7 @@ svg .f { fill: currentColor; stroke: none; }
 .rc .goals .st { width: 26px; height: 26px; flex-shrink: 0; }
 .rbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
 .rbtns .btn { flex: 1 1 auto; }
+.rskip { display: block; width: 100%; margin-top: 8px; font-weight: 500; }
 
 /* правка: отменить, вернуть, гараж, очистить */
 .gedit { display: flex; gap: 2px; }
@@ -406,6 +415,7 @@ svg .f { fill: currentColor; stroke: none; }
   .rc.res { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 4px 20px; align-items: center; width: min(700px, 100%); padding: 14px 18px; }
   .rc.res .rbtns { grid-column: 1 / -1; margin-top: 8px; flex-wrap: nowrap; }
   .rc.res .goals { margin: 4px 0; }
+  .rc.res.can .rc-b { grid-column: 2; grid-row: 1 / 3; } .rc.res.can .rskip { grid-column: 1; grid-row: 2; margin: 0; } .rc.res.can .rbtns { grid-row: 3; }
   .r3 { height: 60px; }
   .r3 .st { width: 50px; height: 50px; } .r3 span:nth-child(2) .st { width: 60px; height: 60px; }
 }

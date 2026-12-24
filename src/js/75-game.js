@@ -193,7 +193,7 @@ function updUndo() { for (const [k, a] of [['undo', G.undo], ['redo', G.redo]]) 
 // ---------- пауза ----------
 function pauseOn() {
   if (!G || G.phase !== 'run' || G.paused || !G.S || G.S.state !== 'run') return;
-  G.paused = true; G.dirty = true; for (const k in KEYS) delete KEYS[k];
+  G.paused = true; G.dirty = true; toastOff(); for (const k in KEYS) delete KEYS[k];
   for (const k in G.inp) G.inp[k] = k === 'gas' ? 0 : false;
   $('#gFoot').querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on'));
   const el = $('#gPause'), tg = (k, on, t) => `<button type="button" class="btn ghost" data-g="${k}" aria-pressed="${on}">${on ? ICO.vol : ICO.mute} ${t}</button>`;
@@ -327,7 +327,7 @@ function showNote() {
 }
 function hideNote() { const el = $('#gNote'); if (!el.hidden) noteMix(() => { el.hidden = true; }); }
 // подсказка открылась или закрылась — сетка плавно переезжает на своё место
-function noteMix(fn) { const m = G && G.phase === 'build' && !G.fly && !G.mix && G.camB; fn(); $('#game').classList.toggle('noted', !$('#gNote').hidden); if (m) mixStart(G.camB, boardAt, 220); if (G) G.dirty = true; }
+function noteMix(fn) { const m = G && G.phase === 'build' && !G.fly && !G.mix && G.camB; fn(); $('#game').classList.toggle('noted', !$('#gNote').hidden); toastAgain(); if (m) mixStart(G.camB, boardAt, 220); if (G) G.dirty = true; }
 
 // ---------- действия ----------
 function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); G.redo = []; }
@@ -511,7 +511,7 @@ function keyInput() {
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
-  G.resShown = true;
+  G.resShown = true; toastOff();
   const el = $('#gRes');
   if (G.lv.endless) { showRun(S, el); return; }
   const st = simStars(S), tl = G.lv.trial;

@@ -76,10 +76,13 @@ function toastPlace(el) {
   const nt = $('#gNote'), side = UI.view === 'game' && !UI.sheet && !nt.hidden ? nt.getBoundingClientRect().left : 0;
   if (put(0, W) && side > W * 0.4) put($('#pal').getBoundingClientRect().right, side);   // телефон боком, справа — подсказка: место слева от неё
 }
+// под надписью что-то появилось (подсказка, новое содержимое окна) — ищем ей новое место
+function toastAgain() { const el = $('#toast'); if (!el.hidden && el.classList.contains('on')) toastPlace(el); }
 function sheet(html, onClick) {
-  const sh = $('#sheet'), veil = $('#veil');
+  const sh = $('#sheet'), veil = $('#veil'), was = UI.sheet;
   clearTimeout(shOut); sh.classList.remove('out'); veil.classList.remove('out');
   sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true; sh.scrollTop = 0;
+  if (was) toastAgain(); else toastOff();   // окно открылось — надпись прошлого экрана на него не ложится
   sh.onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'close') closeSheet(); else if (onClick) onClick(b.dataset.act, b); };
   veil.onclick = closeSheet;
 }

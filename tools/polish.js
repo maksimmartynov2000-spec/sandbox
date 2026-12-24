@@ -85,6 +85,14 @@ const DEV = { 'iPhone 15': [393, 852], 'iPhone 15 боком': [852, 393], 'iPho
         for (const t of ['paint', 'face', 'ach']) { renderRewards(t); see('награды ' + t); }
         openLevel('drive', 30); hideNote(); camBuild(); see('мастерская'); openLevel('drive', 23); showNote(); see('мастерская с подсказкой'); hideNote();
         G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); runStart(); see('заезд'); setPhase('build');
+        renderSave(); see('сохранить прогресс'); renderCode(); see('код'); closeSheet(); renderGarage(); see('гараж'); closeSheet();
+        // надпись уже висит, а под ней что-то открылось: на новое окно она не ложится
+        const over = (where, fn, root) => { toast(texts[1], 9000); const a = document.querySelector('#toast'); a.style.transition = 'none'; a.classList.add('on'); fn(); if (a.hidden) return; const r = a.getBoundingClientRect();
+          for (const e of document.querySelectorAll(['h3', '.btn', '.gnote'].map((q) => root + ' ' + q).join(','))) { const q = e.getBoundingClientRect(); if (q.width && Math.min(q.right, r.right) - Math.max(q.left, r.left) > 2 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 2) { out.push(`${where}: открылось под надписью`); break; } } };
+        for (const [n, f] of [['настройки', renderSettings], ['сохранить прогресс', renderSave], ['гараж', renderGarage]]) { over(n, f, '#sheet'); closeSheet(); }
+        openLevel('drive', 23); hideNote(); over('подсказка', showNote, '#game'); hideNote();
+        G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); runStart(); over('пауза', pauseOn, '#gPause'); pauseOff();
+        G.S.state = 'failed'; G.S.why = 'Машинка упала'; G.S.endT = 1; over('итог', showResult, '#gRes'); setPhase('build');
         return [...new Set(out)];
       });
       ok(!bad.length, `В. ${d}: надпись не закрывает заголовки, вкладки и кнопки — ${bad.slice(0, 5).join('; ')}`); await close(p, 'В ' + d);

@@ -194,56 +194,55 @@ function backY(tr, x) {
   const u = clamp(x / 10, 0, H.length - 1.001), k = Math.floor(u);
   return H[k] + (H[k + 1] - H[k]) * (u - k);
 }
+// до какой высоты экрана виден дальний план: ниже самого низкого места дороги — сплошная земля. Есть яма или край трассы — виден до низа
+function backLow(tr, cam) {
+  const x0 = -cam.ox / cam.s - 1, x1 = (VW - cam.ox) / cam.s + 1, s = tr.segs.find((q) => q[1][0] <= x0 && q[q.length - 2][0] >= x1); if (!s) return VH;
+  let y = Math.min(segY(s, x0), segY(s, x1)); for (let k = 1; k < s.length - 1; k++) if (s[k][0] > x0 && s[k][0] < x1 && s[k][1] < y) y = s[k][1];
+  return clamp(Math.ceil(cam.oy - y * cam.s) + 2, 0, VH);
+}
+// небо только до земли вдали: ниже его закрывают холмы и горы. Граница — ровно по точкам экрана: дробная обрезка сглаживается и стоит дорого
+const skyTo = (c, base) => { c.save(); c.beginPath(); c.rect(0, 0, VW, clamp(Math.ceil(base) + 2, 0, VH)); c.clip(); skyFill(c, VW, VH); c.restore(); };
 // дальний план мира w; base — экранный y земли вдали
 function drawBack(c, cam, base, w) {
   const X = WX[w];
   if (X) X.look.back(c, cam, base);
   else if (w === 3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
-    c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
-    const sx = -cam.ox * 0.03;   // фон отстаёт от трассы, а не бежит вперёд
-    c.fillStyle = THEME_COL.star;
-    for (let k = 0; k < 90; k++) {
-      const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678, fx = u - Math.floor(u), fy = v - Math.floor(v);
-      const x = ((fx * (VW + 200) - sx) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = fy * VH * 0.75, r = k % 7 === 0 ? 1.6 : 0.9;
-      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-    }
-    const ex = VW * 0.78 + cam.ox * 0.008, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
-    c.beginPath(); c.arc(ex, ey, er, 0, Math.PI * 2); c.fillStyle = '#3E7CC9'; c.fill();
-    c.save(); c.clip();
-    c.fillStyle = '#6FAE5A'; for (const [a, b, r] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { c.beginPath(); c.ellipse(ex + a * er, ey + b * er, r * er, r * er * 0.7, 0.4, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(ex - 0.1 * er, ey + 0.75 * er, 0.8 * er, 0.18 * er, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.arc(ex + er * 0.55, ey - er * 0.1, er * 1.05, 0, Math.PI * 2); c.fill();
-    c.restore();
+    c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, base + 2);
+    drawMoonSky(c, cam);
+    const er = Math.max(18, Math.min(VW, VH) * 0.06), ex = VW * 0.78 + cam.ox * 0.008;
+    drawEarth(c, ex, ex - er < VW / 2 + 112 ? skyY(VH * 0.16, er + 12) : VH * 0.16, er);   // на узком главном экране — под названием
     for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 3, 0.05], [0.32, THEME_COL.far, 2, 0.09]]) {
       const s = cam.s * 0.6;
-      c.beginPath(); c.moveTo(0, VH);
+      if (amp === 2) drawMoonBase(c, cam, base, col);   // база стоит за ближним валом
+      const h1 = amp === 2 ? VH : base + 2;   // дальний вал — только до ближнего
+      c.beginPath(); c.moveTo(0, h1);
       for (let x = -20; x <= VW + 40; x += 10) {
         const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), sd = Math.sin(Math.floor(u) * 7.31) * 0.5 + 0.5;
         const cr = f > 0.25 && f < 0.75 ? -Math.sin((f - 0.25) * 2 * Math.PI) * 0.6 * amp * sd : 0;   // чаша кратера с валом
         c.lineTo(x, base - (amp * (0.6 + 0.4 * Math.cos(u * 1.7)) + cr + 1.2) * s);
       }
-      c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
+      c.lineTo(VW, h1); c.closePath(); c.fillStyle = col; c.fill();
     }
   } else if (w === 5) {
     drawLabBack(c, cam, base);
   } else if (w === 4) {
     drawHall(c, cam, base);
   } else if (w === 2) {
-    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base);
+    skyTo(c, base); drawAlpSky(c, cam, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base); drawAlps(c, cam, VW, VH, base);
   } else {
-    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base);
+    skyTo(c, base); drawMeadowSky(c, cam, VW, VH, base); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base, base + 0.3 * cam.s + 2); drawMeadow(c, cam, VW, VH, base);
   }
 }
 function drawScene(cam, t) {
   const c = cx2, lv = curLv(), X = WX[lv.w];
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - (0.5 + (lv.trial || X ? backY(G.tr || (G.tr = buildTrack(lv.tr)), (VW / 2 - cam.ox) / cam.s) : 0)) * cam.s;
-  drawBack(c, cam, base, lv.w);
+  let tr = G.tr || (G.tr = buildTrack(lv.tr));
+  // под землёй дальнего плана не видно — там он и не рисуется
+  c.save(); c.beginPath(); c.rect(0, 0, VW, backLow(tr, cam)); c.clip(); drawBack(c, cam, base, lv.w); c.restore();
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  let tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
   if (G.mode === 'auto') {
     // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
@@ -259,7 +258,7 @@ function drawScene(cam, t) {
     for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
-  if (longTrack() || (G.preview && G.pvL)) tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
+  tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1, y0: (cam.oy - VH) / cam.s - 1 });
   drawMoonStatic(c, tr, t);
@@ -273,11 +272,11 @@ function drawScene(cam, t) {
   return { tr, flagX };
 }
 
-// длинная трасса: рисуем только то, что рядом с экраном (x0…x1). Участок пересчитывается раз в 30 м
+// рисуем только то, что рядом с экраном (x0…x1). Участок пересчитывается раз в 30 м
 function trackPart(tr, x0, x1) {
   const a = Math.floor((x0 - 30) / 30) * 30, b = Math.ceil((x1 + 30) / 30) * 30, P = G.part;
   if (P && P.of === tr && P.a === a && P.b === b) return P.tr;
-  const out = Object.assign({}, tr);
+  const out = Object.assign({}, tr, { src: tr });   // src — вся трасса: по ней считаются слои земли
   for (const k in tr) if (Array.isArray(tr[k]) && k !== 'segs' && k !== 'tops') out[k] = tr[k].filter((e) => !Array.isArray(e) || typeof e[0] !== 'number' || (e[0] >= a - 90 && e[0] <= b));   // механизмы короче 90 м
   const cut = (s) => { let i = 0, j = s.length - 1; while (i < j && s[i + 1][0] < a) i++; while (j > i && s[j - 1][0] > b) j--; return s.slice(i, j + 1); };
   out.segs = tr.segs.map(cut).filter((s) => s.length > 1 && s[s.length - 1][0] >= a && s[0][0] <= b);

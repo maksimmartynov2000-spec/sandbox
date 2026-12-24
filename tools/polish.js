@@ -1,4 +1,4 @@
-// Проверки полировки (версия 26): ошибки А–Г обзора и всё, что сделано поверх них. Каждая из проверок А–Г на версии 25 падает.
+// Проверки полировки (версии 26 и 27): ошибки А–Г обзора и всё, что сделано поверх них. Каждая из проверок А–Г на версии 25 падает.
 //   node tools/polish.js            — всё, кроме эталонов (около двух минут)
 //   node tools/polish.js refs=drive,auto2 — «А»: эталоны этих рядов в самом браузере (расчёт в браузере отличается от Node последним знаком)
 //   node tools/polish.js only=В,3   — только эти разделы
@@ -224,6 +224,48 @@ const DEV = { 'iPhone 15': [393, 852], 'iPhone 15 боком': [852, 393], 'iPho
       const ctx = await br.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(); await p.goto(url + '?scene=1'); await p.waitForTimeout(1200);
       ok(await p.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector('#spCv')).maskImage || getComputedStyle(document.querySelector('#spCv')).webkitMaskImage || '')), '7. края картинки заставки растворяются'); await ctx.close();
     });
+
+    // версия 27: фон рисуется только там, где его видно, — значит, на экране не должно остаться ни дыр, ни следов прошлого кадра
+    // (до 12 отличий — сглаживание краёв: оно чуть зависит от того, как разбит контур)
+    await part('9. Фоны и земля', () => Promise.all([['iPhone 15', [1, 2, 3, 4, 5]], ['iPad Pro 11 боком', [1, 2, 3, 4, 5]], ['iPhone 15', [6, 7, 8, 9, 10]]].map(async ([d, ws]) => {
+      const p = await open(d), T = `9. ${d}, миры ${ws[0]}–${ws[4]}`;
+      await p.evaluate(() => {
+        const t0 = performance.now(); performance.now = () => t0;   // стенки парка и вулкана живут по часам — для сравнения часы стоят
+        window.__shot = (cam, col) => { const c = cx2; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = col; c.fillRect(0, 0, cv.width, cv.height); G.part = null; drawScene(cam, 1); return new Uint32Array(c.getImageData(0, 0, cv.width, cv.height).data.buffer); };
+        window.__diff = (a, b, lim) => { let n = 0; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) { const x = a[k], y = b[k]; if (Math.max(Math.abs((x & 255) - (y & 255)), Math.abs((x >> 8 & 255) - (y >> 8 & 255)), Math.abs((x >> 16 & 255) - (y >> 16 & 255))) > lim) n++; } return n; };
+      });
+      for (const w of ws) {
+        const bad = await p.evaluate((w) => {
+          const out = [];
+          for (const [key, i] of [['drive', 5], ['drive', 60], ['drive', 88], ['auto', 34], ['auto', 72]].map(([m, i]) => [wkey(m, w), i])) {
+            if (G) setPhase('build'); openLevel(key, i); themeFor(w); const tr = G.tr || (G.tr = buildTrack(G.lv.tr)), L = tr.endX + 14, small = Math.max(8, VW / (L + 8)), s = VW / (VW > VH ? 26 : 15);
+            const cams = [['вся трасса', { s: small, ox: 6 * small, oy: VH * 0.6 }]]; for (let x = -6; x < L; x += 31) cams.push([`x=${x}`, { s, ox: VW * 0.4 - x * s, oy: VH * 0.58 + backY(tr, x) * s }]);
+            __shot(cams[0][1], '#f0f');
+            for (const [n, cam] of cams) {
+              const a = __shot(cam, '#ff00ff'), q = __diff(a, __shot(cam, '#00ff00'), 0); if (q) out.push(`${key} ${i} ${n}: след прошлого кадра, точек ${q}`);
+              for (const [f, v, t] of [['backLow', () => VH, 'фон обрезан'], ['trackPart', (z) => z, 'трасса обрезана']]) { const o = window[f]; window[f] = v; const z = __diff(a, __shot(cam, '#ff00ff'), 24); window[f] = o; if (z > 12) out.push(`${key} ${i} ${n}: ${t}, точек ${z}`); }
+            }
+          }
+          return out;
+        }, w);
+        ok(!bad.length, `${T}: мир ${w} — без дыр и следов ${bad.slice(0, 4).join('; ')}`);
+      }
+      if (ws[0] === 1 && d === 'iPhone 15') {
+        const r = await p.evaluate(() => {
+          const out = { мало: [], наружу: [], всего: 0 };
+          for (const w of [1, 2, 3, 4, 5]) for (const m of ['drive', 'auto']) for (const lv of LEVELS[wkey(m, w)]) {
+            const tr = buildTrack(lv.tr), V = soilView(tr, w, tr.segs[0][1][0], tr.endX), F = V.L.flatMap((C) => C.finds); out.всего += F.length; if (F.length < 4) out.мало.push(`${lv.key} ${lv.i}: ${F.length}`);
+            for (const [t, x, y] of F) { const r = FIND_R[t] || 0.6; for (const u of [-r, 0, r]) { const g = groundAt(tr, x + u); if (g === null || y + r * 0.7 > g) { out.наружу.push(`${lv.key} ${lv.i} ${t} x=${x.toFixed(1)}`); break; } } }
+          }
+          // «уменьшение движения» и мастерская — фон стоит; в заезде идёт по часам заезда
+          openLevel('drive', 5); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); const b = backT(); runStart(); for (let k = 0; k < 90; k++) simStep(G.S, { gas: 1 }); out.стоит = b === 0; out.идёт = backT() === G.S.t && G.S.t > 1;
+          return out;
+        });
+        ok(r.всего > 4000 && !r.мало.length, `9. находки в земле есть на всех уровнях (${r.всего}) ${r.мало.slice(0, 4)}`); ok(!r.наружу.length, `9. находки не торчат из земли — ${r.наружу.length}: ${r.наружу.slice(0, 4)}`); ok(r.стоит && r.идёт, '9. в мастерской фон стоит, в заезде идёт по часам заезда');
+        const q = await open('iPhone 15', { calm: 1 }); ok(await q.evaluate(() => { openLevel('drive', 5); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); runStart(); for (let k = 0; k < 90; k++) simStep(G.S, { gas: 1 }); return backT() === 0; }), '9. «уменьшение движения» — фон стоит'); await close(q, '9. «уменьшение движения»');
+      }
+      await close(p, T);
+    })));
   }
   await br.close(); server.close();
   console.log(fails ? `Не прошло: ${fails} (прошло ${oks})` : `Всё прошло (${oks})`); process.exit(fails ? 1 : 0);

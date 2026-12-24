@@ -47,13 +47,14 @@ function drawClouds(c, cam, w, h, base) {
   }
 }
 const hillY = (wx, a, b, q) => Math.sin(wx * a) * 1.6 + Math.sin(wx * b + q) * 0.8;
-// первый мир: два ряда холмов и редкие деревья
-function drawHills(c, cam, w, h, base) {
+// первый мир: два ряда холмов и редкие деревья. foot — докуда заливать ближний ряд (ниже его закрывают кусты); дальний — до ближнего
+function drawHills(c, cam, w, h, base, foot) {
   for (const [k, z, col, up, a, b, q, trees] of [[0.16, 0.5, THEME_COL.far2, 4.6, 0.11, 0.23, 2.5, 0], [0.3, 0.6, THEME_COL.far, 2.4, 0.13, 0.29, 1, 1]]) {
+    const h1 = foot ? (trees ? foot : base + 2) : h;
     const s = cam.s * z, y = (x) => base - (hillY((x - cam.ox * k) / s, a, b, q) + up) * s;
-    c.beginPath(); c.moveTo(-2, h);
+    c.beginPath(); c.moveTo(-2, h1);
     for (let x = -2; x < w + 16; x += 12) c.lineTo(x, y(x));
-    c.lineTo(w + 16, h); c.closePath(); c.fillStyle = col; c.fill();
+    c.lineTo(w + 16, h1); c.closePath(); c.fillStyle = col; c.fill();
     if (!trees) continue;
     const step = 3.1 * s, n0 = Math.floor(-cam.ox * k / step) - 1;
     for (let n = n0; n < n0 + w / step + 3; n++) {
@@ -67,12 +68,12 @@ function drawHills(c, cam, w, h, base) {
   }
 }
 // второй мир: два ряда вершин — дальние светлее, у каждой тень справа и снежная шапка
-function drawPeaks(c, cam, w, h, base) {
+function drawPeaks(c, cam, w, h, base) {   // ниже подножия дальний ряд закрыт ближним, ближний — ельником
   for (const [k, col, shade, amp, sp, snow] of [[0.18, THEME_COL.far2, THEME_COL.far2sh, 7, 0.07, 0.5], [0.32, THEME_COL.far, THEME_COL.farsh, 4.5, 0.11, 0.3]]) {
-    const s = cam.s * 0.6, X = (u) => u / sp * s + cam.ox * k, foot = base - 1.5 * s, n0 = Math.floor(-cam.ox * k * sp / s) - 1, n1 = n0 + Math.ceil(w * sp / s) + 2;
-    c.fillStyle = col; c.beginPath(); c.moveTo(X(n0), h + 2);
+    const s = cam.s * 0.6, X = (u) => u / sp * s + cam.ox * k, foot = base - 1.5 * s, h1 = amp > 5 ? foot + 2 : base - 0.7 * s + 2, n0 = Math.floor(-cam.ox * k * sp / s) - 1, n1 = n0 + Math.ceil(w * sp / s) + 2;
+    c.fillStyle = col; c.beginPath(); c.moveTo(X(n0), h1);
     for (let n = n0; n <= n1; n++) { c.lineTo(X(n), foot); c.lineTo(X(n + 0.5), foot - amp * (0.55 + 0.45 * hash1(n)) * s); }
-    c.lineTo(X(n1 + 1), foot); c.lineTo(X(n1 + 1), h + 2); c.closePath(); c.fill();
+    c.lineTo(X(n1 + 1), foot); c.lineTo(X(n1 + 1), h1); c.closePath(); c.fill();
     for (let n = n0; n <= n1; n++) {
       const x = X(n + 0.5), H = amp * (0.55 + 0.45 * hash1(n)) * s, top = foot - H, W = X(n + 1) - x, q = snow, j = 0.1 * (hash1(n + 3) - 0.5);
       c.fillStyle = shade; c.beginPath(); c.moveTo(x, top); c.lineTo(x + W, foot); c.lineTo(x + W * 0.42, top + H * 0.78); c.lineTo(x + W * (0.14 + j), top + H * 0.6); c.lineTo(x - W * 0.04, top + H * 0.3); c.closePath(); c.fill();
@@ -83,15 +84,15 @@ function drawPeaks(c, cam, w, h, base) {
 }
 
 // ---------- мелочи на земле: трава, цветы, камешки ----------
-// x0…x1 — что видно; координаты трассы
-function drawDecor(c, tr, w, x0, x1) {
+// x0…x1 — что видно; координаты трассы; deep — насколько камни темнее земли (на слоях нужны темнее)
+function drawDecor(c, tr, w, x0, x1, deep) {
   if (w > 3) { const X = WX[w]; if (X && X.look.decor) X.look.decor(c, tr, x0, x1); return; }
   const soil = [], big = [];
   for (let k = Math.floor(x0 / 1.3); k <= x1 / 1.3; k++) {   // камни в толще земли
     const x = (k + hash1(k + 31) * 0.8) * 1.3, g = groundAt(tr, x); if (g === null || groundAt(tr, x + 0.5) === null || groundAt(tr, x - 0.5) === null) continue;
     (k % 2 ? soil : big).push([x, Math.min(g, groundAt(tr, x + 0.5), groundAt(tr, x - 0.5)) - 1.1 - hash1(k + 41) * 4.5, 0.1 + hash1(k + 51) * 0.13]);
   }
-  c.fillStyle = THEME_COL.groundDeep; c.beginPath();
+  c.fillStyle = mixC(THEME_COL.ground, THEME_COL.groundDeep, deep); c.beginPath();
   for (const [x, y, r] of soil.concat(big)) { c.moveTo(x + r * 1.5, y); c.ellipse(x, y, r * 1.5, r, 0, 0, Math.PI * 2); }
   c.fill();
   const step = w === 1 ? 0.55 : 1.7, blades = [], fl = [], st = [];

@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·b0a029e5">
-<meta name="app-version" content="26">
+<meta name="app-build" content="2026-12-24·5f5a891d">
+<meta name="app-version" content="27">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -7413,13 +7413,16 @@ function drawCaves(c, tr) {
 // --- земля ---
 function drawTrack(c, tr, o) {
   o = o || {};
-  const deep = Math.min(tr.lo - PIT - 5, o.y0 == null ? 0 : o.y0);
+  const layers = o.w && o.x1 != null && SOIL[o.w] ? soilView(tr, o.w, o.x0, o.x1) : null;   // слои и находки, миры 1–5
+  // под верхним слоем саму землю не видно — туда она и не заливается
+  const deep = layers && o.y0 > layers.low ? Math.max(layers.cut, o.y0) : Math.min(tr.lo - PIT - 5, o.y0 == null ? 0 : o.y0);
   for (const s of tr.segs) {
     c.beginPath(); c.moveTo(s[0][0], deep);
     for (const p of s) c.lineTo(p[0], p[1]);
     c.lineTo(s[s.length - 1][0], deep); c.closePath();
     c.fillStyle = THEME_COL.ground; c.fill();
   }
+  if (layers) drawSoil(c, layers, o.w, o.x0, o.x1);
   // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
   if (o.w >= 2) drawCaves(c, tr);
   else for (const [a, b, y] of tr.roofs || []) {
@@ -7443,7 +7446,8 @@ function drawTrack(c, tr, o) {
       c.beginPath(); c.moveTo(x, gy + 0.05); c.lineTo(x, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.1; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
     }
   }
-  if (o.x1 != null) drawDecor(c, tr, o.w || 1, o.x0, o.x1);
+  if (o.x1 != null) drawDecor(c, tr, o.w || 1, o.x0, o.x1, layers ? 2.8 : 1);
+  if (layers) drawFinds(c, layers, o.x0, o.x1);
   // слой поглубже
   c.save();
   for (const s of tr.tops) {
@@ -8408,11 +8412,11 @@ function drawShade(c, tr) {
   for (const [a, b] of tr.shade || []) {
     const g = c.createLinearGradient(a - 1, 0, a + 1, 0);
     g.addColorStop(0, 'rgba(8,10,25,0)'); g.addColorStop(1, 'rgba(8,10,25,.55)');
-    c.fillStyle = g; c.fillRect(a - 1, tr.lo - 6, 2, tr.hi - tr.lo + 40);
-    c.fillStyle = 'rgba(8,10,25,.55)'; c.fillRect(a + 1, tr.lo - 6, b - a - 2, tr.hi - tr.lo + 40);
+    c.fillStyle = g; c.fillRect(a - 1, tr.lo - 40, 2, tr.hi - tr.lo + 74);
+    c.fillStyle = 'rgba(8,10,25,.55)'; c.fillRect(a + 1, tr.lo - 40, b - a - 2, tr.hi - tr.lo + 74);
     const g2 = c.createLinearGradient(b - 1, 0, b + 1, 0);
     g2.addColorStop(0, 'rgba(8,10,25,.55)'); g2.addColorStop(1, 'rgba(8,10,25,0)');
-    c.fillStyle = g2; c.fillRect(b - 1, tr.lo - 6, 2, tr.hi - tr.lo + 40);
+    c.fillStyle = g2; c.fillRect(b - 1, tr.lo - 40, 2, tr.hi - tr.lo + 74);
   }
 }
 // мастерская: подвижное — в начальном положении, предметы — все
@@ -8442,7 +8446,7 @@ function drawMoonRun(c, S) {
 // фон: стена цеха с окнами (медленнее камеры) и фермы под крышей
 function drawHall(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
-  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
+  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s + 1);
   // колонны и окна в два ряда
   const step = 6;
   const x0 = Math.floor((-cam.ox * k) / (step * s)) - 1;
@@ -8450,10 +8454,10 @@ function drawHall(c, cam, base) {
     const x = n * step * s + cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.fillRect(x - 0.35 * s, 0, 0.7 * s, base - 0.5 * s);
     for (const [y, h] of [[base - 5.6 * s, 2.4 * s], [base - 9.4 * s, 2.4 * s]]) {
-      c.fillStyle = THEME_COL.win; c.fillRect(x + 0.9 * s, y, 4.2 * s, h);
-      c.strokeStyle = THEME_COL.truss; c.lineWidth = Math.max(1, 0.12 * s);
-      c.strokeRect(x + 0.9 * s, y, 4.2 * s, h);
-      c.beginPath(); for (const f of [1 / 3, 2 / 3]) { c.moveTo(x + (0.9 + 4.2 * f) * s, y); c.lineTo(x + (0.9 + 4.2 * f) * s, y + h); } c.moveTo(x + 0.9 * s, y + h / 2); c.lineTo(x + 5.1 * s, y + h / 2); c.stroke();
+      if (x > VW || x + 5.2 * s < 0) continue;
+      const lw = Math.max(1, 0.12 * s), px = x + 0.9 * s, pw = 4.2 * s;   // рама и шесть стёкол — прямоугольниками: дешевле обводки
+      c.fillStyle = THEME_COL.truss; c.fillRect(px - lw / 2, y - lw / 2, pw + lw, h + lw);
+      c.fillStyle = THEME_COL.win; for (let i = 0; i < 6; i++) c.fillRect(px + (i % 3) * pw / 3 + lw / 2, y + (i > 2 ? h / 2 : 0) + lw / 2, pw / 3 - lw, h / 2 - lw);
     }
   }
   // фермы
@@ -8463,6 +8467,7 @@ function drawHall(c, cam, base) {
   const st = 1.5 * s, o = ((-cam.ox * k) % (2 * st) + 2 * st) % (2 * st);
   for (let x = -o - 2 * st; x < VW + 2 * st; x += st) { c.moveTo(x, ty); c.lineTo(x + st, ty + 1.2 * s); c.moveTo(x + st, ty); c.lineTo(x, ty + 1.2 * s); }
   c.stroke();
+  drawHallMore(c, cam, base, ty);
   // полоса пола у стены
   c.fillStyle = THEME_COL.far; c.fillRect(0, base - 0.5 * s, VW, VH);
 }
@@ -8598,14 +8603,13 @@ function drawFactoryRun(c, S) {
 // фон: белая стена из плитки, синяя полоса, шкафы и экраны (медленнее камеры)
 function drawLabBack(c, cam, base) {
   const s = cam.s * 0.6, k = 0.25;
-  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s);
+  c.fillStyle = THEME_COL.wall; c.fillRect(0, 0, VW, base - 0.5 * s + 1);
   // плитка
   const t = 1.2 * s, ox = ((-cam.ox * k) % t + t) % t;
-  c.strokeStyle = THEME_COL.tile; c.lineWidth = 1;
-  c.beginPath();
-  for (let x = -ox; x < VW + t; x += t) { c.moveTo(x, 0); c.lineTo(x, base); }
-  for (let y = base - 0.5 * s; y > 0; y -= t) { c.moveTo(0, y); c.lineTo(VW, y); }
-  c.stroke();
+  // швы — прямоугольниками ровно по точкам экрана: обводка всей сетки одной линией стоила вчетверо дороже
+  c.fillStyle = THEME_COL.tile; const d = c.getTransform().a, at = (v) => Math.round(v * d) / d, bt = base - 0.5 * s;
+  for (let x = -ox; x < VW + t; x += t) c.fillRect(at(x - 0.5), 0, 1, bt);
+  for (let y = bt; y > 0; y -= t) c.fillRect(0, at(y - 0.5), VW, 1);
   // синяя полоса
   c.fillStyle = THEME_COL.stripe; c.fillRect(0, base - 4.2 * s, VW, 0.35 * s);
   // шкафы с колбами и экраны
@@ -8625,6 +8629,7 @@ function drawLabBack(c, cam, base) {
       c.stroke();
     }
   }
+  drawLabMore(c, cam, base);
   c.fillStyle = THEME_COL.far; c.fillRect(0, base - 0.5 * s, VW, VH);
 }
 
@@ -8746,13 +8751,14 @@ function drawClouds(c, cam, w, h, base) {
   }
 }
 const hillY = (wx, a, b, q) => Math.sin(wx * a) * 1.6 + Math.sin(wx * b + q) * 0.8;
-// первый мир: два ряда холмов и редкие деревья
-function drawHills(c, cam, w, h, base) {
+// первый мир: два ряда холмов и редкие деревья. foot — докуда заливать ближний ряд (ниже его закрывают кусты); дальний — до ближнего
+function drawHills(c, cam, w, h, base, foot) {
   for (const [k, z, col, up, a, b, q, trees] of [[0.16, 0.5, THEME_COL.far2, 4.6, 0.11, 0.23, 2.5, 0], [0.3, 0.6, THEME_COL.far, 2.4, 0.13, 0.29, 1, 1]]) {
+    const h1 = foot ? (trees ? foot : base + 2) : h;
     const s = cam.s * z, y = (x) => base - (hillY((x - cam.ox * k) / s, a, b, q) + up) * s;
-    c.beginPath(); c.moveTo(-2, h);
+    c.beginPath(); c.moveTo(-2, h1);
     for (let x = -2; x < w + 16; x += 12) c.lineTo(x, y(x));
-    c.lineTo(w + 16, h); c.closePath(); c.fillStyle = col; c.fill();
+    c.lineTo(w + 16, h1); c.closePath(); c.fillStyle = col; c.fill();
     if (!trees) continue;
     const step = 3.1 * s, n0 = Math.floor(-cam.ox * k / step) - 1;
     for (let n = n0; n < n0 + w / step + 3; n++) {
@@ -8766,12 +8772,12 @@ function drawHills(c, cam, w, h, base) {
   }
 }
 // второй мир: два ряда вершин — дальние светлее, у каждой тень справа и снежная шапка
-function drawPeaks(c, cam, w, h, base) {
+function drawPeaks(c, cam, w, h, base) {   // ниже подножия дальний ряд закрыт ближним, ближний — ельником
   for (const [k, col, shade, amp, sp, snow] of [[0.18, THEME_COL.far2, THEME_COL.far2sh, 7, 0.07, 0.5], [0.32, THEME_COL.far, THEME_COL.farsh, 4.5, 0.11, 0.3]]) {
-    const s = cam.s * 0.6, X = (u) => u / sp * s + cam.ox * k, foot = base - 1.5 * s, n0 = Math.floor(-cam.ox * k * sp / s) - 1, n1 = n0 + Math.ceil(w * sp / s) + 2;
-    c.fillStyle = col; c.beginPath(); c.moveTo(X(n0), h + 2);
+    const s = cam.s * 0.6, X = (u) => u / sp * s + cam.ox * k, foot = base - 1.5 * s, h1 = amp > 5 ? foot + 2 : base - 0.7 * s + 2, n0 = Math.floor(-cam.ox * k * sp / s) - 1, n1 = n0 + Math.ceil(w * sp / s) + 2;
+    c.fillStyle = col; c.beginPath(); c.moveTo(X(n0), h1);
     for (let n = n0; n <= n1; n++) { c.lineTo(X(n), foot); c.lineTo(X(n + 0.5), foot - amp * (0.55 + 0.45 * hash1(n)) * s); }
-    c.lineTo(X(n1 + 1), foot); c.lineTo(X(n1 + 1), h + 2); c.closePath(); c.fill();
+    c.lineTo(X(n1 + 1), foot); c.lineTo(X(n1 + 1), h1); c.closePath(); c.fill();
     for (let n = n0; n <= n1; n++) {
       const x = X(n + 0.5), H = amp * (0.55 + 0.45 * hash1(n)) * s, top = foot - H, W = X(n + 1) - x, q = snow, j = 0.1 * (hash1(n + 3) - 0.5);
       c.fillStyle = shade; c.beginPath(); c.moveTo(x, top); c.lineTo(x + W, foot); c.lineTo(x + W * 0.42, top + H * 0.78); c.lineTo(x + W * (0.14 + j), top + H * 0.6); c.lineTo(x - W * 0.04, top + H * 0.3); c.closePath(); c.fill();
@@ -8782,15 +8788,15 @@ function drawPeaks(c, cam, w, h, base) {
 }
 
 // ---------- мелочи на земле: трава, цветы, камешки ----------
-// x0…x1 — что видно; координаты трассы
-function drawDecor(c, tr, w, x0, x1) {
+// x0…x1 — что видно; координаты трассы; deep — насколько камни темнее земли (на слоях нужны темнее)
+function drawDecor(c, tr, w, x0, x1, deep) {
   if (w > 3) { const X = WX[w]; if (X && X.look.decor) X.look.decor(c, tr, x0, x1); return; }
   const soil = [], big = [];
   for (let k = Math.floor(x0 / 1.3); k <= x1 / 1.3; k++) {   // камни в толще земли
     const x = (k + hash1(k + 31) * 0.8) * 1.3, g = groundAt(tr, x); if (g === null || groundAt(tr, x + 0.5) === null || groundAt(tr, x - 0.5) === null) continue;
     (k % 2 ? soil : big).push([x, Math.min(g, groundAt(tr, x + 0.5), groundAt(tr, x - 0.5)) - 1.1 - hash1(k + 41) * 4.5, 0.1 + hash1(k + 51) * 0.13]);
   }
-  c.fillStyle = THEME_COL.groundDeep; c.beginPath();
+  c.fillStyle = mixC(THEME_COL.ground, THEME_COL.groundDeep, deep); c.beginPath();
   for (const [x, y, r] of soil.concat(big)) { c.moveTo(x + r * 1.5, y); c.ellipse(x, y, r * 1.5, r, 0, 0, Math.PI * 2); }
   c.fill();
   const step = w === 1 ? 0.55 : 1.7, blades = [], fl = [], st = [];
@@ -8878,6 +8884,314 @@ function drawPop(c, now) {
   const u = 1 - (1 - Math.max(0, e)) ** 2, r0 = P.r + u * 0.35, r1 = r0 + 0.22 * (1 - u) + 0.03;
   c.beginPath(); for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; c.moveTo(P.p[0] + Math.cos(a) * r0, P.p[1] + Math.sin(a) * r0); c.lineTo(P.p[0] + Math.cos(a) * r1, P.p[1] + Math.sin(a) * r1); }
   c.lineCap = 'round'; c.strokeStyle = '#F2B630'; c.lineWidth = 0.09 * (1 - u) + 0.02; c.stroke();
+}
+
+/* ===== js/65a-ground.js ===== */
+// ===================== Земля под дорогой: слои и находки, миры 1–5 (версия 27) =====================
+// Только вид: физика об этом не знает. Всё считается один раз кусками по CHK метров и хранится при трассе, в кадре рисуются 2–3 куска.
+// Цвета приглушены (soil): находки видно, если смотреть, но от дороги они не отвлекают.
+const CHK = 24;
+const MIXC = new Map();
+// цвет между a и b: k = 0 — a, 1 — b, больше 1 — ещё дальше за b
+function mixC(a, b, k) {
+  const key = a + b + k; let v = MIXC.get(key); if (v) return v;
+  if (MIXC.size > 400) MIXC.clear();
+  const p = rgbOf(a), q = rgbOf(b); v = `rgb(${[0, 1, 2].map((i) => Math.round(clamp(p[i] + (q[i] - p[i]) * k, 0, 255))).join(',')})`;
+  MIXC.set(key, v); return v;
+}
+const soil = (col, k) => mixC(THEME_COL.ground, col, k);
+// d — глубина слоёв, м; f — насколько слой темнее; wave — волнистость; step — через сколько метров находка; near, deep — что лежит ближе к дороге и глубже
+const SOIL = {
+  1: { d: [1.7, 3.9, 6.9], f: [0.75, 1.5, 2.3], wave: 1, step: 4.3, near: ['gear', 'worm', 'bolt', 'ammo', 'beam', 'nut', 'bone', 'spring'], deep: ['ammo', 'gear', 'mole', 'dino', 'beam', 'chest', 'wrench', 'bone'] },
+  2: { d: [1.5, 3.4, 6.2], f: [0.7, 1.4, 2.1], wave: 1.5, step: 4.6, near: ['quartz', 'ammo', 'crack', 'fish', 'quartz', 'crack'], deep: ['mine', 'quartz', 'fish', 'geode', 'ammo', 'pick'] },
+  3: { d: [1.3, 3.1, 5.9], f: [0.7, 1.35, 2.05], wave: 0.7, step: 4.9, near: ['ice', 'meteor', 'crack', 'meteor', 'ice'], deep: ['ice', 'probe', 'geode', 'meteor', 'cave', 'ice'] },
+  4: { d: [1.05, 4.6, 7.6], f: [0.9, 1.5, 2.3], wave: 0, step: 5.2, pipes: [[1.95, 0.42, '#6E8296'], [3.05, 0.2, '#B4744A'], [5.7, 0.6, '#5F7F78']], near: ['valve', 'gauge', 'valve', 'joint'], deep: ['pump', 'gear', 'gauge', 'gear', 'cable'] },
+  5: { d: [0.95, 4.2, 7.2], f: [0.9, 1.5, 2.3], wave: 0, step: 5.6, pipes: [[1.75, 0.3, '#5FA8D3'], [2.5, 0.16, '#E0A040'], [3.2, 0.22, '#7DBE7A'], [5.5, 0.5, '#7F92AC']], near: ['drops', 'valve', 'drops', 'gauge'], deep: ['server', 'cable', 'server', 'drops', 'vent'] }
+};
+const SOILS = new WeakMap();
+// высота поверхности куска земли s (первая и последняя точки s — не поверхность, а отвесный край) в точке x
+function segY(s, x) { let k = 1; const n = s.length - 2; while (k < n - 1 && s[k + 1][0] < x) k++; const a = s[k], b = s[Math.min(k + 1, n)]; return b[0] === a[0] ? Math.min(a[1], b[1]) : a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1); }
+function soilChunk(tr, w, n) {
+  let M = SOILS.get(tr); if (!M) SOILS.set(tr, M = new Map());
+  const key = w * 1e5 + n; let C = M.get(key); if (C) return C;
+  if (M.size > 40) M.clear();
+  const Q = SOIL[w], a = n * CHK, b = a + CHK + 0.4; C = { bands: Q.d.map(() => new Path2D()), pipes: (Q.pipes || []).map(() => [0, 1, 2].map(() => new Path2D())), finds: [], cut: 1e9, low: -1e9 };   // cut — ниже слои закрывают всё, low — дно слоёв
+  const segs = tr.segs.filter((s) => s.length > 3 && s[1][0] < b && s[s.length - 2][0] > a);
+  for (const s of segs) {
+    const s0 = s[1][0], s1 = s[s.length - 2][0], y = (x) => segY(s, x);
+    // пологая линия: средняя высота вокруг, чтобы слой не повторял каждую кочку
+    const mid = (x) => { let q = 0; for (let k = -4; k <= 4; k++) q += y(clamp(x + k * 1.6, s0, s1)); return q / 9; };
+    const lay = (x, d, k) => Math.min(y(x) - 0.75 - k * 0.35, mid(x) - d + Q.wave * (0.26 * Math.sin(x * 0.42 + k * 2.1) + 0.2 * Math.sin(x * 0.17 + k * 1.3)));
+    const x0 = Math.max(a, s0), x1 = Math.min(b, s1), N = Math.max(1, Math.ceil((x1 - x0) / 0.8)), X = Array.from({ length: N + 1 }, (_, i) => x0 + (x1 - x0) * i / N), low = Math.min(...s.slice(1, -1).map((p) => p[1])) - PIT;   // дно
+    // полоса — от своего верха до верха следующей и ещё 0,4 м (на мелком виде это 3 точки экрана, шва не видно): закрашивать одно и то же по три раза незачем
+    const strip = (P, up, dn) => { X.forEach((x, i) => (i ? P.lineTo(x, up(x)) : P.moveTo(x, up(x)))); for (let i = N; i >= 0; i--) P.lineTo(X[i], dn(X[i])); P.closePath(); };
+    Q.d.forEach((d, k) => strip(C.bands[k], (x) => Math.max(low, lay(x, d, k)), k + 1 < Q.d.length ? (x) => Math.max(low, lay(x, Q.d[k + 1], k + 1) - 0.4) : () => low));
+    (Q.pipes || []).forEach(([d, r], k) => [[r / 2 + 0.045, -r / 2 - 0.045], [r / 2, -r / 2], [r * 0.24, r * 0.02]].forEach(([p, q], j) => strip(C.pipes[k][j], (x) => lay(x, d, 0) + p, (x) => lay(x, d, 0) + q)));   // тень, труба, блик
+    C.low = Math.max(C.low, low); for (const x of X) C.cut = Math.min(C.cut, lay(x, Q.d[0], 0) - 0.4);
+    // находки: клетка step метров, в каждой — одна у дороги и одна глубже, но не везде
+    for (let i = Math.floor(a / Q.step); i * Q.step < a + CHK; i++) for (const deep of [0, 1]) {
+      const q = hash1(i * 2 + deep + w * 57), x = (i + 0.15 + hash1(i + 71 + deep * 13) * 0.7) * Q.step; if (x < a || x >= a + CHK || q < (Q.pipes ? 0.12 : 0.22)) continue;
+      const T = deep ? Q.deep : Q.near, t = T[Math.floor(hash1(i * 3 + deep * 5 + w) * T.length)], r = FIND_R[t] || 0.6;
+      if (x - r < s0 + 0.3 || x + r > s1 - 0.3) continue;
+      let v = Q.pipes ? (deep ? lay(x, t === 'cable' || t === 'gear' || t === 'pump' ? 7.1 : 7.4, 0) : lay(x, Q.pipes[t === 'drops' || t === 'gauge' ? 0 : i % 2 ? 0 : 1][0], 0)) : mid(x) - (deep ? 4.4 + hash1(i + 5) * 3.6 : 1.5 + hash1(i + 9) * 1.9);
+      const top = Math.min(y(x - r), y(x), y(x + r), y(x - r / 2), y(x + r / 2)) - 0.75 - r; if (!Q.pipes) v = Math.min(v, top); else if (v > top + 0.35) continue;
+      if (v - r < low) continue;
+      C.finds.push([t, x, v, hash1(i + 17 + deep), i]);
+    }
+  }
+  M.set(key, C); return C;
+}
+// куски, которые видно на x0…x1
+function soilView(tr0, w, x0, x1) {
+  const tr = tr0.src || tr0, L = []; for (let n = Math.floor(x0 / CHK); n <= x1 / CHK; n++) L.push(soilChunk(tr, w, n));
+  return { L, cut: Math.min(...L.map((C) => C.cut)), low: Math.max(...L.map((C) => C.low)) };
+}
+function drawSoil(c, { L }, w, x0, x1) {
+  const Q = SOIL[w];
+  Q.d.forEach((d, k) => { c.fillStyle = soil(THEME_COL.groundDeep, Q.f[k]); for (const C of L) c.fill(C.bands[k]); });
+  if (Q.pipes) {
+    Q.pipes.forEach(([, , col], k) => [soil(THEME_COL.groundDeep, 3), soil(col, THEME_DARK ? 0.4 : 0.5), soil(col, THEME_DARK ? 0.62 : 0.3)].forEach((cc, j) => { c.fillStyle = cc; for (const C of L) c.fill(C.pipes[k][j]); }));
+  }
+}
+// находки — поверх камней, иначе камень ложится на кристалл
+function drawFinds(c, { L }, x0, x1) {
+  for (const C of L) for (const [t, x, y, q, i] of C.finds) { const r = FIND_R[t] || 0.6; if (x + r < x0 || x - r > x1) continue; c.save(); c.translate(x, y); FINDS[t](c, q, i); c.restore(); }
+}
+
+// ---------- сами находки: в метрах, вокруг нуля; q — случайное 0…1, оно же наклон ----------
+const FIND_R = { gear: 0.6, bolt: 0.45, nut: 0.35, beam: 0.95, worm: 0.45, ammo: 0.5, bone: 0.6, spring: 0.55, mole: 0.95, dino: 1.5, chest: 0.65, wrench: 0.75, quartz: 0.6, crack: 0.9, fish: 0.85, mine: 1.6, geode: 0.7, pick: 0.75, ice: 0.75, meteor: 0.6, probe: 0.95, cave: 1, valve: 0.5, gauge: 0.45, joint: 0.4, pump: 0.95, cable: 0.8, drops: 0.6, server: 0.75, vent: 0.7 };
+const lineF = (c, col, w, pts, close) => { c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); if (close) c.closePath(); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(); };
+const polyF = (c, col, pts) => { c.beginPath(); pts.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fillStyle = col; c.fill(); };
+const tint = (col, k) => soil(col, (THEME_DARK ? 0.5 : 0.62) * (k || 1));
+const dark = (k) => soil(THEME_COL.groundDeep, k || 4);
+const bone = () => (THEME_DARK ? soil('#C9C6BC', 0.42) : soil('#FBF6EA', 0.85));
+const cogPath = (c, r, n, h) => { c.beginPath(); for (let k = 0; k < n; k++) { const a = k * 2 * Math.PI / n, d = Math.PI / n; for (const [u, v] of [[-0.62, r], [-0.38, r + h], [0.38, r + h], [0.62, r]]) c.lineTo(Math.cos(a + u * d) * v, Math.sin(a + u * d) * v); } c.closePath(); };
+const FINDS = {
+  // Мастерская: потерянные детали конструктора и то, что обычно лежит в земле
+  gear(c, q, i) { c.rotate(q * 6); const r = 0.3 + (i % 3) * 0.06; cogPath(c, r, 9, 0.1); c.fillStyle = tint(THEME_COL === COL4.light || THEME_COL === COL4.dark ? '#7F8B99' : '#C9853F'); c.fill(); disc(c, 0, 0, r * 0.62, dark(3)); disc(c, 0, 0, r * 0.24, tint('#C9853F', 1.2)); for (let k = 0; k < 3; k++) { c.rotate(2.0944); c.fillStyle = tint('#C9853F'); c.fillRect(-0.035, 0, 0.07, r * 0.7); } },
+  bolt(c, q) { c.rotate(q * 6); c.fillStyle = tint('#8C949E'); c.fillRect(-0.08, -0.42, 0.16, 0.6); rrect(c, -0.2, 0.16, 0.4, 0.2, 0.05); c.fill(); lineF(c, dark(4), 0.035, [[-0.08, -0.3], [0.08, -0.24]]); lineF(c, dark(4), 0.035, [[-0.08, -0.16], [0.08, -0.1]]); lineF(c, dark(4), 0.035, [[-0.08, -0.02], [0.08, 0.04]]); },
+  nut(c, q) { c.rotate(q * 6); polyF(c, tint('#8C949E'), Array.from({ length: 6 }, (_, k) => [Math.cos(k * 1.0472) * 0.27, Math.sin(k * 1.0472) * 0.27])); disc(c, 0, 0, 0.13, dark(3)); },
+  beam(c, q) { c.rotate((q - 0.5) * 1.4); rrect(c, -0.85, -0.13, 1.7, 0.26, 0.13); c.fillStyle = tint('#C4544A'); c.fill(); for (let k = -2; k <= 2; k++) disc(c, k * 0.34, 0, 0.065, dark(3)); },
+  worm(c, q) { c.rotate((q - 0.5) * 1.2); c.beginPath(); c.moveTo(-0.38, 0); c.bezierCurveTo(-0.2, 0.26, -0.08, -0.26, 0.1, 0); c.quadraticCurveTo(0.22, 0.16, 0.36, 0.04); c.strokeStyle = tint('#E08A86'); c.lineWidth = 0.12; c.lineCap = 'round'; c.stroke(); disc(c, 0.36, 0.07, 0.022, dark(6)); },
+  ammo(c, q) { c.rotate(q * 6); disc(c, 0, 0, 0.42, bone()); c.beginPath(); for (let k = 0; k <= 34; k++) { const a = k * 0.42, r = 0.03 + k * 0.0112; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.strokeStyle = dark(3); c.lineWidth = 0.045; c.lineCap = 'round'; c.stroke(); for (let k = 0; k < 9; k++) { const a = k * 0.7; lineF(c, dark(2.4), 0.028, [[Math.cos(a) * 0.29, Math.sin(a) * 0.29], [Math.cos(a) * 0.4, Math.sin(a) * 0.4]]); } },
+  bone(c, q) { c.rotate((q - 0.5) * 2.4); c.fillStyle = bone(); c.fillRect(-0.36, -0.065, 0.72, 0.13); for (const [x, y] of [[-0.4, 0.09], [-0.4, -0.09], [0.4, 0.09], [0.4, -0.09]]) disc(c, x, y, 0.115, bone()); },
+  spring(c, q) { c.rotate((q - 0.5) * 2); lineF(c, tint('#7D8794'), 0.06, Array.from({ length: 9 }, (_, k) => [-0.44 + k * 0.11, k % 2 ? 0.17 : -0.17])); },
+  mole(c) { c.beginPath(); c.ellipse(0, 0, 0.9, 0.52, 0, 0, 6.2832); c.fillStyle = dark(3.2); c.fill(); const f = THEME_DARK ? '#5D5A63' : '#7A7078'; c.beginPath(); c.ellipse(-0.06, -0.12, 0.44, 0.34, 0, 0, 6.2832); c.fillStyle = tint(f, 1.35); c.fill(); c.beginPath(); c.ellipse(0.34, -0.12, 0.14, 0.1, 0, 0, 6.2832); c.fill(); disc(c, 0.47, -0.1, 0.055, tint('#E58F92', 1.5)); disc(c, 0.17, 0.02, 0.03, '#1E2024'); for (const s of [-0.22, 0.16]) { c.beginPath(); c.ellipse(s, -0.42, 0.11, 0.06, 0, 0, 6.2832); c.fillStyle = tint('#E5A79A', 1.3); c.fill(); } c.strokeStyle = tint('#C6CBD2'); c.lineWidth = 0.035; c.beginPath(); c.arc(0.18, 0.02, 0.085, 0, 6.2832); c.stroke(); },
+  dino(c, q) { if (q > 0.5) c.scale(-1, 1); const b = bone(), l = dark(2.6);
+    lineF(c, b, 0.11, [[-1.35, 0.25], [-0.95, 0.02], [-0.5, 0.1], [0, 0.2], [0.45, 0.18], [0.75, 0.34]]);   // хребет от хвоста к шее
+    for (let k = 0; k < 5; k++) { const x = -0.42 + k * 0.2; c.beginPath(); c.moveTo(x, 0.14); c.quadraticCurveTo(x + 0.12, -0.1, x - 0.02, -0.34 + Math.abs(k - 2) * 0.05); c.strokeStyle = b; c.lineWidth = 0.06; c.stroke(); }
+    c.beginPath(); c.ellipse(0.98, 0.42, 0.27, 0.2, -0.15, 0, 6.2832); c.fillStyle = b; c.fill(); polyF(c, b, [[1.05, 0.52], [1.45, 0.36], [1.42, 0.26], [1.02, 0.24]]); disc(c, 0.95, 0.46, 0.065, l); lineF(c, l, 0.03, [[1.12, 0.33], [1.42, 0.31]]);
+    lineF(c, b, 0.08, [[-0.5, 0.08], [-0.62, -0.26], [-0.44, -0.46]]); lineF(c, b, 0.07, [[0.42, 0.14], [0.5, -0.14], [0.66, -0.2]]); },
+  chest(c, q) { c.rotate((q - 0.5) * 0.4); c.fillStyle = tint('#9A6A3C', 1.2); c.fillRect(-0.5, -0.36, 1, 0.4); c.beginPath(); c.moveTo(-0.5, 0.08); c.quadraticCurveTo(-0.48, 0.4, 0, 0.4); c.quadraticCurveTo(0.48, 0.4, 0.5, 0.08); c.closePath(); c.fill(); lineF(c, dark(5), 0.05, [[-0.5, 0.06], [0.5, 0.06]]); for (const x of [-0.34, 0.34]) { c.fillStyle = tint('#E0B040'); c.fillRect(x - 0.045, -0.36, 0.09, 0.68); } c.fillStyle = tint('#F2C640', 1.4); c.fillRect(-0.09, -0.08, 0.18, 0.2); },
+  wrench(c, q) { c.rotate(q * 3); c.fillStyle = tint('#8C949E'); c.fillRect(-0.5, -0.07, 1, 0.14); for (const s of [-1, 1]) { disc(c, s * 0.52, 0, 0.18, tint('#8C949E')); c.fillStyle = dark(2.4); c.fillRect(s > 0 ? 0.52 : -0.72, -0.07, 0.2, 0.14); } },
+  // Горы: кристаллы, окаменелости, старая штольня
+  quartz(c, q, i) { const col = [['#8FB7E6', '#C4DBF6'], ['#B79BE0', '#DCCDF4'], ['#7FC7B4', '#BFE6DB']][i % 3]; c.rotate((q - 0.5) * 0.9); for (const [x, h, w, a] of [[-0.24, 0.5, 0.17, 0.45], [0.24, 0.55, 0.18, -0.4], [0, 0.85, 0.24, 0]]) { c.save(); c.translate(x, -0.35); c.rotate(a); polyF(c, tint(col[0], 1.15), [[-w / 2, 0], [-w / 2, h * 0.72], [0, h], [w / 2, h * 0.72], [w / 2, 0]]); polyF(c, tint(col[1], 1.25), [[-w / 2, 0], [-w / 2, h * 0.72], [0, h], [-w * 0.05, 0]]); c.restore(); } },
+  geode(c, q, i) { c.rotate(q * 6); const cr = THEME_COL === COL3.light || THEME_COL === COL3.dark ? '#7FC0E8' : i % 2 ? '#B79BE0' : '#7FB2E6'; c.beginPath(); for (let k = 0; k < 9; k++) { const a = k * 0.698; c.lineTo(Math.cos(a) * (0.6 + hash1(k + i) * 0.1), Math.sin(a) * (0.5 + hash1(k + i + 4) * 0.1)); } c.closePath(); c.fillStyle = dark(3.4); c.fill(); for (let k = 0; k < 9; k++) { const a = k * 0.698; polyF(c, tint(cr, k % 2 ? 1.3 : 0.95), [[Math.cos(a - 0.3) * 0.5, Math.sin(a - 0.3) * 0.42], [Math.cos(a) * 0.2, Math.sin(a) * 0.17], [Math.cos(a + 0.3) * 0.5, Math.sin(a + 0.3) * 0.42]]); } },
+  fish(c, q) { c.rotate((q - 0.5) * 0.8); if (q > 0.6) c.scale(-1, 1); const b = bone(); lineF(c, b, 0.06, [[-0.5, 0], [0.42, 0]]); for (let k = 0; k < 6; k++) { const x = -0.36 + k * 0.13, h = 0.1 + Math.sin((k + 1) * 0.5) * 0.16; lineF(c, b, 0.04, [[x - 0.06, h], [x, 0], [x - 0.06, -h]]); } polyF(c, b, [[0.4, 0.2], [0.76, 0], [0.4, -0.2]]); disc(c, 0.52, 0.04, 0.035, dark(3)); polyF(c, b, [[-0.48, 0], [-0.78, 0.24], [-0.68, 0], [-0.78, -0.24]]); },
+  crack(c, q, i) { if (i % 2) c.scale(-1, 1); c.rotate((q - 0.5) * 0.5); const d = dark(3.2); lineF(c, d, 0.05, [[-0.8, 0.42], [-0.42, 0.2], [-0.3, -0.06], [0.12, -0.16], [0.3, -0.42], [0.72, -0.5]]); lineF(c, d, 0.035, [[-0.3, -0.06], [-0.55, -0.3]]); lineF(c, d, 0.035, [[0.12, -0.16], [0.38, 0.06], [0.62, 0.08]]); },
+  pick(c, q) { c.rotate((q - 0.5) * 2); lineF(c, tint('#A87B4C', 1.1), 0.1, [[0, -0.62], [0, 0.42]]); c.beginPath(); c.moveTo(-0.55, 0.22); c.quadraticCurveTo(0, 0.62, 0.55, 0.22); c.quadraticCurveTo(0, 0.42, -0.55, 0.22); c.closePath(); c.fillStyle = tint('#7D8794', 1.2); c.fill(); },
+  mine(c, q) { if (q > 0.6) c.scale(-1, 1); const wd = tint('#9A7148', 1.05); c.beginPath(); c.moveTo(-1.5, -0.6); c.lineTo(-1.42, 0.3); c.quadraticCurveTo(0, 0.86, 1.42, 0.3); c.lineTo(1.5, -0.6); c.closePath(); c.fillStyle = dark(4.2); c.fill(); for (const x of [-1.2, 0, 1.2]) lineF(c, wd, 0.11, [[x, -0.58], [x, x ? 0.34 : 0.5]]); lineF(c, wd, 0.12, [[-1.32, 0.36], [0, 0.54], [1.32, 0.36]]); lineF(c, tint('#7D8794'), 0.045, [[-1.46, -0.54], [1.46, -0.54]]);
+    polyF(c, tint('#6C7682', 1.1), [[-0.82, 0], [-0.7, -0.38], [-0.22, -0.38], [-0.1, 0]]); for (const x of [-0.6, -0.32]) disc(c, x, -0.44, 0.09, tint('#B9862F', 1.2)); for (const [x, y] of [[-0.62, 0.05], [-0.44, 0.1], [-0.28, 0.04]]) disc(c, x, y, 0.11, tint('#E3B23C', 1.1)); disc(c, 0.62, 0.12, 0.2, tint('#F2C65A', 0.45)); disc(c, 0.62, 0.12, 0.09, tint('#FFD978', 1.5)); lineF(c, dark(2), 0.03, [[0.62, 0.2], [0.62, 0.42]]); },
+  // Луна: лёд, метеориты, старый зонд, пещеры
+  ice(c, q, i) { c.rotate((q - 0.5) * 1.1); const a = tint('#9CD0EA', 1.1), b = tint('#D8F0FB', 1.3); polyF(c, a, [[-0.7, -0.08], [-0.34, 0.24], [0.22, 0.2], [0.68, 0.02], [0.3, -0.26], [-0.3, -0.24]]); polyF(c, b, [[-0.34, 0.24], [0.22, 0.2], [0.02, 0.0], [-0.42, 0.02]]); lineF(c, b, 0.03, [[0.02, 0], [0.3, -0.26]]); lineF(c, b, 0.03, [[-0.42, 0.02], [-0.3, -0.24]]); if (i % 2) polyF(c, a, [[0.62, 0.3], [0.8, 0.4], [0.9, 0.26], [0.72, 0.18]]); },
+  meteor(c, q, i) { c.rotate(q * 6); c.beginPath(); for (let k = 0; k < 9; k++) { const a = k * 0.698, r = 0.36 + hash1(k + i * 3) * 0.14; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = tint('#6A5B58', 1.1); c.fill(); for (const [x, y, r] of [[-0.12, 0.1, 0.1], [0.16, -0.06, 0.07], [-0.02, -0.2, 0.06]]) disc(c, x, y, r, dark(5)); lineF(c, tint('#E0A070', 0.9), 0.035, [[-0.3, -0.12], [-0.1, -0.06], [0.06, 0.12], [0.28, 0.18]]); },
+  probe(c, q) { c.rotate((q - 0.5) * 1.3); const m = tint('#AEB6C0', 1.15), p = tint('#4F78B0', 1.1); c.fillStyle = p; c.fillRect(-0.92, -0.17, 0.5, 0.34); c.fillRect(0.42, -0.17, 0.5, 0.34); for (const x of [-0.75, -0.58, 0.58, 0.75]) lineF(c, m, 0.025, [[x, -0.17], [x, 0.17]]); lineF(c, m, 0.05, [[-0.44, 0], [0.44, 0]]); rrect(c, -0.24, -0.24, 0.48, 0.48, 0.07); c.fillStyle = m; c.fill(); disc(c, 0, -0.02, 0.1, tint('#D9A53A', 1.3)); lineF(c, m, 0.04, [[0.08, 0.24], [0.2, 0.5]]); disc(c, 0.21, 0.52, 0.055, tint('#D9443A', 1.2)); },
+  cave(c, q) { if (q > 0.5) c.scale(-1, 1); c.beginPath(); c.moveTo(-0.95, -0.1); c.quadraticCurveTo(-0.7, 0.42, -0.1, 0.36); c.quadraticCurveTo(0.6, 0.46, 0.95, 0.02); c.quadraticCurveTo(0.6, -0.44, 0, -0.36); c.quadraticCurveTo(-0.7, -0.46, -0.95, -0.1); c.fillStyle = dark(4.5); c.fill(); for (const [x, h] of [[-0.5, 0.2], [-0.2, 0.32], [0.2, 0.22], [0.5, 0.28]]) polyF(c, tint('#9CD0EA', 1.1), [[x - 0.08, -0.36], [x, -0.36 + h], [x + 0.08, -0.36]]); },
+  // Завод и Лаборатория: то, что проложено под полом
+  valve(c) { const m = tint('#8792A0', 1.1); rrect(c, -0.2, -0.26, 0.4, 0.52, 0.06); c.fillStyle = m; c.fill(); lineF(c, m, 0.08, [[0, 0.2], [0, 0.42]]); c.beginPath(); c.ellipse(0, 0.44, 0.27, 0.075, 0, 0, 6.2832); c.fillStyle = tint('#D9443A', 1.2); c.fill(); for (const [x, y] of [[-0.13, -0.18], [0.13, -0.18], [-0.13, 0.18], [0.13, 0.18]]) disc(c, x, y, 0.03, dark(4)); },
+  joint(c) { for (const x of [-0.13, 0.13]) { rrect(c, x - 0.07, -0.3, 0.14, 0.6, 0.03); c.fillStyle = tint('#8792A0', 1.1); c.fill(); for (const y of [-0.22, 0.22]) disc(c, x, y, 0.028, dark(4)); } },
+  gauge(c, q) { lineF(c, tint('#8792A0', 1.1), 0.07, [[0, -0.1], [0, 0.2]]); disc(c, 0, 0.36, 0.26, tint('#8792A0', 1.2)); disc(c, 0, 0.36, 0.2, soil('#FFFFFF', THEME_DARK ? 0.45 : 0.8)); const a = 0.6 + q * 2; lineF(c, tint('#D9443A', 1.4), 0.035, [[0, 0.36], [Math.cos(a) * 0.15, 0.36 + Math.sin(a) * 0.15]]); disc(c, 0, 0.36, 0.03, dark(6)); },
+  pump(c) { const m = tint('#7E8D9C', 1.1); c.fillStyle = m; c.fillRect(-0.85, -0.42, 1.7, 0.12); rrect(c, -0.15, -0.3, 0.85, 0.56, 0.12); c.fill(); for (let k = 0; k < 4; k++) lineF(c, dark(3), 0.04, [[0.05 + k * 0.15, -0.2], [0.05 + k * 0.15, 0.17]]); disc(c, -0.42, -0.04, 0.34, tint('#5F9A8E', 1.15)); disc(c, -0.42, -0.04, 0.19, dark(3)); for (let k = 0; k < 3; k++) lineF(c, tint('#5F9A8E', 1.4), 0.055, [[-0.42, -0.04], [-0.42 + Math.cos(k * 2.09) * 0.18, -0.04 + Math.sin(k * 2.09) * 0.18]]); c.fillStyle = tint('#5F9A8E', 1.15); c.fillRect(-0.52, 0.24, 0.2, 0.32); },
+  cable(c) { ['#D9443A', '#E0B040', '#4F86C0'].forEach((k, n) => { const y = 0.16 - n * 0.16; c.beginPath(); c.moveTo(-0.72, y); c.bezierCurveTo(-0.3, y + 0.24, 0.1, y - 0.24, 0.42, 0.16 - n * 0.16); c.strokeStyle = tint(k); c.lineWidth = 0.075; c.lineCap = 'round'; c.stroke(); }); rrect(c, 0.36, -0.3, 0.4, 0.6, 0.06); c.fillStyle = tint('#6C7682', 1.2); c.fill(); for (const y of [-0.16, 0, 0.16]) disc(c, 0.56, y, 0.045, dark(5)); },
+  drops(c, q, i) { const col = ['#5FA8D3', '#7DBE7A', '#E0708A'][i % 3]; rrect(c, -0.5, -0.2, 1, 0.4, 0.2); c.fillStyle = soil('#FFFFFF', THEME_DARK ? 0.12 : 0.45); c.fill(); c.strokeStyle = tint('#8792A0'); c.lineWidth = 0.05; c.stroke(); rrect(c, -0.44, -0.14, 0.52 + q * 0.3, 0.28, 0.14); c.fillStyle = tint(col, 1.1); c.fill(); for (const [x, y, r] of [[-0.24, 0.03, 0.05], [-0.04, -0.04, 0.035], [0.08, 0.05, 0.028]]) disc(c, x, y, r, soil('#FFFFFF', THEME_DARK ? 0.4 : 0.8)); },
+  server(c, q, i) { rrect(c, -0.62, -0.42, 1.24, 0.84, 0.08); c.fillStyle = tint('#5E6B7C', 1.2); c.fill(); for (let k = 0; k < 3; k++) { c.fillStyle = dark(4.5); c.fillRect(-0.52, -0.32 + k * 0.24, 1.04, 0.16); for (let j = 0; j < 4; j++) disc(c, -0.42 + j * 0.13, -0.24 + k * 0.24, 0.032, ['#5AD06A', '#F2B630', '#5FA8D3', '#5AD06A'][(i + j + k) % 4]); c.fillStyle = tint('#8792A0'); c.fillRect(0.16, -0.27 + k * 0.24, 0.28, 0.05); } },
+  vent(c) { rrect(c, -0.6, -0.34, 1.2, 0.68, 0.07); c.fillStyle = tint('#8792A0', 1.1); c.fill(); for (let k = 0; k < 4; k++) { c.fillStyle = dark(4); c.fillRect(-0.48, -0.25 + k * 0.145, 0.96, 0.07); } }
+};
+
+/* ===== js/65b-backs.js ===== */
+// ===================== Дальний план миров 1–5 (версия 27) =====================
+// Только вид. Всё бледное и медленнее дороги: с деталями и препятствиями не спутать. Рисуется ровными заливками — это дёшево.
+// c — в пикселях экрана, s — точек в метре дальнего плана, base — экранный y земли вдали (как в drawBack).
+// Движение (мельница, спутник, шестерни) идёт по часам заезда: в мастерской и при «уменьшении движения» всё стоит.
+const backT = () => (!G || reduceMotion() ? 0 : G.home ? G.home.t : G.phase === 'run' && G.S ? G.S.t : 0);
+// на главном экране (G.home) солнце, созвездие и спутник — под названием игры, а не за ним
+const skyY = (y, gap) => (G && G.home ? Math.max(y, G.home.top + gap) : y);
+const farMix = (a, b, k) => mixC(a, b, k);
+// предметы дальнего плана через каждые step метров: fn(x на экране, номер, случайное 0…1)
+function alongBack(cam, k, s, step, salt, fn) {
+  const st = step * s, sh = cam.ox * k, n0 = Math.floor(-sh / st) - 1;
+  for (let n = n0; n < n0 + VW / st + 3; n++) fn((n + 0.2 + hash1(n + salt) * 0.6) * st + sh, n, hash1(n * 1.7 + salt + 3));
+}
+// ниже дороги (видно только в ямах) передний ряд тает в дымке до цвета дали
+function hazeDown(c, h, y, st, col) { for (let k = 1; k < 7; k++) { const a = y + (k - 1) * st; if (a > h) return; c.fillStyle = farMix(col, THEME_COL.far, k / 6); c.fillRect(0, a, VW, k < 6 ? st + 1 : h); } }
+const rct = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+const poly = (c, col, a) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < a.length; i += 2) (i ? c.lineTo(a[i], a[i + 1]) : c.moveTo(a[i], a[i + 1])); c.closePath(); c.fill(); };
+const dots = (c, col, L) => { c.fillStyle = col; c.beginPath(); for (const [x, y, r] of L) { c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.2832); } c.fill(); };
+
+// солнце днём, месяц и звёзды ночью
+function drawSun(c, cam, h, warm) {
+  const r = clamp(Math.min(VW, h) * 0.05, 17, 34), x = VW * (G && G.home ? 0.83 : 0.17) + cam.ox * 0.006, y = skyY(Math.max(h * 0.2, 96), r * 2.4);
+  if (THEME_DARK) {
+    const L = []; for (let k = 0; k < 34; k++) L.push([((hash1(k + 3) * (VW + 60) + cam.ox * 0.02) % (VW + 60) + VW + 60) % (VW + 60) - 30, hash1(k + 40) * h * 0.42, k % 6 ? 0.8 : 1.4]);
+    dots(c, 'rgba(255,255,255,.42)', L);
+    disc(c, x, y, r, '#DDE2EA'); disc(c, x + r * 0.42, y - r * 0.16, r * 0.86, farMix(THEME_COL.skyTop, THEME_COL.bg, 0.25));
+    return;
+  }
+  disc(c, x, y, r * 1.75, 'rgba(255,246,214,.35)'); disc(c, x, y, r * 1.35, 'rgba(255,244,205,.5)'); disc(c, x, y, r, warm ? '#FFE9A8' : '#FFF6DA');
+}
+function drawBirds(c, cam, y, u, salt) {
+  c.strokeStyle = THEME_DARK ? 'rgba(200,210,225,.16)' : 'rgba(70,90,110,.34)'; c.lineWidth = Math.max(1.2, u * 0.045); c.lineCap = 'round'; c.beginPath();
+  alongBack(cam, 0.09, u, 13, salt, (x, n, q) => { for (let k = 0; k < 2 + (n & 1); k++) { const bx = x + k * u * 0.75, by = y + (q - 0.5) * u * 3 + (k % 2) * u * 0.4, w = u * 0.24; c.moveTo(bx - w, by - w * 0.5); c.quadraticCurveTo(bx - w * 0.4, by - w * 0.7, bx, by); c.quadraticCurveTo(bx + w * 0.4, by - w * 0.7, bx + w, by - w * 0.5); } });
+  c.stroke();
+}
+
+// ---------- Мастерская: воздушный шар, мельница из деталей конструктора, домики, стога, кусты ----------
+function drawMeadowSky(c, cam, w, h, base) {
+  drawSun(c, cam, h, true); drawBirds(c, cam, h * 0.27, clamp(cam.s, 24, 44), 11);
+  const u = clamp(cam.s, 26, 46), sky = farMix(THEME_COL.skyTop, THEME_COL.bg, 0.5), k = THEME_DARK ? 0.72 : 0.38;
+  alongBack(cam, 0.08, u, 21, 5, (x, n, q) => {
+    const r = u * (0.85 + q * 0.3), y = Math.min(h * 0.36, base - u * 8.2) + (q - 0.5) * u * 2 + Math.sin(backT() * 0.6 + n) * u * 0.12, cols = n & 1 ? ['#E2574B', '#F2C14E'] : ['#4F86C0', '#F4EDE0'];
+    c.beginPath(); c.moveTo(x - r * 0.96, y + r * 0.2); c.quadraticCurveTo(x - r * 0.6, y + r * 0.95, x - r * 0.24, y + r * 1.35); c.lineTo(x + r * 0.24, y + r * 1.35); c.quadraticCurveTo(x + r * 0.6, y + r * 0.95, x + r * 0.96, y + r * 0.2); c.arc(x, y, r, 0.2, Math.PI - 0.2, true); c.closePath(); c.fillStyle = farMix(cols[0], sky, k); c.fill();
+    c.fillStyle = farMix(cols[1], sky, k); for (const [a, b] of [[0.62, 0.3]]) { c.beginPath(); c.ellipse(x, y + r * 0.1, r * a, r * 1.08, 0, 0, 6.2832); c.ellipse(x, y + r * 0.1, r * b, r * 1.08, 0, 0, 6.2832, true); c.fill(); }
+    c.strokeStyle = farMix('#8A7355', sky, k); c.lineWidth = 1; c.beginPath(); c.moveTo(x - r * 0.2, y + r * 1.35); c.lineTo(x - r * 0.15, y + r * 1.75); c.moveTo(x + r * 0.2, y + r * 1.35); c.lineTo(x + r * 0.15, y + r * 1.75); c.stroke();
+    rrect(c, x - r * 0.2, y + r * 1.72, r * 0.4, r * 0.3, r * 0.06); c.fillStyle = farMix('#A9794A', sky, k); c.fill();
+  });
+}
+function drawMeadow(c, cam, w, h, base) {
+  const s = cam.s * 0.6, k = 0.3, far = THEME_COL.far, D = THEME_DARK, m = (col, q) => farMix(col, far, D ? 0.74 : q || 0.42), hy = (x) => base - (hillY((x - cam.ox * k) / s, 0.13, 0.29, 1) + 2.4) * s;
+  alongBack(cam, k, s, 13, 21, (x, n, q) => {
+    const y = hy(x) + 0.18 * s, t = ((n % 3) + 3) % 3;
+    if (t === 0) {   // мельница: башня и крылья из балок с дырочками
+      poly(c, m('#D9CDB6', 0.3), [x - 0.75 * s, y, x - 0.42 * s, y - 3.1 * s, x + 0.42 * s, y - 3.1 * s, x + 0.75 * s, y]); poly(c, m('#C4544A'), [x - 0.58 * s, y - 3.05 * s, x, y - 3.85 * s, x + 0.58 * s, y - 3.05 * s]);
+      rct(c, m('#7A6A58'), x - 0.18 * s, y - 0.75 * s, 0.36 * s, 0.75 * s); disc(c, x, y - 1.9 * s, 0.16 * s, D ? '#6B6340' : m('#7A9BB5'));
+      c.save(); c.translate(x, y - 3.05 * s); c.rotate(0.35 + q + backT() * 0.7); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); rrect(c, -0.12 * s, 0.1 * s, 0.24 * s, 1.95 * s, 0.12 * s); c.fillStyle = m('#D9443A', 0.36); c.fill(); dots(c, far, [0.6, 1.1, 1.6].map((v) => [0, v * s, 0.055 * s])); } disc(c, 0, 0, 0.17 * s, m('#F2B630', 0.25)); c.restore();
+    } else if (t === 1) {   // домик с трубой и окном
+      rct(c, m('#EFE3CC', 0.22), x - 0.95 * s, y - 1.15 * s, 1.9 * s, 1.2 * s); poly(c, m('#B8574A'), [x - 1.2 * s, y - 1.1 * s, x, y - 2.05 * s, x + 1.2 * s, y - 1.1 * s]); rct(c, m('#A0705A'), x + 0.45 * s, y - 2.1 * s, 0.24 * s, 0.6 * s);
+      rct(c, D ? '#8A7A3E' : m('#7FA6C4'), x - 0.6 * s, y - 0.85 * s, 0.42 * s, 0.4 * s); rct(c, m('#8A6A4C'), x + 0.15 * s, y - 0.8 * s, 0.4 * s, 0.85 * s);
+    } else for (const [dx, r] of [[-0.9, 0.62], [0.35, 0.78]]) { c.beginPath(); c.ellipse(x + dx * s, y + 0.05 * s, r * s, r * 1.05 * s, 0, Math.PI, 0); c.closePath(); c.fillStyle = m('#E3C36A', 0.3); c.fill(); c.strokeStyle = m('#B8964A', 0.4); c.lineWidth = Math.max(1, 0.05 * s); c.beginPath(); c.ellipse(x + dx * s, y + 0.05 * s, r * 0.72 * s, r * 0.5 * s, 0, Math.PI, 0); c.stroke(); }
+  });
+  // ближний ряд: кусты и забор у самой дороги
+  const s2 = cam.s * 0.8, bush = farMix(far, THEME_COL.tree, 0.55), y2 = base + 0.55 * cam.s;
+  c.fillStyle = bush; c.beginPath(); c.rect(0, y2 - 0.35 * s2, VW, h);
+  alongBack(cam, 0.55, s2, 1.9, 61, (x, n, q) => { const r = (0.5 + q * 0.55) * s2; c.moveTo(x + r * 1.5, y2); c.ellipse(x, y2 - 0.2 * s2, r * 1.5, r * 0.85, 0, 0, 6.2832); }); c.fill();
+  hazeDown(c, h, y2 + 1.2 * s2, 1.1 * s2, bush);
+}
+
+// ---------- Горы: ельник у подножия, хижины, лента облаков ----------
+function drawAlpSky(c, cam, w, h) { drawSun(c, cam, h, false); drawBirds(c, cam, h * 0.3, clamp(cam.s, 24, 44), 31); }
+function drawAlps(c, cam, w, h, base) {
+  const s = cam.s * 0.6, D = THEME_DARK, far = THEME_COL.far;
+  c.fillStyle = D ? 'rgba(150,165,190,.07)' : 'rgba(255,255,255,.42)'; c.beginPath();   // облака ниже вершин
+  alongBack(cam, 0.24, s, 17, 71, (x, n, q) => { const y = base - (5.6 + q * 2.2) * s, l = (2.2 + q * 1.6) * s; c.moveTo(x + l, y); c.ellipse(x, y, l, 0.3 * s, 0, 0, 6.2832); c.moveTo(x + l * 1.2, y + 0.32 * s); c.ellipse(x + l * 0.5, y + 0.32 * s, l * 0.7, 0.22 * s, 0, 0, 6.2832); }); c.fill();
+  for (const [k, z, up, col, st, H] of [[0.38, 1, 1.5, farMix(far, D ? '#1E3A34' : '#6F9388', 0.42), 1.55, 2], [0.5, 1.15, 0.35, farMix(far, D ? '#1C3B33' : '#5E8576', 0.68), 1.55, 2.35]]) {
+    const u = s * z, y0 = (x) => base - (up + 0.5 * Math.sin((x - cam.ox * k) / u * 0.21) + 0.25 * Math.sin((x - cam.ox * k) / u * 0.53 + 1)) * u, L = [];
+    alongBack(cam, k, u, st, k * 100, (x, n, q) => L.push([x, n, q]));
+    // хижина в просвете леса — до ёлок, чтобы они её чуть закрывали
+    if (k < 0.4) alongBack(cam, k, u, 17, 81, (x) => { const y = y0(x) - 0.15 * u, m = (c1) => farMix(c1, far, D ? 0.66 : 0.34); rct(c, m('#A9794F'), x - 1.05 * u, y - 1.25 * u, 2.1 * u, 1.5 * u); poly(c, m('#F4F7FA'), [x - 1.4 * u, y - 1.15 * u, x, y - 2.3 * u, x + 1.4 * u, y - 1.15 * u]); poly(c, m('#8A5E3C'), [x - 0.98 * u, y - 1.15 * u, x, y - 1.95 * u, x + 0.98 * u, y - 1.15 * u]); rct(c, D ? '#B8964A' : m('#FFE3A0'), x - 0.62 * u, y - 0.85 * u, 0.44 * u, 0.42 * u); rct(c, D ? '#B8964A' : m('#FFE3A0'), x + 0.18 * u, y - 0.85 * u, 0.44 * u, 0.42 * u); });
+    const h1 = k < 0.4 ? base + 0.5 * s + 2 : h; c.fillStyle = col; c.beginPath(); c.moveTo(-2, h1); for (let x = -2; x < w + 26; x += 24) c.lineTo(x, y0(x)); c.lineTo(w + 26, h1); c.closePath(); c.fill(); c.beginPath();
+    for (const [x, n, q] of L) { if (q < 0.16) continue; const t = (0.6 + q * 0.55) * H * u, y = y0(x) + 0.12 * u, b = t * 0.29; for (const [a, d] of k < 0.4 ? [[0, 1], [0.44, 0.66]] : [[0, 1], [0.32, 0.78], [0.6, 0.52]]) { c.moveTo(x - b * d, y - t * a); c.lineTo(x, y - t * (a + 0.46)); c.lineTo(x + b * d, y - t * a); c.closePath(); } c.fill(); c.beginPath(); }   // каждая ёлка — своей заливкой: одним большим контуром выходит вдвое дороже
+    if (k > 0.4) hazeDown(c, h, base + 1.6 * u, 1.3 * u, col);
+  }
+}
+
+// ---------- Луна: Млечный Путь, Большая Медведица, спутник, лунная база ----------
+// Земля — готовая картинка: обрезка по кругу в каждом кадре стоила дороже всего неба
+const EARTH = { key: '', cv: null };
+function drawEarth(c, x, y, r) {
+  const d = c.getTransform().a, key = r + '|' + d, R = Math.ceil((r + 2) * d);
+  if (EARTH.key !== key) {
+    const cv = document.createElement('canvas'), e = cv.getContext('2d'); cv.width = cv.height = R * 2; e.setTransform(d, 0, 0, d, R, R);
+    e.beginPath(); e.arc(0, 0, r, 0, 6.2832); e.fillStyle = '#3E7CC9'; e.fill(); e.clip();
+    e.fillStyle = '#6FAE5A'; for (const [a, b, q] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { e.beginPath(); e.ellipse(a * r, b * r, q * r, q * r * 0.7, 0.4, 0, 6.2832); e.fill(); }
+    e.fillStyle = 'rgba(255,255,255,.55)'; e.beginPath(); e.ellipse(-0.1 * r, 0.75 * r, 0.8 * r, 0.18 * r, 0, 0, 6.2832); e.fill();
+    e.fillStyle = 'rgba(0,0,0,.45)'; e.beginPath(); e.arc(r * 0.55, -r * 0.1, r * 1.05, 0, 6.2832); e.fill();
+    EARTH.key = key; EARTH.cv = cv;
+  }
+  c.drawImage(EARTH.cv, Math.round(x * d - R) / d, Math.round(y * d - R) / d, R * 2 / d, R * 2 / d);
+}
+const DIPPER = [[0, 0], [0.9, 0.35], [1.65, 0.3], [2.5, 0.62], [2.62, 1.35], [3.75, 1.5], [3.95, 0.72]];
+function drawMoonSky(c, cam) {
+  const sh = cam.ox * 0.03, W = VW + 200, wrap = (x) => ((x + sh) % W + W) % W - 100, H = VH, L = [], S = [], B = [];
+  for (let k = 0; k < 70; k++) { const u = hash1(k + 500), v = (hash1(k + 600) + hash1(k + 700)) / 2 - 0.5; L.push([wrap(u * W), H * (0.44 - u * 0.3 + v * 0.17), 0.6 + (k % 5 === 0 ? 0.5 : 0)]); }
+  dots(c, 'rgba(190,205,255,.34)', L);   // полоса Млечного Пути
+  for (let k = 0; k < 90; k++) { const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678; (k % 7 === 0 ? B : S).push([wrap((u - Math.floor(u)) * W), (v - Math.floor(v)) * H * 0.75, k % 7 === 0 ? 1.6 : 0.9]); }
+  dots(c, THEME_COL.star, S.concat(B));
+  const q = clamp(Math.min(VW, H) * 0.045, 15, 30), x0 = VW * 0.1 + cam.ox * 0.012, y0 = skyY(Math.max(H * 0.15, 92), 16), P = DIPPER.map(([x, y]) => [x0 + x * q, y0 + y * q]);
+  c.strokeStyle = 'rgba(170,195,255,.2)'; c.lineWidth = 1; c.beginPath(); P.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.lineTo(P[3][0], P[3][1]); c.stroke(); dots(c, 'rgba(255,255,255,.9)', P.map(([x, y]) => [x, y, 1.7]));
+  // спутник с солнечными батареями
+  const t = backT(), sx = ((VW * 0.62 + t * 7 + cam.ox * 0.02) % (VW + 120) + VW + 120) % (VW + 120) - 60, sy = skyY(Math.max(H * 0.3, 150), 90) - Math.sin(sx / VW * 3) * H * 0.03, u = clamp(q * 0.5, 8, 14);
+  c.save(); c.translate(sx, sy); c.rotate(-0.35); rct(c, '#4B6FA8', -2.1 * u, -0.36 * u, 1.35 * u, 0.72 * u); rct(c, '#4B6FA8', 0.75 * u, -0.36 * u, 1.35 * u, 0.72 * u); rct(c, '#8E98A8', -0.8 * u, -0.06 * u, 1.6 * u, 0.12 * u); rct(c, '#C9CED6', -0.42 * u, -0.45 * u, 0.84 * u, 0.9 * u); disc(c, 0, 0, 0.18 * u, '#E3B23C'); c.restore();
+}
+function drawMoonBase(c, cam, base, far) {
+  const s = cam.s * 0.6, k = 0.32, D = THEME_DARK, m = (col, q) => farMix(col, far, D ? 0.5 : q || 0.3), win = D ? '#C9A24A' : '#FFD98A';
+  const hy = (x) => { const u = (x - cam.ox * k) / s * 0.09, f = u - Math.floor(u), sd = Math.sin(Math.floor(u) * 7.31) * 0.5 + 0.5; return base - (2 * (0.6 + 0.4 * Math.cos(u * 1.7)) + (f > 0.25 && f < 0.75 ? -Math.sin((f - 0.25) * 2 * Math.PI) * 1.2 * sd : 0) + 1.2) * s; };
+  alongBack(cam, k, s, 15, 91, (x, n, q) => {
+    const y = Math.max(hy(x - 0.8 * s), hy(x), hy(x + 0.8 * s)) + 0.12 * s, t = ((n % 4) + 4) % 4;
+    if (t === 0 || t === 2) {   // купола с переходом
+      rct(c, m('#8E98A8'), x - 1.2 * s, y - 0.5 * s, 3.2 * s, 0.42 * s);
+      for (const [dx, r] of [[-1.1, 1.25], [1.7, 0.85]]) { c.beginPath(); c.arc(x + dx * s, y, r * s, Math.PI, 0); c.closePath(); c.fillStyle = m('#C3CBD6'); c.fill(); c.strokeStyle = m('#7E8A9B'); c.lineWidth = Math.max(1, 0.06 * s); c.beginPath(); c.arc(x + dx * s, y, r * s, Math.PI, 0); c.moveTo(x + dx * s, y - r * s); c.lineTo(x + dx * s, y); c.stroke(); for (const w of [-0.5, 0.5]) rct(c, win, x + (dx + w * r) * s - 0.13 * s, y - 0.5 * r * s, 0.26 * s, 0.2 * s); }
+    } else if (t === 1) {   // ракета на опорах
+      const u = s * 1.15; poly(c, m('#D9443A'), [x - 0.42 * u, y - 0.95 * u, x - 0.85 * u, y - 0.05 * u, x - 0.3 * u, y - 0.45 * u]); poly(c, m('#D9443A'), [x + 0.42 * u, y - 0.95 * u, x + 0.85 * u, y - 0.05 * u, x + 0.3 * u, y - 0.45 * u]);
+      c.beginPath(); c.moveTo(x - 0.42 * u, y - 0.4 * u); c.lineTo(x - 0.42 * u, y - 2.1 * u); c.quadraticCurveTo(x - 0.36 * u, y - 2.9 * u, x, y - 3.35 * u); c.quadraticCurveTo(x + 0.36 * u, y - 2.9 * u, x + 0.42 * u, y - 2.1 * u); c.lineTo(x + 0.42 * u, y - 0.4 * u); c.closePath(); c.fillStyle = m('#E8EBF0', 0.2); c.fill();
+      disc(c, x, y - 2.1 * u, 0.2 * u, m('#4F86C0')); rct(c, m('#D9443A'), x - 0.42 * u, y - 1.25 * u, 0.84 * u, 0.2 * u);
+    } else {   // антенна-тарелка
+      c.strokeStyle = m('#A9B3C0'); c.lineWidth = Math.max(1.5, 0.14 * s); c.beginPath(); c.moveTo(x - 0.5 * s, y); c.lineTo(x, y - 1.3 * s); c.lineTo(x + 0.5 * s, y); c.stroke();
+      c.save(); c.translate(x, y - 1.5 * s); c.rotate(-0.7); c.beginPath(); c.arc(0, -0.9 * s, 1.15 * s, 0.25, Math.PI - 0.25); c.closePath(); c.fillStyle = m('#D5DAE2'); c.fill(); c.lineWidth = Math.max(1, 0.07 * s); c.beginPath(); c.moveTo(0, 0.1 * s); c.lineTo(0, -1.3 * s); c.stroke(); disc(c, 0, -1.35 * s, 0.13 * s, m('#D9443A')); c.restore();
+    }
+  });
+}
+
+// ---------- Завод: лампы, трубы, кран-балка, часы, шестерни, щиты и бочки ----------
+function drawHallMore(c, cam, base, ty) {
+  const s = cam.s * 0.6, k = 0.25, D = THEME_DARK, wall = THEME_COL.wall, tr = THEME_COL.truss, m = (col, q) => farMix(col, wall, D ? 0.62 : q || 0.5), t = backT(), top = ty + 1.2 * s, H = base - 9.4 * s - top;
+  const line = farMix(tr, wall, 0.35), lw = (q) => Math.max(1, q * s);
+  if (H > 2.2 * s) {   // над окнами есть место
+    const py = base - 10.6 * s;   // две трубы вдоль стены
+    for (const [y, r, col] of [[py, 0.42, m('#7E93A8')], [py - 0.75 * s, 0.24, m('#B98A5C')]]) { rct(c, col, 0, y - r * s, VW, r * s); rct(c, farMix(col, D ? '#FFFFFF' : '#FFFFFF', D ? 0.07 : 0.35), 0, y - r * 0.8 * s, VW, r * 0.22 * s); }
+    alongBack(cam, k, s, 4.5, 31, (x) => rct(c, m('#66788C'), x, py - 0.52 * s, 0.24 * s, 0.62 * s));
+  }
+  if (H > 5 * s) {
+    const cy = top + Math.min(1.4 * s, H * 0.2);   // кран-балка с крюком
+    rct(c, m('#E0A93A', 0.45), 0, cy, VW, 0.42 * s); rct(c, m('#A87B22', 0.45), 0, cy + 0.34 * s, VW, 0.08 * s);
+    alongBack(cam, k, s, 26, 41, (x, n) => { const x1 = x + Math.sin(t * 0.25 + n) * 3 * s, l = 2.1 * s; rct(c, m('#66788C'), x1 - 0.7 * s, cy - 0.25 * s, 1.4 * s, 0.5 * s); c.strokeStyle = line; c.lineWidth = lw(0.07); c.beginPath(); c.moveTo(x1 - 0.2 * s, cy + 0.3 * s); c.lineTo(x1 - 0.2 * s, cy + l); c.moveTo(x1 + 0.2 * s, cy + 0.3 * s); c.lineTo(x1 + 0.2 * s, cy + l); c.stroke(); rct(c, m('#E0A93A'), x1 - 0.32 * s, cy + l, 0.64 * s, 0.42 * s); c.strokeStyle = m('#66788C'); c.lineWidth = lw(0.13); c.beginPath(); c.arc(x1, cy + l + 0.72 * s, 0.24 * s, -Math.PI / 2, Math.PI * 0.75); c.stroke(); });
+    alongBack(cam, k, s, 18, 51, (x, n, q) => {   // на стене — часы или пара шестерён
+      const y = cy + (H - (cy - top)) * 0.52;
+      if (n & 1) { disc(c, x, y, 1.05 * s, m('#66788C')); disc(c, x, y, 0.88 * s, D ? '#39424E' : '#F6F3EC'); c.strokeStyle = m('#4A5560', 0.2); c.lineCap = 'round'; c.lineWidth = lw(0.1); c.beginPath(); for (const [a, l] of [[-2.2 + t * 0.02, 0.45], [-0.5 + t * 0.25, 0.7]]) { c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l * s, y + Math.sin(a) * l * s); } for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; c.moveTo(x + Math.cos(a) * 0.76 * s, y + Math.sin(a) * 0.76 * s); c.lineTo(x + Math.cos(a) * 0.8 * s, y + Math.sin(a) * 0.8 * s); } c.stroke(); } else for (const [dx, dy, r, nn, dir, col] of [[0, 0, 1.15, 12, 1, '#8A97A6'], [1.62, -1.02, 0.7, 8, -1.5, '#D9A53A']]) { c.save(); c.translate(x + dx * s, y + dy * s); c.rotate(t * 0.35 * dir + (dir < 0 ? 0.22 : 0)); c.scale(s, s); cogPath(c, r, nn, 0.2); c.fillStyle = m(col); c.fill(); c.restore(); disc(c, x + dx * s, y + dy * s, r * 0.5 * s, wall); disc(c, x + dx * s, y + dy * s, r * 0.2 * s, m(col)); }
+    });
+  }
+  // лампы на тросах: колпак и мягкий конус света
+  alongBack(cam, 0.25, s, 6, 0, (x0, n) => { const x = (n + 0.5) * 6 * s + cam.ox * 0.25, y = top + Math.min(1.6 * s, Math.max(0.3 * s, H * 0.25)); if (H < 1.5 * s) return; poly(c, D ? 'rgba(255,214,130,.05)' : 'rgba(255,248,220,.3)', [x - 0.4 * s, y + 0.5 * s, x + 0.4 * s, y + 0.5 * s, x + 1.9 * s, y + 5 * s, x - 1.9 * s, y + 5 * s]); c.strokeStyle = line; c.lineWidth = lw(0.06); c.beginPath(); c.moveTo(x, top - 0.1 * s); c.lineTo(x, y); c.stroke(); poly(c, m('#4E7C70', 0.35), [x - 0.18 * s, y, x + 0.18 * s, y, x + 0.62 * s, y + 0.5 * s, x - 0.62 * s, y + 0.5 * s]); c.beginPath(); c.arc(x, y + 0.5 * s, 0.24 * s, 0, Math.PI); c.fillStyle = D ? '#FFD982' : '#FFF3C4'; c.fill(); });
+  // у пола: электрощиты, бочки, огнетушитель
+  const fl = base - 0.5 * s;
+  alongBack(cam, k, s, 7.5, 71, (x, n, q) => {
+    const v = ((n % 3) + 3) % 3;
+    if (v === 0) { rct(c, m('#7E93A8'), x, fl - 2.1 * s, 1.5 * s, 2.1 * s); rct(c, m('#66788C'), x + 0.71 * s, fl - 2 * s, 0.07 * s, 1.9 * s); poly(c, m('#F2B630', 0.2), [x + 0.36 * s, fl - 1.75 * s, x + 0.6 * s, fl - 1.3 * s, x + 0.12 * s, fl - 1.3 * s]); dots(c, D ? '#5FBF6E' : '#6DBB78', [[x + 1.0 * s, fl - 1.6 * s, 0.08 * s]]); dots(c, D ? '#C9584E' : '#D9776E', [[x + 1.28 * s, fl - 1.6 * s, 0.08 * s]]); } else if (v === 1) for (const [dx, dy, col] of [[0, 0, '#5F8FC0'], [1.05, 0, '#7FA889'], [0.52, 1.22, '#8D9AA8']]) { rrect(c, x + dx * s, fl - (1.2 + dy) * s, 0.95 * s, 1.2 * s, 0.22 * s); c.fillStyle = m(col); c.fill(); for (const u of [0.35, 0.75]) rct(c, farMix(m(col), D ? '#000000' : '#FFFFFF', 0.25), x + dx * s, fl - (dy + u + 0.06) * s, 0.95 * s, 0.07 * s); } else { rct(c, m('#66788C'), x, fl - 3 * s, 0.1 * s, 3 * s); rct(c, m('#66788C'), x + 0.8 * s, fl - 3 * s, 0.1 * s, 3 * s); for (let i = 1; i < 7; i++) rct(c, m('#66788C'), x, fl - i * 0.45 * s, 0.9 * s, 0.08 * s); }
+  });
+}
+
+// ---------- Лаборатория: светильники, вентиляция, полки с колбами, плакаты, модели, бак с пузырьками ----------
+function drawLabMore(c, cam, base) {
+  const s = cam.s * 0.6, k = 0.25, D = THEME_DARK, wall = THEME_COL.wall, m = (col, q) => farMix(col, wall, D ? 0.6 : q || 0.42), t = backT(), top = Math.max(VH * 0.08, base - 21 * s), H = base - 8 * s - top, lw = (q) => Math.max(1, q * s);
+  const ink = m(D ? '#9FB4CC' : '#5B7494', 0.35), glass = D ? '#2C3B4C' : '#F8FBFD';
+  if (H > 1.5 * s) {   // светильники и вентиляционный короб под потолком
+    rct(c, m('#A9B8C8'), 0, top, VW, 0.75 * s); rct(c, farMix(m('#A9B8C8'), '#FFFFFF', D ? 0.05 : 0.4), 0, top + 0.1 * s, VW, 0.16 * s);
+    alongBack(cam, k, s, 4.2, 0, (x0, n) => { const x = n * 4.2 * s + cam.ox * k; rct(c, m('#8296AC'), x, top - 0.06 * s, 0.14 * s, 0.87 * s); if (n & 1) { rct(c, m('#8296AC'), x + 1.1 * s, top + 0.75 * s, 0.07 * s, 0.6 * s); rct(c, m('#8296AC'), x + 3.1 * s, top + 0.75 * s, 0.07 * s, 0.6 * s); poly(c, D ? 'rgba(190,225,255,.045)' : 'rgba(255,255,255,.55)', [x + 0.7 * s, top + 1.6 * s, x + 3.6 * s, top + 1.6 * s, x + 4.6 * s, top + 5 * s, x - 0.3 * s, top + 5 * s]); rct(c, D ? '#BFE0F5' : '#FFFFFF', x + 0.7 * s, top + 1.35 * s, 2.9 * s, 0.26 * s); rct(c, m('#8296AC'), x + 0.7 * s, top + 1.28 * s, 2.9 * s, 0.09 * s); } });
+  }
+  if (H > 6 * s) alongBack(cam, k, s, 8.4, 41, (x, n) => {   // стена над шкафами
+    const v = ((n % 4) + 4) % 4, y = base - (9.6 + (n & 1) * 0.6) * s;
+    if (v === 0) {   // полка с колбами
+      rct(c, ink, x - 2 * s, y, 4 * s, 0.16 * s); for (const [dx, col, h, r] of [[-1.5, '#E0708A', 1.1, 0.42], [-0.4, '#5FA8D3', 0.9, 0.5], [0.7, '#7DBE7A', 1.2, 0.4], [1.6, '#E0A040', 0.8, 0.34]]) { const cx = x + dx * s; poly(c, glass, [cx - 0.12 * s, y - h * s, cx + 0.12 * s, y - h * s, cx + 0.12 * s, y - h * 0.62 * s, cx + r * s, y, cx - r * s, y, cx - 0.12 * s, y - h * 0.62 * s]); poly(c, m(col, 0.25), [cx - r * 0.62 * s, y - h * 0.26 * s, cx + r * 0.62 * s, y - h * 0.26 * s, cx + r * s, y, cx - r * s, y]); rct(c, ink, cx - 0.17 * s, y - h * s - 0.07 * s, 0.34 * s, 0.09 * s); }
+    } else if (v === 1) {   // атом
+      c.strokeStyle = m('#5F8FD0', 0.35); c.lineWidth = lw(0.09); for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(x, y - 1.1 * s, 1.6 * s, 0.55 * s, i * Math.PI / 3, 0, 6.2832); c.stroke(); } disc(c, x, y - 1.1 * s, 0.26 * s, m('#E2574B', 0.25)); for (let i = 0; i < 3; i++) { const a = t * (1 + i * 0.2) + i * 2.1, f = i * Math.PI / 3, px = Math.cos(a) * 1.6, py = Math.sin(a) * 0.55; disc(c, x + (px * Math.cos(f) - py * Math.sin(f)) * s, y - 1.1 * s + (px * Math.sin(f) + py * Math.cos(f)) * s, 0.15 * s, m('#F2B630', 0.2)); }
+    } else if (v === 2) {   // плакат: молекула
+      rct(c, ink, x - 1.5 * s, y - 2.6 * s, 3 * s, 2.7 * s); rct(c, glass, x - 1.38 * s, y - 2.48 * s, 2.76 * s, 2.46 * s); const P = Array.from({ length: 6 }, (_, i) => [x - 0.2 * s + Math.cos(i * 1.0472 + 0.52) * 0.66 * s, y - 1.25 * s + Math.sin(i * 1.0472 + 0.52) * 0.66 * s]); c.strokeStyle = ink; c.lineWidth = lw(0.08); c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[0][0] + 0.5 * s, P[0][1] + 0.3 * s); c.stroke(); P.concat([[P[0][0] + 0.5 * s, P[0][1] + 0.3 * s]]).forEach((p, i) => disc(c, p[0], p[1], 0.15 * s, m(['#E2574B', '#5FA8D3', '#F2B630'][i % 3], 0.25)));
+    } else {   // круглый экран-радар
+      disc(c, x, y - 1.1 * s, 1.35 * s, ink); disc(c, x, y - 1.1 * s, 1.18 * s, D ? '#0E1A24' : '#2E465C'); c.strokeStyle = 'rgba(90,208,106,.55)'; c.lineWidth = lw(0.05); c.beginPath(); for (const r of [0.4, 0.8]) { c.moveTo(x + r * s, y - 1.1 * s); c.arc(x, y - 1.1 * s, r * s, 0, 6.2832); } const a = t * 1.4 - 0.8; c.moveTo(x, y - 1.1 * s); c.lineTo(x + Math.cos(a) * 1.1 * s, y - 1.1 * s + Math.sin(a) * 1.1 * s); c.stroke(); disc(c, x + 0.45 * s, y - 1.5 * s, 0.09 * s, '#8FE89C');
+    }
+  });
+  // у пола между шкафами — высокий бак с пузырьками
+  const fl = base - 0.5 * s;
+  alongBack(cam, k, s, 18, 61, (x, n) => { const col = n & 1 ? '#7DBE7A' : '#5FA8D3', h = 5.6; rrect(c, x - 0.95 * s, fl - h * s, 1.9 * s, h * s, 0.5 * s); c.fillStyle = m(col, D ? 0.5 : 0.62); c.fill(); dots(c, D ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.75)', Array.from({ length: 7 }, (_, i) => [x + (hash1(i + n) - 0.5) * 1.2 * s, fl - 0.7 * s - ((hash1(i + 9) * 4.2 + t * (0.5 + hash1(i) * 0.4)) % 4.2) * s, (0.08 + hash1(i + 3) * 0.09) * s])); rct(c, ink, x - 1.1 * s, fl - 0.5 * s, 2.2 * s, 0.5 * s); rct(c, ink, x - 1.1 * s, fl - (h + 0.05) * s, 2.2 * s, 0.4 * s); });
 }
 
 /* ===== js/66-sea.js ===== */
@@ -11388,56 +11702,55 @@ function backY(tr, x) {
   const u = clamp(x / 10, 0, H.length - 1.001), k = Math.floor(u);
   return H[k] + (H[k + 1] - H[k]) * (u - k);
 }
+// до какой высоты экрана виден дальний план: ниже самого низкого места дороги — сплошная земля. Есть яма или край трассы — виден до низа
+function backLow(tr, cam) {
+  const x0 = -cam.ox / cam.s - 1, x1 = (VW - cam.ox) / cam.s + 1, s = tr.segs.find((q) => q[1][0] <= x0 && q[q.length - 2][0] >= x1); if (!s) return VH;
+  let y = Math.min(segY(s, x0), segY(s, x1)); for (let k = 1; k < s.length - 1; k++) if (s[k][0] > x0 && s[k][0] < x1 && s[k][1] < y) y = s[k][1];
+  return clamp(Math.ceil(cam.oy - y * cam.s) + 2, 0, VH);
+}
+// небо только до земли вдали: ниже его закрывают холмы и горы. Граница — ровно по точкам экрана: дробная обрезка сглаживается и стоит дорого
+const skyTo = (c, base) => { c.save(); c.beginPath(); c.rect(0, 0, VW, clamp(Math.ceil(base) + 2, 0, VH)); c.clip(); skyFill(c, VW, VH); c.restore(); };
 // дальний план мира w; base — экранный y земли вдали
 function drawBack(c, cam, base, w) {
   const X = WX[w];
   if (X) X.look.back(c, cam, base);
   else if (w === 3) {
     // Луна: звёзды (почти не двигаются), Земля и пологие дальние кратеры
-    c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, VH);
-    const sx = -cam.ox * 0.03;   // фон отстаёт от трассы, а не бежит вперёд
-    c.fillStyle = THEME_COL.star;
-    for (let k = 0; k < 90; k++) {
-      const u = Math.sin(k * 12.9898) * 43758.5453, v = Math.sin(k * 78.233) * 12345.678, fx = u - Math.floor(u), fy = v - Math.floor(v);
-      const x = ((fx * (VW + 200) - sx) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = fy * VH * 0.75, r = k % 7 === 0 ? 1.6 : 0.9;
-      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-    }
-    const ex = VW * 0.78 + cam.ox * 0.008, ey = VH * 0.16, er = Math.max(18, Math.min(VW, VH) * 0.06);
-    c.beginPath(); c.arc(ex, ey, er, 0, Math.PI * 2); c.fillStyle = '#3E7CC9'; c.fill();
-    c.save(); c.clip();
-    c.fillStyle = '#6FAE5A'; for (const [a, b, r] of [[-0.3, -0.2, 0.45], [0.35, 0.25, 0.35], [0.1, -0.55, 0.25]]) { c.beginPath(); c.ellipse(ex + a * er, ey + b * er, r * er, r * er * 0.7, 0.4, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(ex - 0.1 * er, ey + 0.75 * er, 0.8 * er, 0.18 * er, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.arc(ex + er * 0.55, ey - er * 0.1, er * 1.05, 0, Math.PI * 2); c.fill();
-    c.restore();
+    c.fillStyle = THEME_COL.sky; c.fillRect(0, 0, VW, base + 2);
+    drawMoonSky(c, cam);
+    const er = Math.max(18, Math.min(VW, VH) * 0.06), ex = VW * 0.78 + cam.ox * 0.008;
+    drawEarth(c, ex, ex - er < VW / 2 + 112 ? skyY(VH * 0.16, er + 12) : VH * 0.16, er);   // на узком главном экране — под названием
     for (const [k, col, amp, sp] of [[0.18, THEME_COL.far2, 3, 0.05], [0.32, THEME_COL.far, 2, 0.09]]) {
       const s = cam.s * 0.6;
-      c.beginPath(); c.moveTo(0, VH);
+      if (amp === 2) drawMoonBase(c, cam, base, col);   // база стоит за ближним валом
+      const h1 = amp === 2 ? VH : base + 2;   // дальний вал — только до ближнего
+      c.beginPath(); c.moveTo(0, h1);
       for (let x = -20; x <= VW + 40; x += 10) {
         const wx = (x - cam.ox * k) / s, u = wx * sp, f = u - Math.floor(u), sd = Math.sin(Math.floor(u) * 7.31) * 0.5 + 0.5;
         const cr = f > 0.25 && f < 0.75 ? -Math.sin((f - 0.25) * 2 * Math.PI) * 0.6 * amp * sd : 0;   // чаша кратера с валом
         c.lineTo(x, base - (amp * (0.6 + 0.4 * Math.cos(u * 1.7)) + cr + 1.2) * s);
       }
-      c.lineTo(VW, VH); c.closePath(); c.fillStyle = col; c.fill();
+      c.lineTo(VW, h1); c.closePath(); c.fillStyle = col; c.fill();
     }
   } else if (w === 5) {
     drawLabBack(c, cam, base);
   } else if (w === 4) {
     drawHall(c, cam, base);
   } else if (w === 2) {
-    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base);
+    skyTo(c, base); drawAlpSky(c, cam, VW, VH); drawClouds(c, cam, VW, VH, base); drawPeaks(c, cam, VW, VH, base); drawAlps(c, cam, VW, VH, base);
   } else {
-    skyFill(c, VW, VH); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base);
+    skyTo(c, base); drawMeadowSky(c, cam, VW, VH, base); drawClouds(c, cam, VW, VH, base); drawHills(c, cam, VW, VH, base, base + 0.3 * cam.s + 2); drawMeadow(c, cam, VW, VH, base);
   }
 }
 function drawScene(cam, t) {
   const c = cx2, lv = curLv(), X = WX[lv.w];
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  c.fillStyle = THEME_COL.bg; c.fillRect(0, 0, VW, VH);
   const base = cam.oy - (0.5 + (lv.trial || X ? backY(G.tr || (G.tr = buildTrack(lv.tr)), (VW / 2 - cam.ox) / cam.s) : 0)) * cam.s;
-  drawBack(c, cam, base, lv.w);
+  let tr = G.tr || (G.tr = buildTrack(lv.tr));
+  // под землёй дальнего плана не видно — там он и не рисуется
+  c.save(); c.beginPath(); c.rect(0, 0, VW, backLow(tr, cam)); c.clip(); drawBack(c, cam, base, lv.w); c.restore();
   setCam(c, cam);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  let tr = G.tr || (G.tr = buildTrack(lv.tr));
   const flagX = lv.flag != null ? lv.flag : tr.endX + 3;
   if (G.mode === 'auto') {
     // зоны автопилота: ракеты — жёлтая с молнией, вентиляторы — голубая, сброс — коричневая, шары — розовая
@@ -11453,7 +11766,7 @@ function drawScene(cam, t) {
     for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
-  if (longTrack() || (G.preview && G.pvL)) tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
+  tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1, y0: (cam.oy - VH) / cam.s - 1 });
   drawMoonStatic(c, tr, t);
@@ -11467,11 +11780,11 @@ function drawScene(cam, t) {
   return { tr, flagX };
 }
 
-// длинная трасса: рисуем только то, что рядом с экраном (x0…x1). Участок пересчитывается раз в 30 м
+// рисуем только то, что рядом с экраном (x0…x1). Участок пересчитывается раз в 30 м
 function trackPart(tr, x0, x1) {
   const a = Math.floor((x0 - 30) / 30) * 30, b = Math.ceil((x1 + 30) / 30) * 30, P = G.part;
   if (P && P.of === tr && P.a === a && P.b === b) return P.tr;
-  const out = Object.assign({}, tr);
+  const out = Object.assign({}, tr, { src: tr });   // src — вся трасса: по ней считаются слои земли
   for (const k in tr) if (Array.isArray(tr[k]) && k !== 'segs' && k !== 'tops') out[k] = tr[k].filter((e) => !Array.isArray(e) || typeof e[0] !== 'number' || (e[0] >= a - 90 && e[0] <= b));   // механизмы короче 90 м
   const cut = (s) => { let i = 0, j = s.length - 1; while (i < j && s[i + 1][0] < a) i++; while (j > i && s[j - 1][0] > b) j--; return s.slice(i, j + 1); };
   out.segs = tr.segs.map(cut).filter((s) => s.length > 1 && s[s.length - 1][0] >= a && s[0][0] <= b);
@@ -12235,8 +12548,8 @@ function homeDraw() {
   P.cam.x += (tx - P.cam.x) * 0.14; P.cam.y += (ty - P.cam.y) * 0.07;
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: gy - 2.3 * s + P.cam.y * s };
   const lv = { w: P.w, mode: 'drive', tr: HOME_TR, flag: 1e4 };
-  onCanvas(c, w, h, dpr, { lv, tr: S.tr, mode: 'drive', phase: 'build', S: null }, () => {
-    drawScene(cam, S.t);
+  onCanvas(c, w, h, dpr, { lv, tr: S.tr, mode: 'drive', phase: 'build', S: null, part: P.part, home: { t: S.t, top: tb } }, () => {
+    drawScene(cam, S.t); P.part = G.part;
     drawShadow(c, S); if (!reduceMotion()) { fxStep(P.fx, S); drawFx(c, P.fx); }
     drawSim(c, S, {});
     if (WX[P.w] && WX[P.w].look.front) WX[P.w].look.front(c, S.tr, S.t, null);

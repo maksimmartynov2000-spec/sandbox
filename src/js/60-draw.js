@@ -365,13 +365,16 @@ function drawCaves(c, tr) {
 // --- земля ---
 function drawTrack(c, tr, o) {
   o = o || {};
-  const deep = Math.min(tr.lo - PIT - 5, o.y0 == null ? 0 : o.y0);
+  const layers = o.w && o.x1 != null && SOIL[o.w] ? soilView(tr, o.w, o.x0, o.x1) : null;   // слои и находки, миры 1–5
+  // под верхним слоем саму землю не видно — туда она и не заливается
+  const deep = layers && o.y0 > layers.low ? Math.max(layers.cut, o.y0) : Math.min(tr.lo - PIT - 5, o.y0 == null ? 0 : o.y0);
   for (const s of tr.segs) {
     c.beginPath(); c.moveTo(s[0][0], deep);
     for (const p of s) c.lineTo(p[0], p[1]);
     c.lineTo(s[s.length - 1][0], deep); c.closePath();
     c.fillStyle = THEME_COL.ground; c.fill();
   }
+  if (layers) drawSoil(c, layers, o.w, o.x0, o.x1);
   // тоннели (под кромкой дороги): гора с проёмом — тёмная пещера внутри, каменная толща над потолком, склоны к дороге
   if (o.w >= 2) drawCaves(c, tr);
   else for (const [a, b, y] of tr.roofs || []) {
@@ -395,7 +398,8 @@ function drawTrack(c, tr, o) {
       c.beginPath(); c.moveTo(x, gy + 0.05); c.lineTo(x, y); c.strokeStyle = PAINT.roof; c.lineWidth = 0.1; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
     }
   }
-  if (o.x1 != null) drawDecor(c, tr, o.w || 1, o.x0, o.x1);
+  if (o.x1 != null) drawDecor(c, tr, o.w || 1, o.x0, o.x1, layers ? 2.8 : 1);
+  if (layers) drawFinds(c, layers, o.x0, o.x1);
   // слой поглубже
   c.save();
   for (const s of tr.tops) {

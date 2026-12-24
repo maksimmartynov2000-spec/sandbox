@@ -9,7 +9,7 @@ const seenKey = (lv) => (lv.trial ? lv.key + ':' + lv.i : lv.w > 1 ? lv.key + ':
 
 function openLevel(key, i) {
   const lv = LEVELS[key][i - 1], prev = lv.trial ? LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no - 1) : LEVELS[key][i - 2];
-  store.set('last', { k: key, i });
+  store.set('last', { k: key, i, t: nowS() });
   const grid = levelGrid(lv);
   // своя машинка уровня; её нет — берём машинку прошлого уровня (лишнее отпадёт при подгонке)
   const own = store.get('m:' + key + ':' + i, null), saved = own || (prev ? store.get('m:' + key + ':' + prev.i, null) : null);
@@ -351,7 +351,7 @@ function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) 
 function stepBack(from, to) { to.push(JSON.stringify(G.m)); G.m = JSON.parse(from.pop()); G.pend = null; sfx('turn'); saved(); }
 function saved() {
   const k = machineKey(G);
-  store.set(k, G.m);
+  machPut(k, G.m);
   $('#gTask').textContent = partsLine();
   updCount(); updUndo();
   if (G.tut) tutShow();
@@ -557,6 +557,7 @@ function showResult() {
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">${!won && tl ? 'Сначала' : 'Ещё раз'}</button>
     ${!won && tl && S.cp >= 0 ? '<button type="button" class="btn" data-g="cp">С флажка</button>' : ''}${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : tl ? 'К списку' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div>${skip ? '<button type="button" class="btn ghost sm rskip" data-g="skip">Пропустить уровень</button>' : ''}</div>`;
   el.hidden = false; drawRws(el);
+  if (won) cloud.save();
   if (won) for (let k = 0; k < three; k++) setTimeout(() => { if (!el.hidden && G && G.S === S) sfx('pop' + (k + 1)); }, 180 + k * 220);
 }
 // бесконечная трасса: сколько проехали и рекорд
@@ -567,5 +568,5 @@ function showRun(S, el) {
     <p>${won ? 'Вся трасса пройдена — дальше дороги нет!' : esc(S.why)}</p>${tip ? `<p class="tip">${tip}</p>` : ''}
     <p class="rtime">${old === null ? `Рекорд — ${runBest(G.lv.w)} м` : old ? `Новый рекорд! Прежний — ${old} м` : 'Первый рекорд!'}</p>${prize}
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn" data-g="again">Ещё раз</button></div></div>`;
-  el.hidden = false;
+  el.hidden = false; if (won || old !== null) cloud.save();
 }

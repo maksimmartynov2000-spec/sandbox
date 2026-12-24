@@ -963,7 +963,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     let n = 1, cur = '2026-01-01·aaaaaaaa';
     const look = () => page.evaluate(() => { const g = window.__app.game(), q = (s) => { const e = document.querySelector(s); return e && !e.hidden ? e.textContent.trim() : ''; }; return JSON.stringify({ view: window.__app.ui.view, menu: g ? null : [window.__app.ui.nav, Math.round(scrollY), q('.hbar h2'), document.querySelectorAll('#app button').length],
       game: g && [g.wk, g.lv.w, g.lv.trial ? 1 : 0, g.lv.endless ? 0 : g.lv.i, g.phase, g.tool, g.preview, g.undo, g.redo, g.m, q('#gTitle'), q('#gNote')], tut: !!(g && g.tut), sheet: window.__app.ui.sheet }); });
-    const next = async () => { const b = `2026-02-0${++n}·${String(n).repeat(8)}`; put(b, '29'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {}); return b; };
+    const next = async () => { const b = `2026-02-0${++n}·${String(n).repeat(8)}`; put(b, '30'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {}); return b; };
     const same = async (what, go) => {
       await page.evaluate(go); await page.waitForTimeout(150); await page.evaluate(() => { document.querySelector('#toast').textContent = ''; }); const b = await next(), was = await look();
       ok(await page.evaluate(() => window.__upd.build) === cur && await quiet(page), `обновление, ${what}: скачалось незаметно, на экране ничего не появилось`);
@@ -998,10 +998,10 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
     await hide(page, true); ok(await isBuild(page, b1), 'обновление: всё закрыли и свернули — включилась'); cur = b1;
     // файл скачался не целиком — не годится; сервер отдаёт прежнюю страницу — не крутимся по кругу
     await page.evaluate(() => renderHome());
-    put('2026-03-01·cccccccc', '30'); const whole = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'); fs.writeFileSync(path.join(SITE, 'index.html'), whole.slice(0, -5000));
+    put('2026-03-01·cccccccc', '31'); const whole = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'); fs.writeFileSync(path.join(SITE, 'index.html'), whole.slice(0, -5000));
     await page.evaluate(() => window.__upd.check()); await page.waitForTimeout(500); await hide(page, true); await page.waitForTimeout(400);
     ok(await page.evaluate(() => !window.__upd.ready && window.__upd.build) === cur, 'обновление: обрезанный файл не включается'); await hide(page, false);
-    put('2026-03-01·cccccccc', '30'); STALE = cur; let loads = 0; const cnt = (f) => { if (f === page.mainFrame()) loads++; }; page.on('framenavigated', cnt);
+    put('2026-03-01·cccccccc', '31'); STALE = cur; let loads = 0; const cnt = (f) => { if (f === page.mainFrame()) loads++; }; page.on('framenavigated', cnt);
     for (let k = 0; k < 4; k++) { await page.evaluate(() => window.__upd.check()); await page.waitForTimeout(500); await hide(page, true); await page.waitForTimeout(700); await hide(page, false); }
     page.off('framenavigated', cnt); STALE = null;
     ok(await page.evaluate(() => window.__upd.build) === cur && loads <= 4, `обновление: сервер отдаёт прежнюю страницу — после двух попыток ждём (${loads})`);
@@ -1012,9 +1012,9 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
   {
     const loc = url.replace('127.0.0.1', 'localhost'), ctx = await browser.newContext({ viewport: { width: 393, height: 852 } }); await ctx.addInitScript(() => { if (!/[?&]v=/.test(location.search)) window.__noSplash = true; window.__noFly = window.__noTrans = true; window.__noTut = true; });
     put('2026-04-01·aaaaaaaa'); let page = await ctx.newPage(); await page.goto(loc); await page.evaluate(() => navigator.serviceWorker.register('sw.js')); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(500);
-    put('2026-04-02·bbbbbbbb', '29'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {}); await page.close();
+    put('2026-04-02·bbbbbbbb', '30'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {}); await page.close();
     page = await ctx.newPage(); await page.goto(loc); ok(await page.evaluate(() => window.__upd.build) === '2026-04-02·bbbbbbbb', 'обновление: закрыли и открыли заново — сразу новая сборка');
-    await page.evaluate(() => { openLevel('drive', 3); hideNote(); }); put('2026-04-03·cccccccc', '30'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {});
+    await page.evaluate(() => { openLevel('drive', 3); hideNote(); }); put('2026-04-03·cccccccc', '31'); await page.evaluate(() => window.__upd.check()); await page.waitForFunction(() => window.__upd.ready, null, { timeout: 6000 }).catch(() => {});
     await ctx.setOffline(true); await hide(page, true); ok(await isBuild(page, '2026-04-03·cccccccc') && await page.evaluate(() => G && G.lv.i === 3), 'обновление: скачанная сборка включается и без связи');
     await ctx.close();
   }

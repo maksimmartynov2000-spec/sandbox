@@ -10,10 +10,10 @@ const SAVE_MAX = 8e6;
 function saveData() {
   const m = {}, g = {};
   for (const k of PROG_KEYS) for (let i = 1; i <= LEVELS[k].length; i++) {
-    const x = store.get('m:' + k + ':' + i, null); if (x && x.parts && x.parts.length) m[k + ':' + i] = x;
+    const x = store.get('m:' + k + ':' + i, null); if (x && x.parts && x.parts.length) m[k + ':' + i] = { cab: x.cab, parts: x.parts };
     const y = ghostGet(k, i); if (y) g[k + ':' + i] = y;
   }
-  for (const W of WORLDS) { const x = store.get('m:endless:' + W.w, null); if (x && x.parts && x.parts.length) m['endless:' + W.w] = x; }
+  for (const W of WORLDS) { const x = store.get('m:endless:' + W.w, null); if (x && x.parts && x.parts.length) m['endless:' + W.w] = { cab: x.cab, parts: x.parts }; }
   return { app: 'sandbox', v: 1, ver: +VER || 0, e: Object.fromEntries(WORLDS.filter((W) => runBest(W.w)).map((W) => [W.w, runBest(W.w)])), date: new Date().toISOString(), prog: progGet(), last: store.get('last', null), skip: skipGet(), seen: store.get('seen', {}), m, g, gar: garGet(), stat: statGet(), ach: Object.keys(store.get('ach', null) || {}), skin: store.get('skin', null) };
 }
 
@@ -56,6 +56,10 @@ function saveRead(text) {
   let d; try { d = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { return null; }
   if (!isObj(d) || d.app !== 'sandbox' || !isObj(d.prog)) return null;
   if (d.v > 1) return { newer: true };
+  return saveMerge(d);
+}
+// d — содержимое файла (или записи из облака: cl — 78a-cloud-own.js); что из него добавится к тому, что на устройстве
+function saveMerge(d, cl) {
   const r = { set: {}, stars: 0, mach: 0, recs: 0, gar: 0, ach: 0, date: typeof d.date === 'string' && !isNaN(new Date(d.date)) ? new Date(d.date) : null };
   const src = (x) => (isObj(x) ? x : {});
   // звёзды
@@ -108,7 +112,7 @@ function saveRead(text) {
   if (r.ach) r.set.ach = ach;
   for (const k of STAT_KEYS) { const v = src(d.stat)[k]; if (Number.isFinite(v) && v > st[k] && v < 1e9) { st[k] = Math.floor(v); sg = true; } }
   // мелочи, которые не считаем: пропуски, счётчики, раскраска, закрытые подсказки и место для «Продолжить»
-  if (Object.keys(r.set).length) {
+  if (cl || Object.keys(r.set).length) {
     if (skn) r.set.skip = sk;
     if (sg) r.set.stat = st;
     const k = src(d.skin); if (!store.get('skin', null) && PAINTS.some((x) => x.id === k.p) && OUTFITS.some((x) => x.id === k.h)) r.set.skin = { p: k.p, h: k.h };
@@ -149,7 +153,7 @@ function saveToFile() {
   if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).then(done, (e) => { if (!e || e.name !== 'AbortError') down(); });
   else down();
 }
-const savedTxt = () => { const t = store.get('saved', 0), n = newStars(); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' + (n ? ` С тех пор — ${n} ${plural(n, 'новая звезда', 'новые звезды', 'новых звёзд')}.` : '') : 'Вы ещё ни разу не сохраняли.'; };
+const savedTxt = () => { const t = store.get('saved', 0), n = newStars(); return t ? 'Последний раз: ' + dayTxt(new Date(t)) + '.' + (n ? ` С тех пор — ${n} ${plural(n, 'новая звезда', 'новые звезды', 'новых звёзд')}.` : '') : 'В файл вы ещё ни разу не сохраняли.'; };
 // напоминание: сколько звёзд прибавилось с последнего сохранения; от SAVE_NUDGE — метка на кнопке главного экрана
 const SAVE_NUDGE = 25;
 function newStars() {
@@ -158,28 +162,35 @@ function newStars() {
   if (was !== null && was > n) store.set('savedN', was = n);                 // звёзды сбросили
   return n - (was || 0);
 }
-const saveBadge = () => { const n = newStars(); return n >= SAVE_NUDGE ? `<i>+${n} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></i>` : ''; };
-function renderSave() {
+const saveBadge = () => { if (cloud.on()) return cloud.state[1] === 'bad' ? '<i class="warn">!</i>' : ''; const n = newStars(); return n >= SAVE_NUDGE ? `<i>+${n} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></i>` : ''; };
+// code — сразу к полю «Личный код»
+function renderSave(code) {
   let rd = null, no = 0;
   const none = saveEmpty();
-  sheet(`<h3>${none ? 'Загрузить' : 'Сохранить'} прогресс</h3>${none ? '' : `
-    <p class="muted">Звёзды, машинки и рекорды — в одном файле. Пригодится, чтобы перейти на другое устройство или вернуть игру, если её удалили с экрана: сохраните файл заранее.</p>
-    <button type="button" class="btn wide" data-act="file">${ICO.save} Сохранить в файл</button>
+  sheet(`<h3>${none && !cloud.on() ? 'Загрузить' : 'Сохранить'} прогресс</h3><div class="cl" id="svCloud"></div>
+    <h4>${none ? 'Или из файла' : 'Запасной способ — файл'}</h4>${none ? '' : `
+    <p class="muted">Звёзды, машинки и рекорды — в одном файле. Сохраните его заранее: он вернёт игру${cloud.on() ? '' : ', если её удалили с экрана,'} и без личного кода.</p>
+    <button type="button" class="btn${cloud.on() ? ' ghost' : ''} wide" data-act="file">${ICO.save} Сохранить в файл</button>
     <p class="muted" id="svLast">${savedTxt()}</p>
-    <h4>Загрузить</h4>`}
+`}
     <input type="file" id="svIn" hidden>
     <button type="button" class="btn${none ? '' : ' ghost'} wide" data-act="pick">Выбрать файл</button>
     <div id="svMsg" role="status"><p class="muted">${none ? 'Выберите файл, который сохранили раньше: вернутся звёзды, машинки и рекорды.' : 'Прогресс из файла добавится к вашему, ничего не сотрётся.'}</p></div>
-    <div class="sh-btns"><button type="button" class="btn ghost" data-act="code" id="svCode">Код вместо файла</button><button type="button" class="btn" data-act="close" id="svClose">Готово</button><button type="button" class="btn" data-act="load" id="svLoad" hidden>Загрузить</button></div>`, (act) => {
+    <div class="sh-btns"><button type="button" class="btn ghost" data-act="code" id="svCode">Код со звёздами</button><button type="button" class="btn" data-act="close" id="svClose">Готово</button><button type="button" class="btn" data-act="load" id="svLoad" hidden>Загрузить</button></div>`, (act) => {
     if (act === 'file') saveToFile();
     else if (act === 'pick') $('#svIn').click();
     else if (act === 'code') renderCode();
     else if (act === 'load' && rd && rd.any) {
       if (!saveApply(rd)) { toast('На устройстве не хватило места. Ничего не изменилось', 3600); return; }
       if (rd.stars) store.set('savedN', (store.get('savedN', 0) || 0) + rd.stars);   // эти звёзды уже есть в файле
-      skinApply(); closeSheet(); toast('Прогресс загружен', 2600); if (UI.view === 'home') renderHome();
+      skinApply(); closeSheet(); toast('Прогресс загружен', 2600); if (UI.view === 'home') renderHome(); cloud.save();
     }
   });
+  cloudBox($('#svCloud'), cloud, { ico: ICO.cloud, done: (inn) => {
+    const g = cloud.got; if (UI.view === 'home') renderHome(); if (UI.sheet) renderSave();
+    toast(!inn ? 'Код отключён. Прогресс остался на этом устройстве' : g && g.any ? 'Прогресс из облака загружен' : 'Готово: прогресс сохраняется в облаке', 3200);
+  } });
+  if (code) { const i = $('#svCloud input'); if (i) i.focus(); }
   const say = (html, can) => { $('#svMsg').innerHTML = html; $('#svLoad').hidden = !can; $('#svClose').hidden = $('#svCode').hidden = !!can; const pk = $('#sheet [data-act="pick"]'); pk.textContent = can ? 'Выбрать другой файл' : 'Выбрать файл'; pk.classList.toggle('ghost', !!can || !none); if (can) $('#svMsg').scrollIntoView({ block: 'nearest' }); };
   $('#svIn').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;

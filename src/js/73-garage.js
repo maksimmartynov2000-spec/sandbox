@@ -5,11 +5,17 @@ const GAR_MAX = 40, GAR_NAME = 28;
 const GAR_GRID = { W: 12, H: 8, cab: [2, 0] };   // с запасом: больше любой сетки уровня
 const garGet = () => { const g = store.get('garage', []); return Array.isArray(g) ? g.filter((x) => x && x.m && Array.isArray(x.m.parts)) : []; };
 const garPut = (g) => store.set('garage', g);
+// удалили машинку: запомнить, чтобы она не вернулась из облака
+function garForget(id) {
+  const x = garGet().find((q) => q.id === id), c = x && machCode(x.m), d = store.get('garDel', null) || {}; if (!c) return;
+  d[c] = Math.max(nowS(), Math.floor((x.at || 0) / 1000)); const ks = Object.keys(d).sort((a, b) => d[b] - d[a]); for (const k of ks.slice(CL_DEL)) delete d[k];
+  store.set('garDel', d);
+}
 function garSave(m, w) {
   const g = garGet(), nums = g.map((x) => +(/^Машинка (\d+)$/.exec(x.n) || [])[1] || 0);
   if (g.length >= GAR_MAX) { toast(`В гараже ${GAR_MAX} машинок — больше не поместится. Удалите лишнюю`, 3200); return null; }
   const twin = g.find((x) => same(x.m, m)); if (twin) { toast(`Такая машинка уже есть: «${twin.n}»`, 2600); return null; }
-  const x = { id: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), n: 'Машинка ' + (Math.max(0, ...nums) + 1), m: JSON.parse(JSON.stringify(m)), w, at: Date.now() };
+  const x = { id: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), n: 'Машинка ' + (Math.max(0, ...nums) + 1), m: JSON.parse(JSON.stringify(m)), w, at: Math.max(Date.now(), (((store.get('garDel', null) || {})[machCode(m)] || 0) + 1) * 1000) };
   if (!garPut([x].concat(g))) { toast('На устройстве не хватило места'); return null; }
   statAdd({ gar: 1 }); for (const a of achCheck()) setTimeout(() => { sfx('prize'); toast(`Достижение «${a.n}»`, 2600); }, 500);
   return x;
@@ -30,7 +36,7 @@ function garAuto() {
   const out = [], add = (n, m) => { if (m && m.parts && m.parts.length && !same(m, G.m) && !out.some((x) => same(x.m, m))) out.push({ n, m }); };
   if (!G.lv.endless) { const g = ghostGet(G.wk, G.lv.i); add('С лучшего заезда', g && g.m); }
   const prev = G.lv.trial ? LEVELS.trial.find((x) => x.w === G.lv.w && x.no === G.lv.no - 1) : LEVELS[G.wk] && LEVELS[G.wk][G.lv.i - 2];
-  if (prev) add('С прошлого уровня', store.get('m:' + G.wk + ':' + prev.i, null));
+  if (prev) add('С прошлого уровня', machGet('m:' + G.wk + ':' + prev.i));
   return out;
 }
 function renderGarage(edit) {
@@ -48,10 +54,10 @@ function renderGarage(edit) {
     <div class="sh-btns"><button type="button" class="btn ghost" data-act="close">Закрыть</button></div>`, (act, b) => {
     if (act === 'put') { const x = garSave(G.m, G.lv.w); if (x) { sfx('put'); renderGarage(x.id); } }
     else if (act === 'edit') renderGarage(b.dataset.id);
-    else if (act === 'name') { const v = $('#grName').value.trim().replace(/\s+/g, ' ').slice(0, GAR_NAME); if (v) garPut(garGet().map((x) => (x.id === b.dataset.id ? Object.assign(x, { n: v }) : x))); renderGarage(); }
+    else if (act === 'name') { const v = $('#grName').value.trim().replace(/\s+/g, ' ').slice(0, GAR_NAME); if (v) garPut(garGet().map((x) => (x.id === b.dataset.id ? Object.assign(x, { n: v, u: Math.max(nowS(), (x.u || 0) + 1) }) : x))); renderGarage(); }
     else if (act === 'del') {
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Точно удалить?'; return; }
-      garPut(garGet().filter((x) => x.id !== b.dataset.id)); sfx('del'); renderGarage();
+      garForget(b.dataset.id); garPut(garGet().filter((x) => x.id !== b.dataset.id)); sfx('del'); renderGarage();
     }
     else if (act === 'take') {
       const r = bringMachine(all[+b.dataset.k].m, G.grid, G.parts), ms = missTxt(r.miss);

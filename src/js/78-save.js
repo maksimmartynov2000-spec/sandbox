@@ -188,7 +188,7 @@ function renderSave(code) {
   });
   cloudBox($('#svCloud'), cloud, { ico: ICO.cloud, done: (inn) => {
     const g = cloud.got; if (UI.view === 'home') renderHome(); if (UI.sheet) renderSave();
-    toast(!inn ? 'Код отключён. Прогресс остался на этом устройстве' : g && g.any ? 'Прогресс из облака загружен' : 'Готово: прогресс сохраняется в облаке', 3200);
+    toast(!inn ? 'Код отключён. Прогресс остался на устройстве.' : g && g.any ? 'Прогресс из облака загружен' : 'Готово: прогресс сохраняется в облаке', 3200);
   } });
   if (code) { const i = $('#svCloud input'); if (i) i.focus(); }
   const say = (html, can) => { $('#svMsg').innerHTML = html; $('#svLoad').hidden = !can; $('#svClose').hidden = $('#svCode').hidden = !!can; const pk = $('#sheet [data-act="pick"]'); pk.textContent = can ? 'Выбрать другой файл' : 'Выбрать файл'; pk.classList.toggle('ghost', !!can || !none); if (can) $('#svMsg').scrollIntoView({ block: 'nearest' }); };

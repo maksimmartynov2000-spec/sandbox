@@ -957,7 +957,7 @@ const nparts = (page) => page.evaluate(() => window.__app.game().m.parts.length)
       S.set('prog', { drive: { 1: [1, 1, 1], 2: [1, 0, 1] }, auto5: { 3: [1, 1, 0] } }); S.set('m:drive:1', m(L.drive[0])); S.set('m:drive2:4', m(L.drive2[3])); S.set('m:trial:7', m(L.trial[6]));
       S.set('endless', { 3: 512 }); S.set('last', { k: 'drive2', i: 4 }); S.set('seen', { drive1: 1 }); S.set('sound', false); S.set('theme', 'dark'); S.set('ach', {});
     });
-    const saves = () => page.evaluate(() => JSON.stringify(['prog', 'm:drive:1', 'm:drive2:4', 'm:trial:7', 'endless', 'sound', 'theme'].map((k) => window.__app.store.get(k, null))));
+    const saves = () => page.evaluate(() => JSON.stringify(['prog', 'm:drive:1', 'm:drive2:4', 'm:trial:7', 'endless', 'sound', 'theme'].map((k) => { const v = window.__app.store.get(k, null); return k.startsWith('m:') ? { cab: v.cab, parts: v.parts } : v; })));   // у тронутой машинки прибавляется время (t) — для облака
     const sv0 = await saves();
     // с каждого экрана: скачалось незаметно, свернули — новая сборка, человек там же
     let n = 1, cur = '2026-01-01·aaaaaaaa';

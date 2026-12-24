@@ -267,8 +267,11 @@ svg .f { fill: currentColor; stroke: none; }
 .cl-st.ok svg { color: var(--go); }
 .cl-st.bad svg { color: var(--accent); }
 .cl-st small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
-.cl-s { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0 -4px; }
-.cl-s button { min-height: 44px; padding: 0 4px; border: 0; background: none; font-size: 15px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-user-select: text; user-select: text; }
+.cl-c { white-space: nowrap; letter-spacing: .04em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; }
+.cl-c.big { font-size: 26px; font-weight: 700; letter-spacing: .08em; }
+.cl-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-s { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0 -4px; }
+.cl-s button { min-height: 44px; padding: 0 4px; border: 0; background: none; font-size: 15px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .svl { list-style: none; margin: 0 0 10px; padding: 0; }
 .svl li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 #svLast { margin: 8px 0 0; }

@@ -458,6 +458,16 @@ for (const key of G.WORLDS.flatMap((W) => [G.wkey('drive', W.w), G.wkey('auto', 
 }
 
 // ---------- испытания: node tests/levels.js trial [мир] ----------
+// Океан, «Водитель»: машинку приходится придумывать — одна и та же не больше чем на 15 уровнях и не больше двух подряд; лодка-универсал на переделанных не проходит
+if (!only.length || only[0] === 'drive6') {
+  const key = (i) => JSON.stringify(G.LEVELS.drive6[i - 1].ref.m), cnt = {}, { tries } = require('../tools/worlds/gen/press.js');
+  for (let i = 1; i <= 100; i++) { cnt[key(i)] = (cnt[key(i)] || 0) + 1; if (i > 2) ok(key(i) !== key(i - 1) || key(i) !== key(i - 2), `drive6 ${i}: одна машинка три уровня подряд`); }
+  ok(Math.max(...Object.values(cnt)) <= 15, `drive6: на одну машинку не больше 15 уровней (${Math.max(...Object.values(cnt))})`);
+  for (const i of [4, 8, 10, 12, 15, 17, 18, 19, 23, 24, 31, 33, 34, 41, 42, 44, 45, 48, 49, 55, 74, 78, 79, 84, 93, 94, 96]) if (!only[1] || +only[1] === i) { const lv = G.LEVELS.drive6[i - 1]; for (const n of ['SUB', 'SUB2']) { const r = tries(G, lv, G.M6[n], 12, i + 100, 1); ok(!r.ok, `drive6 ${i} «${lv.n}»: проходит и лодка ${n} ${JSON.stringify(r.ex)}`); } }
+  // скала до поверхности: по стене не вскарабкаться
+  const lv = G.LEVELS.drive6[30], m = G.fitMachine(G.M6.SUB2, G.levelGrid(lv), lv.parts), S = G.simRun(lv, m, 'drive', () => ({ gas: 1, scr: 1, up: 1 }), 90); ok(S.state !== 'win' && S.state !== 'won' && S.cabPos().x < 42, `drive6 31: поверх скалы не переплыть (x=${S.cabPos().x.toFixed(0)} y=${S.cabPos().y.toFixed(0)})`);
+}
+
 if (!only.length || only[0] === 'trial') {
   console.log('Испытания');
   const CART = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0'), CARTB = G.mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0');

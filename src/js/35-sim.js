@@ -85,7 +85,7 @@ function simCreate(lv, m, mode, opt) {
   const ground = world.createBody(); S.ground = ground;
   for (const s of tr.segs) ground.createFixture(pl.Chain(s.map((p) => pl.Vec2(p[0], p[1])), false), { friction: PHYS.groundFr, userData: 'ground' });
   // потолки тоннелей — толстые плиты над дорогой
-  for (const [x0, x1, y0, y1] of tr.roofs) ground.createFixture(pl.Polygon([pl.Vec2(x0, y0), pl.Vec2(x1, y1), pl.Vec2(x1, y1 + ROOF_T), pl.Vec2(x0, y0 + ROOF_T)]), { friction: 0.4, userData: 'roof' });
+  for (const [x0, x1, y0, y1, T = ROOF_T] of tr.roofs) ground.createFixture(pl.Polygon([pl.Vec2(x0, y0), pl.Vec2(x1, y1), pl.Vec2(x1, y1 + T), pl.Vec2(x0, y0 + T)]), { friction: T > ROOF_T ? 0 : 0.4, userData: 'roof' });   // высокая скала — скользкая: по ней колёсами не вскарабкаться
   // сосульки — треугольники под потолком
   for (const [x, y, len, w] of tr.spikes) ground.createFixture(pl.Polygon([pl.Vec2(x - w / 2, y + 0.05), pl.Vec2(x, y - len), pl.Vec2(x + w / 2, y + 0.05)]), { friction: 0.4, userData: 'roof' });
   // деревянные стены: стоят намертво, пока их не ударят сильно

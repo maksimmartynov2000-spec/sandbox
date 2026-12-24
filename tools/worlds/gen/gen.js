@@ -1,4 +1,4 @@
-// node gen.js <мир> <файл-спек> <out> [номера]   (SBX — копия игры, OFF — сколько уровней ряда уже есть)
+// node gen.js <мир> <файл-спек> <out> [номера — тогда в out строки с номером: node gen/put.js вставит их в игру]   (SBX — копия игры, OFF — сколько уровней ряда уже есть)
 // спек: module.exports = (G, M) => [[режим 'drive'|'auto', поля | (p) => поля, варианты], …]
 const fs = require('fs'), path = require('path');
 const G = require('../paths').load();
@@ -33,7 +33,7 @@ function expand(o) {
 const HOLDOP = { mine: (o) => o[4], cur: (o) => o[3] };
 const combos = (v) => { let o = [{}]; for (const [k, vals] of Object.entries(v || {})) { const n = []; for (const c of o) for (const x of vals) n.push(Object.assign({}, c, { [k]: x })); o = n; } return o; };
 const ang = (S) => Math.abs(Math.atan2(Math.sin(S.cab.getAngle()), Math.cos(S.cab.getAngle())));
-const TMAX = 60;
+const TMAX = 60, PRESS = require('./press'), RAND = +(process.env.RAND || 25);   // RAND — случайных заездов каждой «чужой» машинкой
 const lines = []; let bad = 0;
 const [PK, PN] = (process.env.PART || '1/1').split('/').map(Number);
 spec.forEach((e, idx) => {
@@ -41,18 +41,28 @@ spec.forEach((e, idx) => {
   if (only.length && !only.includes(i)) return;
   if (idx % PN !== PK - 1) return;
   const cs = combos(vary); let last = null;
-  for (const c of cs) { const r = make(key, i, expand(typeof f === 'function' ? f(c) : f), c); if (!last || r.ok || r.msgs.length < last.msgs.length) last = r; if (r.ok) break; if (VERB) console.log('   ~', i, JSON.stringify(c), r.msgs.join('; ')); }
+  for (const c of cs) { const r = make(key, i, expand(typeof f === 'function' ? f(c) : f), c); if (r.ok) alien(r, f, key, i); if (!last || r.ok || r.msgs.length < last.msgs.length) last = r; if (r.ok) break; if (VERB) console.log('   ~', i, JSON.stringify(c), r.msgs.join('; ')); }
+  // «ещё».not — машинки, которые не должны пройти, даже если подобрать им кнопки заново; ALT=SUB,SUB2 — просто показать, кто ещё проходит
+  if (last.ok) for (const m of (process.env.ALT || '').split(',').filter(Boolean)) last.line += ' ' + (passes(m, last, f, key, i) ? '+' : '−') + m;
   if (!last.ok) bad++;
-  console.log(last.line); lines.push(PN > 1 ? i + '\t' + last.src : last.src);
+  console.log(last.line); lines.push(PN > 1 || only.length ? i + '\t' + last.src : last.src);
 });
+// проходит ли уровень машинка m: сначала с подбором кнопок у препятствий, потом случайными нажатиями (press.js)
+function passes(m, r0, f, key, i) {
+  const lv = G.LEVELS[key][i - 1], keep = Object.assign({}, lv), o = expand(typeof f === 'function' ? f(r0.pv) : f);
+  const r = make(key, i, Object.assign({}, o, { ref: Object.assign({}, o.ref, { m }), easy: 1, bad: [], not: 0 }), r0.pv);
+  for (const k of Object.keys(lv)) delete lv[k]; Object.assign(lv, keep);
+  return !r.msgs.some((q) => /эталон/.test(q)) || PRESS.tries(G, lv, G['M' + W][m], RAND, i, 1).ok > 0;
+}
+function alien(r, f, key, i) { for (const m of r.not || []) if (passes(m, r, f, key, i)) { r.ok = false; r.msgs.push('проходит и ' + m); r.line = r.line.replace(' ok ', ' XX ') + ' !! проходит и ' + m; return; } }
 function make(key, i, o1, pv) {
   const o0 = JSON.parse(JSON.stringify(o1)), msgs = [], mode = key.replace(/\d+$/, '');
   const xAt = (k) => G.buildTrack(o0.tr.slice(0, k)).endX, yAt = (k) => { const t = G.buildTrack(o0.tr.slice(0, k)); return G.groundAt(t, t.endX); };
   const res = (v) => (typeof v === 'string' && /^@\d+:/.test(v) ? r2(xAt(+v.slice(1, v.indexOf(':'))) + +v.slice(v.indexOf(':') + 1)) : Array.isArray(v) ? (typeof v[0] === 'string' && /^@\d+$/.test(v[0]) ? [r2(xAt(+v[0].slice(1)) + v[1]), r2(xAt(+v[0].slice(1)) + v[2]), ...v.slice(3)] : v.map(res)) : v);
   const mk = (r) => { r = typeof r === 'string' ? { m: r } : Object.assign({}, r); for (const k in r) if (k !== 'm') r[k] = res(r[k]); const n = r.m; r.m = ML[n]; if (!r.m) throw new Error('нет машинки ' + n); return r; };
-  const ref = mk(o0.ref), easy = o0.easy, tm = o0.tm, gems = o0.gems, sf = o0.sf || 0.45;
+  const ref = mk(o0.ref), easy = o0.easy, tm = o0.tm, gems = o0.gems, sf = o0.sf || 0.45, not = o0.not;
   let bads = (o0.bad || []).map(mk);
-  for (const k of ['ref', 'bad', 'easy', 'tm', 'gems', 'sf']) delete o0[k];
+  for (const k of ['ref', 'bad', 'easy', 'tm', 'gems', 'sf', 'not']) delete o0[k];
   for (const k of ['target', 'basket', 'zone']) if (o0[k] != null) o0[k] = res(o0[k]);
   while (G.LEVELS[key].length >= i) G.LEVELS[key].pop();
   while (G.LEVELS[key].length < i - 1) G.LEVELS[key].push({});
@@ -160,7 +170,7 @@ function make(key, i, o1, pv) {
   const F = ['n', 'task', 'pad', 'time', 'load', 'cargo', 'trailer', 'target', 'basket', 'drops', 'fill', 'no', 'tr', 'zones', 'zone', 'hint'].filter((k) => o0[k] !== undefined).map((k) => `${k}: ${js(o0[k])}`);
   if (star) F.push(`star: [${star.join(', ')}]`);
   F.push(`lim: ${lv.lim}`, `ref: ${fmtRef(ref)}`); if (keep.length) F.push(`bad: [${keep.map(fmtBad).join(', ')}]`);
-  return { ok, msgs, line, src: `L('${key}', { ${F.join(', ')} });` };
+  return { ok, msgs, line, not, pv, src: `L('${key}', { ${F.join(', ')} });` };
 }
-if (out && !only.length) fs.writeFileSync(out, lines.join('\n') + '\n');
+if (out) fs.writeFileSync(out, lines.join('\n') + '\n');
 console.log(bad ? `не готово: ${bad}` : 'всё готово');

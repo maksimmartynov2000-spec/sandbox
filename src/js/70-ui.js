@@ -20,6 +20,7 @@ const ICO = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" class="f"/></svg>',
   wrench: '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/></svg>',
+  skip: '<svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   flag: '<svg viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>',
   road: '<svg viewBox="0 0 24 24"><path d="M12 12c-2-3-3.6-4.2-5.5-4.2a4.2 4.2 0 0 0 0 8.4C8.4 16.2 10 15 12 12s3.6-4.2 5.5-4.2a4.2 4.2 0 0 1 0 8.4C15.6 16.2 14 15 12 12z"/></svg>',
@@ -46,7 +47,7 @@ function taskTxt(lv) {
   if (lv.time && WX[lv.w] && WX[lv.w].words[lv.task]) return `${WX[lv.w].words[lv.task]} за ${lv.time} с`;
   if (lv.task === 'time') return `Доехать до флага за ${lv.time} с`;
   if (lv.task === 'bring') { const n = buildTrack(lv.tr).items.length; return (n > 1 ? `Довезти все ${WX[lv.w] ? WX[lv.w].words.items : 'колбы'} (${n}) за флаг` : (WX[lv.w] && WX[lv.w].words.bring) || TASK_TXT.bring) + (lv.time ? ` за ${lv.time} с` : ''); }
-  if (lv.task === 'cargo') return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
+  if (lv.task === 'cargo' || (lv.task === 'flag' && lv.load)) return (LOAD_TXT[lv.load] || TASK_TXT.cargo) + (lv.cargo && lv.cargo.length > 1 ? ' (все)' : '');
   if (lv.task === 'target' && Array.isArray(lv.target) && lv.target.length > 1) return `Сбить все мишени (${lv.target.length})`;
   return (WX[lv.w] && WX[lv.w].words[lv.task]) || TASK_TXT[lv.task];
 }
@@ -111,7 +112,7 @@ function contBtn() {
   const r = resumeAt(); if (!r) return '';
   const lv = LEVELS[r.k][r.i - 1];
   return `<button type="button" class="mcard cont" data-act="cont"><span class="mc-ico">${ICO.play}</span>
-      <span class="mc-t"><b>Продолжить</b><small>${lv.no || r.i}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[lv.w - 1].name}</small></span></button>`;
+      <span class="mc-t"><b>Продолжить</b><small>${lvNo(lv)}. ${esc(lv.n)}<br>${MODES[keyMode(r.k)].name} · ${WORLDS[lv.w - 1].name}</small></span></button>`;
 }
 // выбор мира после режима; у испытаний — такой же экран, со звёздами испытаний
 const worldIco = (W) => (WX[W.w] ? `<svg viewBox="0 0 24 24">${WX[W.w].ico}</svg>` : W.w === 5 ? '<svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>' : W.w === 4 ? '<svg viewBox="0 0 24 24"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V4h4v17z"/><path d="M6 17.5h2M11 17.5h2M16 17.5h2"/></svg>' : W.w === 3 ? '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/><circle cx="10" cy="14" r="1.3"/><circle cx="13.5" cy="17.5" r="0.9"/></svg>' : W.w === 2 ? '<svg viewBox="0 0 24 24"><path d="M2.5 19.5l6-10 4 6 2.5-3.5 6.5 7.5z"/><path d="M8.5 9.5l1.6 2.6 1.4-1.2"/></svg>' : ICO.wrench);
@@ -139,20 +140,20 @@ function renderLevels(key, at) {
   UI.mode = key; UI.base = mode;
   show('levels'); UI.nav = ['levels', key];
   const list = LEVELS[key];
-  const cur = firstOpen(key);
+  const cur = firstOpen(key), lack = lacking(key).length;
   let html = '', tiles = '', got = 0;
   for (const lv of list) {
-    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i), exam = lv.i % 25 === 0;
+    const open = levelOpen(key, lv.i), st = starsOf(key, lv.i), exam = isExam(lv.i), sk = isSkip(key, lv.i);
     got += st.reduce((a, b) => a + b, 0);
-    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}${lv.i === cur ? ' cur' : ''}" data-act="level" data-i="${lv.i}" aria-label="Уровень ${lv.i}. ${esc(lv.n)}${exam ? ', экзамен' : ''}" title="${esc(lv.n)}" ${open ? '' : 'aria-disabled="true"'}>
-      ${exam ? '<svg class="lt-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>' : ''}<b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
+    tiles += `<button type="button" class="lt${open ? '' : ' off'}${st[0] ? ' done' : ''}${lv.i === cur ? ' cur' : ''}" data-act="level" data-i="${lv.i}" aria-label="Уровень ${lv.i}. ${esc(lv.n)}${exam ? ', экзамен' : ''}${sk ? ', пропущен' : ''}" title="${esc(lv.n)}" ${open ? '' : 'aria-disabled="true"'}>
+      ${exam ? '<svg class="lt-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4h12l-3 4 3 4H6z" class="f"/></svg>' : ''}${sk ? `<i class="lt-k">${ICO.skip}</i>` : ''}<b>${lv.i}</b>${open ? `<span class="lt-s">${st.map((v) => starSvg(v)).join('')}</span>` : `<span class="lt-l">${ICO.lock}</span>`}</button>`;
     if (exam || lv.i === list.length) {
       html += `<section class="lsec"><div class="lsec-h"><span>${lv.i - (lv.i - 1) % 25}–${lv.i}</span><span>${starSvg(true)} ${got} из ${((lv.i - 1) % 25 + 1) * 3}</span></div><div class="lgrid">${tiles}</div></section>`;
       tiles = ''; got = 0;
     }
   }
   $('#app').innerHTML = `<div class="levels">
-    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" data-w="${W}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span></header>
+    <header class="hbar"><button type="button" class="ib" data-act="worlds" data-m="${mode}" data-w="${W}" aria-label="Назад">${ICO.back}</button><h2>${WORLDS[W - 1].name}<small>${MODES[mode].name} · Мир ${W}</small></h2><span class="hs">${starSvg(true)} ${starTotal(key)}</span>${lack ? `<button type="button" class="btn ghost sm lack" data-act="lack">${starSvg(false)}<span>Где не хватает звёзд</span><b>${lack}</b></button>` : ''}</header>
     <div class="lsecs">${html}</div></div>`;
   // сразу показать нужное место: уровень, с которого вернулись, или первый непройденный
   scrollIn($(`.lt[data-i="${at || cur || 1}"]`));
@@ -187,7 +188,7 @@ function renderSettings() {
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
     else if (act === 'save') renderSave();
     else if (act === 'reset') {
-      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); ghostClearAll(); skinApply(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
+      if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); store.del('skip'); ghostClearAll(); skinApply(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
     }
   });
@@ -238,6 +239,7 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'rwback') { const f = UI.rwFrom; if (!f) renderHome(); else if (f[0] === 'trial' || f[0] === 'endless') renderTrials(f[2], f); else renderLevels(f[0], f[1]); }
   else if (a === 'save') renderSave();
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
+  else if (a === 'lack') { const i = nextLack(UI.mode); if (i) { openLevel(UI.mode, i); toast(lackTxt(), 4200); } }
   else if (a === 'trials') renderWorlds('trial', b.dataset.w);
   else if (a === 'trialw') renderTrials(+b.dataset.w);
   else if (a === 'trial') openLevel('trial', +b.dataset.i);

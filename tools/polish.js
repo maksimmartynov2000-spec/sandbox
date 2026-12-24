@@ -1,4 +1,4 @@
-// Проверки полировки (версии 26 и 27): ошибки А–Г обзора и всё, что сделано поверх них. Каждая из проверок А–Г на версии 25 падает.
+// Проверки полировки (версии 26–28): ошибки А–Г обзора и всё, что сделано поверх них. Каждая из проверок А–Г на версии 25 падает.
 //   node tools/polish.js            — всё, кроме эталонов (около двух минут)
 //   node tools/polish.js refs=drive,auto2 — «А»: эталоны этих рядов в самом браузере (расчёт в браузере отличается от Node последним знаком)
 //   node tools/polish.js only=В,3   — только эти разделы
@@ -263,6 +263,50 @@ const DEV = { 'iPhone 15': [393, 852], 'iPhone 15 боком': [852, 393], 'iPho
         });
         ok(r.всего > 4000 && !r.мало.length, `9. находки в земле есть на всех уровнях (${r.всего}) ${r.мало.slice(0, 4)}`); ok(!r.наружу.length, `9. находки не торчат из земли — ${r.наружу.length}: ${r.наружу.slice(0, 4)}`); ok(r.стоит && r.идёт, '9. в мастерской фон стоит, в заезде идёт по часам заезда');
         const q = await open('iPhone 15', { calm: 1 }); ok(await q.evaluate(() => { openLevel('drive', 5); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); runStart(); for (let k = 0; k < 90; k++) simStep(G.S, { gas: 1 }); return backT() === 0; }), '9. «уменьшение движения» — фон стоит'); await close(q, '9. «уменьшение движения»');
+      }
+      await close(p, T);
+    })));
+    await part('10. Пропуск и звёзды', () => Promise.all(Object.keys(DEV).map(async (d) => {
+      const p = await open(d), T = `10 ${d}`, snap = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${n}-${d.replace(/ /g, '_')}.png`) }); };
+      const lose = (k) => p.evaluate((k) => { for (let j = 0; j < k; j++) { G.m = JSON.parse(JSON.stringify(LEVELS.drive[0].ref.m)); runStart(); G.S.state = 'lost'; G.S.why = 'Машинка упала'; G.resShown = false; showResult(); if (j < k - 1) setPhase('build'); } }, k);
+      const has = () => p.evaluate(() => !!document.querySelector('#gRes [data-g="skip"]'));
+      await p.evaluate(() => { const q = {}; for (let i = 1; i <= 11; i++) q[i] = i === 4 ? [1, 0, 1] : i === 7 ? [1, 1, 0] : [1, 1, 1]; store.set('prog', { drive6: q }); openLevel('drive6', 12); });
+      await lose(4); ok(!await has(), `${T}: после четырёх неудач пропуска ещё нет`);
+      await p.evaluate(() => setPhase('build')); await lose(1); ok(await has(), `${T}: после пяти неудач — «Пропустить уровень»`); await p.waitForTimeout(350); await snap('res');
+      const fit = await p.evaluate(() => { const c = document.querySelector('#gRes .rc'), b = [...c.querySelectorAll('button')].map((x) => x.getBoundingClientRect()); return { roll: c.scrollHeight - c.clientHeight, small: b.filter((r) => r.height < 44).length, out: b.filter((r) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).length, hit: b.some((r, i) => b.some((q, k) => k > i && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom)) }; });
+      ok(fit.roll <= 1 && !fit.small && !fit.out && !fit.hit, `${T}: итог с пропуском помещается ${JSON.stringify(fit)}`);
+      await p.evaluate(() => setPhase('build')); await p.click('[data-g="info"]'); ok(await p.locator('#sheet [data-act="skip"]').count() === 1, `${T}: пропуск есть и в «Задание и детали»`); await p.click('#sheet [data-act="close"]');
+      await lose(1); await p.click('#gRes [data-g="skip"]');
+      const s1 = await p.evaluate(() => ({ at: G.wk + G.lv.i, st: starsOf('drive6', 12), open: [levelOpen('drive6', 13), levelOpen('drive6', 14)], next: firstOpen('drive6'), res: resumeAt(), sum: starTotal('drive6') }));
+      ok(s1.at === 'drive613' && !s1.st.some(Boolean) && s1.open[0] && !s1.open[1] && s1.next === 13 && s1.res.i === 13 && s1.sum === 31, `${T}: открылся следующий, звёзд за пропуск нет ${JSON.stringify(s1)}`);
+      await p.evaluate(() => { toastOff(); renderLevels('drive6'); }); await p.waitForTimeout(150); await snap('list');
+      const li = await p.evaluate(() => { const b = document.querySelector('.lack'), r = b.getBoundingClientRect(), h = document.querySelector('.hbar h2').getBoundingClientRect(), t = document.querySelector('.lt[data-i="12"]'); return { n: b.querySelector('b').textContent, h: r.height, in: r.left >= 0 && r.right <= innerWidth, over: r.left < h.right && h.left < r.right && r.top < h.bottom && h.top < r.bottom, line: b.querySelector('span').getClientRects().length, mark: !!t.querySelector('.lt-k'), off: t.classList.contains('off'), cur: document.querySelector('.lt.cur').dataset.i, wide: document.documentElement.scrollWidth <= innerWidth }; });
+      ok(li.n === '3' && li.h >= 44 && li.in && !li.over && li.line === 1 && li.mark && !li.off && li.cur === '13' && li.wide, `${T}: список — кнопка и отметка ${JSON.stringify(li)}`);
+      // по кругу: после 13-го — с начала: 4, 7, 12
+      const go = []; for (let k = 0; k < 4; k++) { await p.click('[data-act="lack"]'); go.push(await p.evaluate(() => G.lv.i + ': ' + document.querySelector('#toast').textContent)); if (!k) { await p.waitForTimeout(400); await snap('lack'); } await p.evaluate(() => renderLevels('drive6')); }
+      ok(go.map((x) => x.split(':')[0]).join() === '4,7,12,4' && /деталей/.test(go[0]) && /звёздочка/.test(go[1]) && /пропустили/.test(go[2]), `${T}: «Где не хватает звёзд» идёт по порядку ${go.join(' | ')}`);
+      if (d === 'iPhone 15') {
+        const e = await p.evaluate(() => {
+          const o = {}, can = (k, i, st) => { openLevel(k, i); const f = store.get('fails', {}); f[k + ':' + i] = 9; store.set('fails', f); if (st) { const q = progGet(); q[k][i] = st; store.set('prog', q); } return canSkip(); };
+          o.exam = [25, 50, 75, 100].map((i) => can('drive6', i)); o.last = can('auto', 100); o.trial = can('trial', 3); o.done = can('drive6', 30, [1, 0, 0]); o.yes = can('auto3', 7); o.again = can('drive6', 12);
+          // файл прогресса: пропуски едут с ним, экзамены и пройденные — нет
+          const d = saveData(); d.skip['drive6:25'] = 1; d.skip['drive6:3'] = 1; d.skip['zzz:1'] = 1; d.skip['auto2:9'] = 1; d.prog.drive6[41] = [1, 0, 0]; store.del('skip'); saveApply(saveRead(JSON.stringify(d))); o.file = skipGet();
+          const old = saveData(); delete old.skip; old.prog.drive6[40] = [1, 1, 1]; o.oldFile = !!saveRead(JSON.stringify(old));
+          // прошли пропущенный — отметка снимается
+          openLevel('drive6', 12); G.m = JSON.parse(JSON.stringify(G.lv.ref.m)); runStart(); G.S = simRun(G.lv, G.m, 'drive', refCtl(G.lv.ref)); if (G.S.state === 'win') G.S.state = 'won'; G.resShown = false; showResult(); o.won = [G.S.state, starsOf('drive6', 12), skipGet()['drive6:12'] || 0, failsOf()];
+          return o;
+        });
+        ok(!e.exam.some(Boolean) && !e.last && !e.trial && !e.done && e.yes && !e.again, `${T}: экзамены, испытания и пройденные не пропускаются ${JSON.stringify(e)}`);
+        ok(Object.keys(e.file).sort().join() === 'auto2:9,drive6:12' && e.oldFile, `${T}: пропуски в файле прогресса ${JSON.stringify(e.file)}`);
+        ok(e.won[0] === 'won' && e.won[1].every(Boolean) && !e.won[2] && !e.won[3], `${T}: прошли пропущенный — отметка снята ${JSON.stringify(e.won)}`);
+        const z = await p.evaluate(() => { const q = progGet(); for (let i = 1; i <= 100; i++) q.drive[i] = [1, 1, 1]; store.set('prog', q); renderLevels('drive'); const a = !document.querySelector('.lack'); renderLevels('auto7'); return a && !document.querySelector('.lack'); }); ok(z, `${T}: звёзд хватает — кнопки нет`);
+        // номер в заголовке, в «Задание и детали» и в «Продолжить» — у уровней, где каких-то деталей нет, и у испытаний
+        const no = await p.evaluate(() => { const o = []; let n = 0; for (const k in LEVELS) for (const lv of LEVELS[k]) if (lv.no && (!lv.trial || lv.i % 9 === 0)) { n++; if (!lv.trial) saveStars(k, lv.i - 1, { goal: 1 }); openLevel(k, lv.i); const w = (lv.trial ? lv.no : lv.i) + '. ' + lv.n; showInfo(); const h = document.querySelector('#sheet h3').textContent; closeSheet(); if (document.querySelector('#gTitle').textContent !== w || h !== w || !(lv.trial || starsOf(k, lv.i)[0] || contBtn().includes('>' + w + '<'))) o.push(w + ' — ' + document.querySelector('#gTitle').textContent); } return [n, o]; });
+        ok(no[0] > 20 && !no[1].length, `${T}: номера уровней на месте (${no[0]}) ${no[1].slice(0, 3)}`);
+        // груз: в задании сказано, что его надо довезти
+        const load = await p.evaluate(() => { const o = []; let n = 0; for (const k in LEVELS) if (k !== 'trial') for (const lv of LEVELS[k]) if (lv.load && !lv.trailer) { n++; if (!/Довезти/.test(taskTxt(lv))) o.push(`${k} ${lv.i}: ${taskTxt(lv)}`); } return [n, o]; });
+        ok(load[0] > 130 && !load[1].length, `${T}: груз назван в задании (${load[0]}) ${load[1].slice(0, 3)}`);
+        const r = await p.evaluate(() => { skipSet('drive6', 60, true); renderSettings(); const b = document.querySelector('#sheet [data-act="reset"]'); b.click(); b.click(); return Object.keys(skipGet()).length; }); ok(r === 0, `${T}: «Сбросить звёзды» убирает и пропуски`);
       }
       await close(p, T);
     })));

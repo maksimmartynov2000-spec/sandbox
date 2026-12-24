@@ -37,7 +37,9 @@ const failsOf = () => store.get('fails', {})[failKey()] || 0;
 function addFail() {
   if (G.lv.endless) return;
   const f = store.get('fails', {}); f[failKey()] = (f[failKey()] || 0) + 1; store.set('fails', f);
-  if (f[failKey()] === HINT_AFTER && !G.resShown) toast('Открылась подсказка — кнопка «i» в мастерской', 3600);
+  if (G.resShown) return;
+  if (f[failKey()] === HINT_AFTER) toast('Открылась подсказка — кнопка «i» в мастерской', 3600);
+  else if (f[failKey()] === SKIP_AFTER && canSkip()) toast('Уровень можно пропустить — кнопка «i» в мастерской', 3600);
 }
 function clearFails() { const f = store.get('fails', {}); if (f[failKey()]) { delete f[failKey()]; store.set('fails', f); } }
 // бросили заезд на полпути (в «Водителе» застрявшая машинка сама не проигрывает) — тоже неудача
@@ -53,6 +55,20 @@ function hintParts() {
   const pads = lv.mode === 'drive' ? PADS.filter((p) => ids.some((t) => p.t.includes(t)) && (p.k !== 'pop' || lv.w === 2)) : [];
   return `<h4>Что пригодится</h4><div class="hintp">${ids.map((t) => `<span><canvas width="150" height="150" data-ico="${t}"></canvas>${PARTS[t].name}</span>`).join('')}</div>
     <p class="muted">Из этих деталей уровень проходится на три звезды${pads.length ? '. По дороге жмите: ' + pads.map((p) => `«${p.n}»`).join(', ') : ''}. Как их соединить — решать вам.</p>`;
+}
+// пропустить уровень: после SKIP_AFTER неудач подряд, если он ещё не пройден; экзамены — нельзя
+const canSkip = () => !G.lv.trial && !G.lv.endless && !isExam(G.lv.i) && !!LEVELS[G.wk][G.lv.i] && failsOf() >= SKIP_AFTER && !starsOf(G.wk, G.lv.i)[0] && !isSkip(G.wk, G.lv.i);
+function skipLevel() {
+  if (!G || !canSkip()) return;
+  const i = G.lv.i; skipSet(G.wk, i, true); closeSheet(); openLevel(G.wk, i + 1);
+  toast(`Уровень ${i} пропущен. Вернуться к нему можно из списка`, 3600);
+}
+// «Где не хватает звёзд»: каких именно на открытом уровне
+function lackTxt() {
+  const s = starsOf(G.wk, G.lv.i);
+  if (!s[0]) return 'Этот уровень вы пропустили: звёзд пока нет';
+  const no = [s[1] ? '' : `не больше ${G.lv.lim} деталей`, s[2] ? '' : 'звёздочка на трассе'].filter(Boolean);
+  return no.length ? (no.length > 1 ? 'Звёзды не взяты: ' : 'Звезда не взята: ') + no.join(' и ') : '';
 }
 function showHint() {
   sheet(`<h3>Подсказка</h3>${G.lv.hint ? `<p>${esc(G.lv.hint)}</p>` : ''}${hintParts()}<div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
@@ -151,7 +167,7 @@ function setPhase(ph) {
   const build = ph === 'build', from = build && G.phase === 'run' ? G.camR : null;
   G.phase = ph; G.vr = null;
   $('#game').dataset.phase = ph;
-  $('#gTitle').textContent = G.lv.endless ? `${G.lv.n} · ${WORLDS[G.lv.w - 1].name}` : `${G.lv.no || G.lv.i}. ${G.lv.n}`;
+  $('#gTitle').textContent = G.lv.endless ? `${G.lv.n} · ${WORLDS[G.lv.w - 1].name}` : `${lvNo(G.lv)}. ${G.lv.n}`;
   $('#gTask').textContent = partsLine();
   const tools = build
     ? `${G.lv.endless ? '' : '<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">' + ICO.eye + '</button>'}
@@ -349,6 +365,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'again') { quitRun(); runStart(); }
   else if (a === 'cp') { if (G.S && G.S.cp >= 0 && G.S.state !== 'win' && G.S.state !== 'won') { if (G.S.state === 'run') statRun(G.S, false); runStart(G.S.cp); } }
   else if (a === 'hint') showHint();
+  else if (a === 'skip') skipLevel();
   else if (a === 'build') { quitRun(); setPhase('build'); }
   else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; if (G.m.parts.length) seen.mv = 1; store.set('seen', seen); hideNote(); }
@@ -376,14 +393,14 @@ $('#gBack').addEventListener('click', () => {
 function showInfo() {
   const lv = G.lv;
   const rows = lv.endless ? [`<li>${ICO.road} Проехать как можно дальше</li>`] : lv.trial ? [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Без продолжения с флажков</li>`, `<li>${starSvg(true)} Быстрее ${lv.limT} с</li>`] : [`<li>${starSvg(true)} ${taskTxt(lv)}</li>`, `<li>${starSvg(true)} Не больше ${lv.lim} деталей (кабина не считается)</li>`, `<li>${starSvg(true)} Собрать звёздочку на трассе</li>`];
-  sheet(`<h3>${lv.endless ? '' : (lv.no || lv.i) + '. '}${esc(lv.n)}</h3>
+  sheet(`<h3>${lv.endless ? '' : lvNo(lv) + '. '}${esc(lv.n)}</h3>
     <p class="muted">${G.mode === 'auto' ? autoTxt(lv) : 'Водитель: «Газ» — вперёд, стрелка влево — назад, молния — ракеты.' + (lv.w === 2 ? ' У вентиляторов, крюков, шаров и лебёдки — свои кнопки: вентиляторы и винты работают, пока держите, «Сброс» отпускает один ящик, «Шары» лопают один шар, «Лебёдка» тянет к якорю, пока держите.' : lv.w === 3 ? ' У двигателей, крюков и лебёдки — свои кнопки: двигатели работают, пока держите и есть топливо, «Сброс» отпускает один ящик, «Лебёдка» тянет к якорю, пока держите. На Луне жёсткий удар разбивает машинку — нужна подвеска.' : lv.w === 4 ? ' «Серво» поворачивает стрелу или кузов, пока держите, отпустили — возвращает. «Сброс» отпускает ящик с крюка. Датчики работают сами: пока датчик сработал, включены серво и ракеты.' : lv.w === 5 ? ' «Магнит» — пока держите, магниты липнут к синей стали (заряд — от батарей), «Поршни» выдвигаются, пока держите, «Сброс» открывает клешню. Колёса, которые едут по потолку, крутите обратным мотором (нажмите на мотор ещё раз).' : '')}</p>
     <ul class="goals">${rows.join('')}</ul>
     ${lv.trial ? `<p class="muted">${lv.endless ? 'Время даётся на каждый участок, и чем дальше, тем его меньше.' : 'Проиграли — можно продолжить с последнего флажка. Часы при этом идут дальше.'} У флажка ракеты, баки и батареи снова полные.</p>` : ''}
-    ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${hintOpen() ? hintParts() : ''}
+    ${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${hintOpen() ? hintParts() : ''}${canSkip() ? '<button type="button" class="btn ghost sm" data-act="skip">Пропустить уровень</button>' : ''}
     <p class="muted">Поставленную деталь можно передвинуть: подержите на ней палец и ведите. Удачную машинку сохраните в «Гараж» — она встанет на любой уровень.</p>
     <h4>Детали</h4><ul class="plist">${G.parts.map((t) => `<li><b>${PARTS[t].name}.</b> ${PARTS[t].about}</li>`).join('')}</ul>
-    <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`);
+    <div class="sh-btns"><button type="button" class="btn" data-act="close">Понятно</button></div>`, (act) => { if (act === 'skip') skipLevel(); });
   $('#sheet').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
 }
 
@@ -519,7 +536,7 @@ function showResult() {
   const fresh = won ? saveStars(G.wk, G.lv.i, st) : [0, 0, 0];
   const gr = won && !(tl && S.cpFrom >= 0) ? ghostSave(G.wk, G.lv.i, S, G.m) : null;
   const best = starsOf(G.wk, G.lv.i);
-  if (won) clearFails(); else addFail();
+  if (won) { clearFails(); skipSet(G.wk, G.lv.i, false); } else addFail();
   statRun(S, won); if (won) statAdd({ lean: !tl && mCount(G.m) < G.lv.lim ? 1 : 0, rec: gr && gr.rec && gr.prev !== null ? 1 : 0, stub: tough ? 1 : 0 });
   const prize = rwResult(n0, achCheck());
   if (won && G.tut) tutEnd();
@@ -527,8 +544,8 @@ function showResult() {
   const row = (ok, txt) => `<li class="${ok ? 'ok' : 'no'}">${starSvg(ok)}<span>${txt}</span></li>`;
   const n = mCount(G.m);
   const hasNext = tl ? !!trialNext(G.lv) : !!LEVELS[G.wk][G.lv.i];
-  const three = [st.goal, st.budget, st.pick].filter(Boolean).length;
-  el.innerHTML = `<div class="rc res${won ? ' won' : ''}"><div class="rc-a">
+  const three = [st.goal, st.budget, st.pick].filter(Boolean).length, skip = !won && canSkip();
+  el.innerHTML = `<div class="rc res${won ? ' won' : ''}${skip ? ' can' : ''}"><div class="rc-a">
     ${won ? `<div class="r3" role="img" aria-label="Звёзд: ${three} из 3">${[0, 1, 2].map((k) => `<span class="${k < three ? 'on' : ''}" style="--d:${k}">${starSvg(k < three)}</span>`).join('')}</div>` : ''}
     <h3>${won ? (tl ? 'Испытание пройдено!' : three === 3 ? 'Отлично!' : 'Уровень пройден!') : esc(S.why)}</h3>${tip ? `
     <p class="tip">${tip}</p>` : ''}
@@ -538,7 +555,7 @@ function showResult() {
     ${three < 3 && fresh.some(Boolean) && best.every(Boolean) ? '<p class="muted">Все три звезды!</p>' : ''}
     ${prize}</div>
     <div class="rbtns"><button type="button" class="btn ghost" data-g="build">${ICO.wrench} Собрать</button><button type="button" class="btn ghost" data-g="again">${!won && tl ? 'Сначала' : 'Ещё раз'}</button>
-    ${!won && tl && S.cp >= 0 ? '<button type="button" class="btn" data-g="cp">С флажка</button>' : ''}${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : tl ? 'К списку' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div></div>`;
+    ${!won && tl && S.cp >= 0 ? '<button type="button" class="btn" data-g="cp">С флажка</button>' : ''}${won ? `<button type="button" class="btn" data-g="next">${hasNext ? 'Дальше' : tl ? 'К списку' : 'К мирам'}</button>` : hintOpen() ? '<button type="button" class="btn" data-g="hint">Подсказка</button>' : ''}</div>${skip ? '<button type="button" class="btn ghost sm rskip" data-g="skip">Пропустить уровень</button>' : ''}</div>`;
   el.hidden = false; drawRws(el);
   if (won) for (let k = 0; k < three; k++) setTimeout(() => { if (!el.hidden && G && G.S === S) sfx('pop' + (k + 1)); }, 180 + k * 220);
 }

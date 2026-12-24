@@ -52,22 +52,49 @@ function taskTxt(lv) {
 }
 
 let toastTm = 0;
+function toastOff() { clearTimeout(toastTm); const el = $('#toast'); el.hidden = true; el.classList.remove('on'); }
 function toast(text, ms) {
-  const el = $('#toast'); el.textContent = text; el.hidden = false;
+  const el = $('#toast'); el.textContent = text; el.hidden = false; toastPlace(el);
   requestAnimationFrame(() => el.classList.add('on'));
-  clearTimeout(toastTm); toastTm = setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 250); }, ms || 2000);
+  clearTimeout(toastTm); toastTm = setTimeout(() => { el.classList.remove('on'); toastTm = setTimeout(() => { el.hidden = true; }, 250); }, ms || 2000);
+}
+// Надпись не закрывает заголовки, вкладки и кнопки: сначала место под шапкой, потом внизу, потом — где свободно
+function toastPlace(el) {
+  const root = UI.sheet ? $('#sheet') : UI.view === 'game' ? $('#game') : $('#app'), H = window.innerHeight, W = window.innerWidth, cs = getComputedStyle(document.documentElement);
+  const safe = (k) => parseFloat(cs.getPropertyValue(k)) || 0, head = root.querySelector('.gbar, .hbar'), hb = head ? head.getBoundingClientRect().bottom : 0;
+  const all = [...root.querySelectorAll('button, a, input, h1, h2, h3, .hbar, .gbar, .pal, .gnote, .pcount, .seg, .gedit, .tabs')].map((q) => [q.getBoundingClientRect(), q.matches('h1, h2, h3, .hbar, .gbar, .pal, .gnote, .pcount, .seg, .seg button, .gedit, .tabs, .btn, .ib, .go, .pad') ? 6 : 1])
+    .filter(([r]) => r.width && r.height && r.bottom > 0 && r.top < H);   // карточка списка — не беда, заголовок и кнопка важнее
+  // надпись посередине полосы a…b; сколько всего она при этом закрывает
+  const put = (a, b) => {
+    el.style.maxWidth = b - a < W ? b - a - 16 + 'px' : ''; el.style.left = (a + b) / 2 + 'px';
+    const h = el.offsetHeight, w = el.offsetWidth, x0 = (a + b - w) / 2 - 4, x1 = x0 + w + 8, busy = all.filter(([r]) => r.right > x0 && r.left < x1).map(([r, k]) => [r.top - 4, r.bottom + 4, k]);
+    const lo = Math.max(hb, safe('--sat')) + 8, hi = H - h - 14 - safe('--sab'), over = (y) => busy.reduce((a, [p, q, k]) => a + k * Math.max(0, Math.min(q, y + h) - Math.max(p, y)), 0);
+    const list = [lo, hi]; for (let y = lo + 8; y < hi; y += 8) list.push(y);
+    let best = lo, bo = Infinity; for (const y of list) { const o = over(y); if (o < bo) { bo = o; best = y; } if (!o) break; }
+    el.style.top = Math.round(Math.max(0, best)) + 'px'; return bo;
+  };
+  const nt = $('#gNote'), side = UI.view === 'game' && !UI.sheet && !nt.hidden ? nt.getBoundingClientRect().left : 0;
+  if (put(0, W) && side > W * 0.4) put($('#pal').getBoundingClientRect().right, side);   // телефон боком, справа — подсказка: место слева от неё
 }
 function sheet(html, onClick) {
   const sh = $('#sheet'), veil = $('#veil');
-  sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true;
+  clearTimeout(shOut); sh.classList.remove('out'); veil.classList.remove('out');
+  sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true; sh.scrollTop = 0;
   sh.onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'close') closeSheet(); else if (onClick) onClick(b.dataset.act, b); };
   veil.onclick = closeSheet;
 }
-function closeSheet() { $('#sheet').hidden = true; $('#veil').hidden = true; UI.sheet = false; }
+// окно закрывается сразу (касания уже проходят к экрану под ним), а гаснет ещё 0,16 с
+let shOut = 0;
+function closeSheet() {
+  const sh = $('#sheet'), veil = $('#veil'), was = UI.sheet; UI.sheet = false; clearTimeout(shOut);
+  const end = () => { sh.hidden = veil.hidden = true; sh.classList.remove('out'); veil.classList.remove('out'); };
+  if (!was || !moves()) { end(); return; }
+  sh.classList.add('out'); veil.classList.add('out'); shOut = setTimeout(end, 160);
+}
 
 // ---------- экраны меню ----------
 function show(view) {
-  if (UI.view !== view) { clearTimeout(toastTm); $('#toast').hidden = true; $('#toast').classList.remove('on'); }   // надпись прошлого экрана на новый не едет
+  if (UI.view !== view) toastOff();   // надпись прошлого экрана на новый не едет
   UI.view = view;
   const game = view === 'game';
   $('#game').hidden = !game; $('#app').hidden = game;

@@ -46,18 +46,22 @@ function splashFrame(t) {
   // физика: с SP_GO — в реальном времени
   const want = Math.min(Math.max(0, t - SP_GO), SPLASH_RUN);
   let k = 0;
-  while (P.simT + DT <= want && (k < 40 || P.reduce)) { simStep(S, P.ctl(S)); P.simT += DT; k++; }
+  while (P.simT + DT <= want && (k < 40 || P.reduce)) { tweenMark(S); simStep(S, P.ctl(S)); P.simT += DT; k++; }
   if (k >= 40 && !P.reduce) P.simT = want;
+  tweenDraw(S, P.reduce ? 1 : (want - P.simT) / DT, () => splashPaint(t, w, h, dpr));   // тела — между шагами расчёта
+}
+function splashPaint(t, w, h, dpr) {
+  const P = SP, S = P.S, dt = clamp(t - (P.last || 0), 0, 0.1) * 60; P.last = t;
   // камера: сначала на мастерской, потом за машинкой
   const s = Math.min(w / (w > h ? 14 : 6.4), h / 5.2);
   const c0 = { x: S.X0 + (P.box.x0 + P.box.x1) / 2 + (w > h ? 1.2 : 0.2), y: S.Y0 + (P.box.y0 + P.box.y1) / 2 };
   let tx = c0.x, ty = c0.y;
   if (t > SP_GO) { const p = S.cabPos(); tx = Math.max(c0.x, p.x + (w > h ? 2.2 : 1.2)); ty = p.y + P.dy; }  // P.dy — середина машинки относительно кабины
   if (!P.cam || P.reduce) P.cam = { x: tx, y: ty };
-  P.cam.x += (tx - P.cam.x) * 0.08; P.cam.y += (ty - P.cam.y) * 0.06;
+  P.cam.x += (tx - P.cam.x) * (1 - Math.pow(0.92, dt)); P.cam.y += (ty - P.cam.y) * (1 - Math.pow(0.94, dt));
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: h * 0.5 + P.cam.y * s };  // машинка — посередине полотна
-  const c = cv.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = P.cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const base = cam.oy - 0.5 * s;
   skyFill(c, w, h, true); drawHills(c, cam, w, h, base);
   c.setTransform(s * dpr, 0, 0, -s * dpr, cam.ox * dpr, cam.oy * dpr);

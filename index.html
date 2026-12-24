@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·5259a23b">
-<meta name="app-version" content="25">
+<meta name="app-build" content="2026-12-24·4c60be46">
+<meta name="app-version" content="26">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
@@ -290,7 +290,7 @@ svg .f { fill: currentColor; stroke: none; }
 .plist li { margin: 4px 0; }
 
 .toast {
-  position: fixed; left: 50%; top: calc(64px + var(--sat)); transform: translate(-50%, -8px); z-index: 60;
+  position: fixed; left: 50%; top: calc(64px + var(--sat)); transform: translate(-50%, -8px); z-index: 60;   /* место выбирает toastPlace */
   width: max-content; max-width: min(520px, calc(100% - 32px)); padding: 10px 18px; border-radius: 14px;
   background: var(--text); color: var(--bg); font-size: 15px; line-height: 1.35; text-align: center;
   opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
@@ -319,8 +319,13 @@ svg .f { fill: currentColor; stroke: none; }
   overflow: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .pal::-webkit-scrollbar { display: none; }
+/* лента уходит за край — край растворяется: дальше есть ещё детали */
+.pal { --dir: 90deg; }
+.pal.more1 { -webkit-mask-image: linear-gradient(var(--dir), #000 calc(100% - 34px), rgba(0, 0, 0, .25)); mask-image: linear-gradient(var(--dir), #000 calc(100% - 34px), rgba(0, 0, 0, .25)); }
+.pal.more0 { -webkit-mask-image: linear-gradient(var(--dir), rgba(0, 0, 0, .25), #000 34px); mask-image: linear-gradient(var(--dir), rgba(0, 0, 0, .25), #000 34px); }
+.pal.more0.more1 { -webkit-mask-image: linear-gradient(var(--dir), rgba(0, 0, 0, .25), #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, .25)); mask-image: linear-gradient(var(--dir), rgba(0, 0, 0, .25), #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, .25)); }
 .pi {
-  flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   width: 72px; min-height: 70px; padding: 4px 2px; border: 0; border-radius: 14px; background: transparent;
 }
 .pi canvas { width: 46px; height: 46px; }
@@ -366,6 +371,17 @@ svg .f { fill: currentColor; stroke: none; }
 .pad.servo { background: #4A5A6E; color: #fff; }
 .pad.gp svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: scale(.93); filter: brightness(.9); }
+/* запас на кнопке: кольцо — сколько осталось или насколько зарядилось, число — сколько штук; пусто — кнопка бледнеет */
+.pad.gp { position: relative; transition: opacity .2s; }
+.pad.gp > u { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--ring, var(--go)) calc(var(--q, 1) * 360deg), rgba(0, 0, 0, .18) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); }
+.pad.gp > i { position: absolute; right: -4px; top: -4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--card); color: var(--text); font: 700 15px/24px ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.pad.gad, .pad.jet, .pad.drop, .pad.pop { --ring: currentColor; }
+.pad.gp.low { opacity: .55; }
+/* звёздочка трассы в шапке: взяли — загорается */
+.gstar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 44px; flex: none; }
+.gstar .st { width: 26px; height: 26px; }
+.gfly { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none; will-change: transform; }
+.gfly .st { width: 44px; height: 44px; display: block; stroke: var(--gold-edge); stroke-width: 1; }
 .autolbl { margin: 0 auto; padding: 8px 16px; border-radius: 20px; background: var(--glass); font-size: 15px; color: var(--muted); }
 .gnote {
   position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(64px + var(--sat));
@@ -422,6 +438,20 @@ svg .f { fill: currentColor; stroke: none; }
   .r3 { height: 60px; }
   .r3 .st { width: 50px; height: 50px; } .r3 span:nth-child(2) .st { width: 60px; height: 60px; }
 }
+/* ---------- переходы: экран, окно, итог проступают за 0,2 с; нажимать можно сразу ---------- */
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-up { from { opacity: 0; translate: 0 18px; } }
+@keyframes in-pop { from { opacity: 0; scale: .94; } }
+@keyframes gst { 40% { scale: 1.5; } }
+#app:not([hidden]), #game:not([hidden]) { animation: in-fade .22s ease-out; }
+.veil:not([hidden]), .gres:not([hidden]) { animation: in-fade .2s ease-out; }
+.sheet:not([hidden]) { animation: in-up .24s cubic-bezier(.2, .8, .3, 1); }
+.gres:not([hidden]) > .rc { animation: in-pop .26s cubic-bezier(.2, .9, .3, 1.15); }
+.gnote:not([hidden]) { animation: in-fade .2s ease-out; }
+.gstar.on .st { animation: gst .35s ease-out; }
+.sheet, .veil { transition: opacity .15s ease-in; }
+.sheet.out, .veil.out { opacity: 0; pointer-events: none; }
+html.notrans * { animation: none !important; transition: none !important; }
 #gPause .rbtns { flex-wrap: nowrap; }
 #gPause .rbtns .btn { padding: 10px 8px; font-size: 16px; white-space: nowrap; }
 #gPause .btn[aria-pressed="false"] { color: var(--muted); }
@@ -429,11 +459,13 @@ svg .f { fill: currentColor; stroke: none; }
 /* палитра: в альбомной ориентации — колонка слева, в книжной — лента снизу */
 @media (orientation: landscape) {
   .pal { flex-direction: column; left: 0; top: calc(57px + var(--sat)); bottom: 0; width: calc(84px + var(--sal)); padding: 6px 6px calc(6px + var(--sab)) calc(6px + var(--sal)); border-right: 1px solid var(--line); }
-  .pi { width: 72px; }
+  .pi { width: 72px; height: var(--pi, 70px); min-height: 0; }
+  .pal { --dir: 180deg; }
   #game[data-phase="build"] .gnote { left: calc(50% + 42px + var(--sal) / 2); width: min(520px, calc(100% - 108px - var(--sal) - var(--sar))); }
   #game[data-phase="build"] .gfoot { flex-direction: column; align-items: flex-end; gap: 10px; }
 }
 @media (orientation: portrait) {
+  .pi { width: var(--pi, 72px); }
   .pal { left: 0; right: 0; bottom: 0; padding: 6px calc(8px + var(--sar)) calc(6px + var(--sab)) calc(8px + var(--sal)); border-top: 1px solid var(--line); }
   #game[data-phase="build"] .gfoot { bottom: calc(90px + var(--sab)); padding-bottom: 12px; }
 }
@@ -446,8 +478,16 @@ svg .f { fill: currentColor; stroke: none; }
   .gnote { top: calc(88px + var(--sat)); }
 }
 @media (orientation: portrait) and (max-width: 380px) { .gtitle b { font-size: 15px; } }
+/* невысокий телефон стоя: подсказка плотнее, сетке больше места */
+@media (max-height: 720px) and (orientation: portrait) { .gnote { padding: 10px 14px; font-size: 15px; line-height: 1.3; } .gnote p { margin-bottom: 5px; } }
+/* телефон боком: подсказка справа от сетки, над «Пуском», а не на сетке */
+@media (max-height: 499px) and (orientation: landscape) {
+  #game[data-phase="build"] .gnote { left: auto; right: calc(10px + var(--sar)); transform: none; width: 290px; top: calc(61px + var(--sat)); max-height: calc(100dvh - 61px - var(--sat) - 80px - var(--sab)); overflow: auto; padding: 10px 12px; font-size: 15px; line-height: 1.32; }
+  #game.noted[data-phase="build"] .pcount { visibility: hidden; }   /* счётчик — под подсказкой, пока её не закрыли */
+}
 @media (max-height: 430px) {
-  .pi { min-height: 62px; }
+  .pi { min-height: 0; }
+  .pi span { line-height: 1.05; }
   .pi canvas { width: 38px; height: 38px; }
   .pad { width: 66px; height: 66px; }
   .pad.gas { width: 80px; height: 80px; }
@@ -455,7 +495,7 @@ svg .f { fill: currentColor; stroke: none; }
   .gads { gap: 8px; }
   .go { height: 54px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .tut, .r3 .on .st { animation: none !important; } .tut { box-shadow: 0 0 0 4px var(--go); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .tut, .r3 .on .st, #app, #game, .veil, .sheet, .gres, .gres > .rc, .gnote, .gstar .st { animation: none !important; } .tut { box-shadow: 0 0 0 4px var(--go); } }
 
 /* ---------- заставка ---------- */
 #splash {
@@ -467,7 +507,8 @@ svg .f { fill: currentColor; stroke: none; }
 }
 #splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
 .sp-in { width: 100%; display: flex; flex-direction: column; align-items: center; }
-#spCv { display: block; width: 100%; height: min(52vh, 440px, 70vw); height: min(52dvh, 440px, 70vw); }
+/* края картинки растворяются в фоне: на компьютере верх раньше был обрезан ровной линией */
+#spCv { -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 84%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 84%, transparent); display: block; width: 100%; height: min(52vh, 440px, 70vw); height: min(52dvh, 440px, 70vw); }
 .sp-title { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; font-size: 44px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em;
   margin-top: 10px; white-space: nowrap; opacity: 0; animation: sp-in .8s ease-out 7.4s forwards; }
 .sp-sub { font-size: 17px; font-weight: 500; color: var(--muted); margin-top: 4px; white-space: nowrap; opacity: 0; animation: sp-in .8s ease-out 7.9s forwards; }
@@ -2533,6 +2574,7 @@ function simCreate(lv, m, mode, opt) {
     const [i, j] = unkey(k);
     const sv = m.parts.find((q) => q.t === 'servo' && nkey(q.p[0], q.p[1]) === k);
     if (!sv) { for (let n = 1; n < bs.length; n++) world.createJoint(pl.RevoluteJoint({ collideConnected: false }, bs[0], bs[n], W(i, j))); continue; }
+    if (!bs.length) continue;   // серво в узле, где держаться не за что (конец пружины, пустое место): просто не работает
     const A = bs.includes(cabBody) ? cabBody : bs[0], sg = sv.d ? -1 : 1, joints = [];
     for (const B of bs) if (B !== A) joints.push(world.createJoint(pl.RevoluteJoint({ collideConnected: false, enableLimit: true, lowerAngle: sg > 0 ? -0.02 : -PHYS.servoA, upperAngle: sg > 0 ? PHYS.servoA : 0.02, enableMotor: true, maxMotorTorque: PHYS.servoT, motorSpeed: 0 }, A, B, W(i, j))));
     S.servos.push({ q: sv, sg, joints, host: A, lp: A.getLocalPoint(W(i, j)), on: false });
@@ -3676,6 +3718,7 @@ const BIGL = mkM([2, 0], 'b 0 0 2 0; b 3 0 4 0; W 0 0; W 4 0; m 0 0; m 4 0');
 const ART3 = mkM([3, 0], 'b 0 0 2 0; b 2 0 4 0; w 0 0; w 2 0; w 4 0; m 0 0; m 2 0; m 4 0; h 2 0');
 const PLATE = mkM([1, 0], 'b 0 0 1 0; p 2 0; W 0 0; W 3 0; m 0 0; m 3 0');
 const ARTB = mkM([4, 0], 'b 0 0 3 0; b 3 0 6 0; W 0 0; W 3 0; W 6 0; m 0 0; m 6 0; h 3 0');
+const ARTB2 = mkM([4, 0], 'b 1 1 3 0; b 3 0 6 0; W 1 1; W 3 0; W 6 0; m 1 1; m 6 0; h 3 0');       // то же, но короче и с поднятым хвостом: не цепляется на кочках
 // с 26-го уровня: ящик в коробке из пластины и двух стоек, большие колёса с гирями, ракеты вверх
 const BIGS = 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0';
 const BOX = mkM([1, 0], 'b 0 0 1 0; p 2 0; b 2 1 2 2; b 3 1 3 2; W 0 0; W 3 0; m 0 0; m 3 0');
@@ -3806,7 +3849,7 @@ L('drive', { n: 'Перевал', tr: [['f', 6], ['h', 10, 3], ['f', 3], ['h', 1
   hint: 'Последний холм слишком крутой для колёс. Ракета вперёд, поставленная пониже, затащит: жмите молнию на подъёме.',
   ref: { m: RLOW1, gad: [[42, 52]] }, bad: [B(CAR), B(BIG), B(BIGL)],
   was: { tr: [['f', 6], ['h', 10, 3], ['f', 3], ['h', 12, 4.5], ['f', 3], ['h', 10, 3], ['f', 6]], ref: { m: BIG } } });
-L('drive', { n: 'Качели', tr: [['f', 6], ['v', 12, 4], ['f', 2], ['w', 1.2], ['f', 4], ['v', 12, 4], ['f', 6]], lim: 6, star: [18, 1.4], ref: { m: BIG }, bad: [B(CAR)] });
+L('drive', { n: 'Качели', tr: [['f', 6], ['v', 12, 4], ['f', 2], ['w', 1.2], ['f', 4], ['v', 12, 4], ['f', 6]], lim: 6, star: [18, 1.4], ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 1 3 0; W 0 0; W 3 0; m 0 0; m 3 0') }, was: { ref: { m: BIG } }, bad: [B(CAR)] });
 L('drive', { n: 'Мишень на холме', task: 'target', target: 37, tr: [['f', 8], ['b', 8, 0.72, 3], ['f', 4], ['h', 10, 2.5], ['f', 12]], lim: 6, star: [28, 1.8], ref: { m: BIG }, bad: [B(CAR)] });
 L('drive', { n: 'Два трамплина', tr: [['f', 6], ['r', 6, 1.6], ['g', 6, -1.6], ['f', 10], ['r', 6, 2], ['g', 10, -2], ['f', 12]], lim: 7, star: [51, 3.8],
   hint: 'Вторая яма шире первой — на колёсах не долететь.', ref: { m: WINGB }, bad: [B(CAR), B(BIG), B(BIGL)],
@@ -3828,7 +3871,7 @@ L('drive', { n: 'Долгий спуск', tr: [['f', 4], ['s', 20, -6], ['f', 4
 L('drive', { n: 'Гиря и обрыв', tr: [['f', 8], ['w', -4.5], ['f', 10], ['w', -6], ['f', 10], ['w', 1.2], ['f', 8]], lim: 8, star: [34, 5.7],
   hint: 'Внизу машинка кувыркается. Гиря пониже сделает её устойчивее.', ref: { m: HEAVY }, bad: [B(CAR), B(BIG)],
   was: { tr: [['f', 8], ['w', -3], ['f', 8], ['w', -4.5], ['f', 10]], ref: { m: HEAVY } } });
-L('drive', { n: 'Змейка', tr: [['f', 6], ['b', 12, 1, 4], ['f', 3], ['w', 0.8], ['f', 3], ['w', 0.8], ['f', 3], ['b', 10, 1, 3], ['f', 6], ['w', 1.4], ['f', 4], ['f', 4]], lim: 9, star: [30, 2], W: 9, cab: [4, 1], ref: { m: ARTB }, bad: [B(CAR), B(BIG)] });
+L('drive', { n: 'Змейка', tr: [['f', 6], ['b', 12, 1, 4], ['f', 3], ['w', 0.8], ['f', 3], ['w', 0.8], ['f', 3], ['b', 10, 1, 3], ['f', 6], ['w', 1.4], ['f', 4], ['f', 4]], lim: 9, star: [30, 2], W: 9, cab: [4, 1], ref: { m: ARTB2 }, bad: [B(CAR), B(BIG)] });
 L('drive', { n: 'Полоса препятствий', tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['r', 5, 1.4], ['g', 9, -1.4], ['f', 6], ['h', 10, 2.5], ['f', 6]], lim: 7, star: [41.5, 3.1], ref: { m: WINGB }, bad: [B(CAR), B(BIG), B(BIGL)],
   was: { tr: [['f', 6], ['b', 10, 0.6, 3], ['f', 4], ['r', 5, 1.4], ['g', 6, -1.4], ['f', 4], ['h', 10, 2.5], ['f', 6]], ref: { m: BIG } } });
 L('drive', { n: 'Стена', tr: [['f', 10], ['w', 3], ['f', 10]], lim: 10, star: [20, 4.2],
@@ -3941,7 +3984,7 @@ L('auto', { n: 'Тёрка', tr: [['f', 4], ['b', 16, 0.8, 7], ['f', 8]], lim: 8
 L('auto', { n: 'Волны', tr: [['f', 4], ['h', 8, 1.6], ['h', 8, 2.2], ['h', 8, 1.6], ['v', 8, 1.5], ['f', 8]], lim: 8, star: [44, 1.6], ref: { m: BIG } });
 L('auto', { n: 'Бугры', tr: [['f', 4], ['b', 24, 0.9, 6], ['f', 8]], lim: 8, star: [28, 1.6], ref: { m: BIG } });
 L('auto', { n: 'Гибкая спина', tr: [['f', 4], ['b', 18, 1.3, 4], ['f', 6]], lim: 9, star: [25, 1.8], parts: ['beam', 'wheel', 'motor', 'hinge'], W: 9, cab: [4, 1],
-  hint: 'Только маленькие колёса. Длинная машинка с шарниром посередине гнётся по кочкам и не застревает.', ref: { m: ART3 } });
+  hint: 'Только маленькие колёса. Длинная машинка с шарниром посередине гнётся по кочкам и не застревает.', ref: { m: mkM([3, 0], 'b 0 0 2 0; b 2 0 4 0; w 0 0; w 2 0; w 4 0; m 0 0; m 4 0; h 2 0') } });
 L('auto', { n: 'Гребни', tr: [['f', 6], ['r', 3, 1.2], ['r', 3, -1.2], ['f', 3], ['r', 3, 1.5], ['r', 3, -1.5], ['f', 3], ['r', 3, 1.8], ['r', 3, -1.8], ['f', 8]], lim: 8, star: [32, 1.6], ref: { m: CAR } });
 L('auto', { n: 'Лестница', tr: [['f', 6], ['w', 0.7], ['f', 2.5], ['w', 0.7], ['f', 2.5], ['w', 0.7], ['f', 2.5], ['w', 0.7], ['f', 2.5], ['w', 0.7], ['f', 8]], lim: 8, star: [30, 1.2], ref: { m: BIG } });
 L('auto', { n: 'Ракета сама', tr: [['f', 10], ['w', 2.5], ['f', 10]], lim: 8, star: [30, 1], zone: [15, 17],
@@ -3963,7 +4006,7 @@ L('auto', { n: 'Ящик через яму', task: 'cargo', cargo: [2], tr: [['f
 L('auto', { n: 'Крыло', tr: [['f', 6], ['r', 6, 1.6], ['g', 10, -1.6], ['f', 10]], lim: 8, star: [28, 2.5],
   hint: 'На скорости крыло тянет машинку вверх, и после трамплина она летит дальше.', ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; W 0 0; W 3 0; m 0 0; m 3 0; k 1 1') } });
 L('auto', { n: 'Дальний полёт', tr: [['f', 6], ['r', 6, 1.6], ['g', 15, -1.6], ['f', 10]], lim: 10, star: [32, 3], zone: [15, 22], ref: { m: mkM([1, 0], 'b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; m 3 0; o 1 1; o 2 1; o 0 0') } });
-L('auto', { n: 'Экзамен', tr: [['f', 6], ['b', 12, 0.6, 4], ['f', 4], ['w', -1.5], ['f', 6], ['r', 6, 1.6], ['g', 6, -1.6], ['f', 5], ['w', 1.2], ['f', 4], ['h', 10, 2.5], ['f', 6]], lim: 10, star: [48, 2.5], ref: { m: BIG } });
+L('auto', { n: 'Экзамен', tr: [['f', 6], ['b', 12, 0.6, 4], ['f', 4], ['w', -1.5], ['f', 6], ['r', 6, 1.6], ['g', 6, -1.6], ['f', 5], ['w', 1.2], ['f', 4], ['h', 10, 2.5], ['f', 6]], lim: 10, star: [48, 2.5], ref: { m: mkM([1, 0], BIGS + '; b 1 1 2 1') } });
 
 // --- Автопилот 26–50 ---
 L('auto', { n: 'Американские горки', tr: [['f', 6], ['h', 10, 2], ['h', 12, 3], ['h', 14, 6], ['f', 8]], lim: 6, star: [30, 1.9],
@@ -3989,7 +4032,7 @@ L('auto', { n: 'Ящик по ступенькам', task: 'cargo', cargo: [2], 
 L('auto', { n: 'Ящик с горы', task: 'cargo', cargo: [2], tr: [['f', 4], ['s', 10, 2.5], ['f', 4], ['s', 16, -4], ['f', 8]], lim: 9, star: [36, 1.6], ref: { m: BOX } });
 L('auto', { n: 'Ящик по кочкам', task: 'cargo', cargo: [2], tr: [['f', 6], ['b', 16, 0.6, 5], ['f', 8]], lim: 9, star: [20, 1.7], ref: { m: BOX } });
 L('auto', { n: 'Два ящика', task: 'cargo', cargo: [1, 2], tr: [['f', 6], ['h', 10, 1.5], ['f', 6], ['h', 10, 1.5], ['f', 6]], lim: 9, star: [25, 1.9], ref: { m: BOX2 } });
-L('auto', { n: 'Змейка', tr: [['f', 6], ['b', 12, 1, 4], ['f', 3], ['w', 0.8], ['f', 3], ['w', 0.8], ['f', 3], ['b', 10, 1, 3], ['f', 6], ['w', 1.4], ['f', 4], ['f', 4]], lim: 9, star: [30, 2], W: 9, cab: [4, 1], ref: { m: ARTB }, bad: [B(CAR), B(BIG)] });
+L('auto', { n: 'Змейка', tr: [['f', 6], ['b', 12, 1, 4], ['f', 3], ['w', 0.8], ['f', 3], ['w', 0.8], ['f', 3], ['b', 10, 1, 3], ['f', 6], ['w', 1.4], ['f', 4], ['f', 4]], lim: 9, star: [30, 2], W: 9, cab: [4, 1], ref: { m: ARTB2 }, bad: [B(CAR), B(BIG)] });
 L('auto', { n: 'Обрыв и прыжок', tr: [['f', 8], ['w', -3], ['f', 6], ['r', 6, 1.5], ['g', 6, -1.5], ['f', 10]], lim: 8, star: [40, 1.5],
   hint: 'Гиря внизу машинки — и она приземляется на колёса, а не на крышу.', ref: { m: HEAVY } });
 L('auto', { n: 'Гиря на спуске', tr: [['f', 8], ['w', -4.5], ['f', 10], ['w', -6], ['f', 10], ['w', 1.2], ['f', 8]], lim: 8, star: [34, 5.7], ref: { m: HEAVY }, bad: [B(CAR), B(BIG)] });
@@ -4166,13 +4209,13 @@ L('drive2', { n: 'Стена в пещере', tr: [['f', 16], ['c', 10, 3, 2.4]
 L('drive2', { n: 'Спуск с зонтом', task: 'cargo', load: 'glass', cargo: [2], tr: [['f', 14], ['w', -4], ['f', 18], ['w', -4], ['f', 18], ['h', 8, 1], ['f', 10], ['w', -4], ['f', 18], ['w', -4], ['f', 20]], hint: 'Четыре обрыва подряд, а в кузове — стекло. Без зонта оно разобьётся.', star: [50, 2.2], lim: 9, ref: { m: M2.BOXUS }, bad: [B(M2.BOXGS)] });
 L('drive2', { n: 'Посылка за стеной', task: 'drop', basket: 75.5, tr: [['f', 18], ['x', 2], ['f', 14], ['h', 8, 1], ['f', 20], ['w', -1.5], ['f', 20], ['h', 8, 1], ['f', 14]], hint: 'Сначала пробейте доски, потом сбросьте ящик в корзину под уступом.', star: [30, 1.5], lim: 10, ref: { m: M2.HEAVYH, drop: [68] }, bad: [{ m: M2.HOOK, drop: [68] }] });
 L('drive2', { n: 'Бомбардировщик', task: 'target', target: [53.5, 72.5], cab: [2, 1], tr: [['f', 10], ['h', 10, 1.2], ['f', 20], ['w', 4], ['f', 3], ['w', -4], ['f', 16], ['w', 4], ['f', 3], ['w', -4], ['f', 14], ['h', 8, 1], ['f', 6]], hint: 'Две мишени на двух скалах. Первую сбейте ящиком сверху, вторую — вторым ящиком или самой машинкой.', star: [40, 1.9], lim: 17, ref: { m: M2.PROPH2X, fan: [[30, 90]], drop: [50, 68] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }] });
-L('drive2', { n: 'Доски и ящики', tr: [['f', 16], ['y', 3], ['f', 10], ['x', 2], ['f', 14], ['y', 4], ['f', 8], ['h', 8, 1], ['f', 12], ['x', 2.2], ['f', 10], ['y', 3], ['f', 6], ['y', 2], ['f', 14], ['h', 8, 1], ['f', 14]], hint: 'Доски, ящики и снова доски. Тяжёлой машинке всё нипочём.', star: [60, 2.8], lim: 8, ref: { m: M2.HEAVY }, bad: [B(M2.CAR), { m: M2.CARF, fan: [[0, 999]] }] });
+L('drive2', { n: 'Доски и ящики', tr: [['f', 16], ['y', 3], ['f', 10], ['x', 2], ['f', 14], ['y', 4], ['f', 8], ['h', 8, 1], ['f', 12], ['x', 2.2], ['f', 10], ['y', 3], ['f', 6], ['y', 2], ['f', 14], ['h', 8, 1], ['f', 14]], hint: 'Доски, ящики и снова доски. Тяжёлой машинке всё нипочём.', star: [60, 2.8], lim: 8, ref: { m: mkM([2, 0], 'b 1 0 2 0; b 3 0 4 0; W 1 0; W 4 0; m 1 0; m 4 0; g 2 0; g 3 0') }, was: { ref: { m: M2.HEAVY } }, bad: [B(M2.CAR), { m: M2.CARF, fan: [[0, 999]] }] });
 L('drive2', { n: 'Перевал', tr: [['f', 10], ['w', 3.5], ['f', 16], ['b', 10, 0.4, 3], ['f', 8], ['w', 3], ['f', 14], ['w', 3.5], ['f', 10], ['w', -3], ['f', 10], ['h', 8, 1], ['f', 8], ['w', -3], ['f', 8], ['w', -3], ['f', 16]], hint: 'Три скалы вверх и три вниз. Винты включайте у самой скалы, наверху отпускайте.', star: [50, 1], lim: 9, ref: { m: M2.PROP2F, fan: [[18, 24], [52, 58], [66, 72]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.BIG)] });
 L('drive2', { n: 'Экзамен второго мира', tr: [['f', 16], ['x', 2, 20], ['f', 8], ['~', 20, -11], ['f', 6], ['i', 12, 2.5], ['f', 6], ['c', 8, 3.4, 2.8], ['c', 8, 2.8, 2.8], ['y', 3], ['c', 8, 2.8, 3.4], ['f', 8], ['x', 2.2, 20], ['~', 16, -11], ['f', 6], ['h', 8, 1], ['f', 12]], hint: 'Всё сразу: доски, встречный ветер, ледяная горка, пещера с ящиками. Соберите машинку, которой это под силу.', star: [70, 1.5], lim: 9, ref: { m: M2.HEAVYF, fan: [[0, 999]] }, bad: [B(M2.HEAVY), { m: M2.CARF2, fan: [[0, 999]] }, B(M2.BIG)] });
 // ——— Водитель 26–50: тонкий лёд, порывы ветра, ворота и кнопка, глубокий снег; 50 — экзамен ———
 L('drive2', { n: 'Тонкий лёд', tr: [['f', 10], ['h', 8, 1], ['f', 8], ['k', 10, 5], ['f', 12], ['b', 10, 0.4, 3], ['f', 8], ['k', 12, 5], ['f', 14], ['h', 8, 1], ['f', 8]], hint: 'Лёд над пропастью тонкий: тяжёлая машинка его проломит. Чем легче машинка, тем лучше.', star: [60, 1.2], lim: 6, ref: { m: M2.CAR }, bad: [B(M2.BIG), B(M2.HEAVY)] });
 L('drive2', { n: 'Груз по льду', task: 'cargo', cargo: [2], tr: [['f', 12], ['b', 8, 0.3, 2], ['f', 8], ['k', 10, 5.2], ['f', 10], ['h', 8, 1], ['f', 8], ['k', 12, 5.2], ['f', 12], ['b', 8, 0.3, 2], ['f', 10]], hint: 'Ящик тоже давит на лёд. Повезите его на лёгкой машинке с маленькими колёсами.', star: [50, 1], lim: 8, ref: { m: M2.BOXGS }, bad: [B(M2.BOXG)] });
-L('drive2', { n: 'Шары облегчают', tr: [['f', 12], ['w', 1.2], ['f', 6], ['w', 1.2], ['f', 8], ['k', 12, 4.6], ['f', 10], ['w', 1.2], ['f', 6], ['w', 1.2], ['f', 8], ['k', 14, 4.6], ['f', 14]], hint: 'Ступенькам нужны большие колёса, но тяжёлая машинка проломит лёд. Шары сделают её легче.', star: [40, 3.9], lim: 8, ref: { m: M2.BIGB2 }, bad: [B(M2.BIG), B(M2.CAR)] });
+L('drive2', { n: 'Шары облегчают', tr: [['f', 12], ['w', 1.2], ['f', 6], ['w', 1.2], ['f', 8], ['k', 12, 4.6], ['f', 10], ['w', 1.2], ['f', 6], ['w', 1.2], ['f', 8], ['k', 14, 4.6], ['f', 14]], hint: 'Ступенькам нужны большие колёса, но тяжёлая машинка проломит лёд. Шары сделают её легче.', star: [40, 3.9], lim: 8, ref: { m: mkM([1, 1], 'b 0 1 1 1; b 2 1 4 2; W 0 1; W 4 2; m 0 1; m 4 2; o 0 1; o 2 1') }, was: { ref: { m: M2.BIGB2 } }, bad: [B(M2.BIG), B(M2.CAR)] });
 L('drive2', { n: 'Ледяная переправа', tr: [['f', 10], ['k', 8, 5], ['f', 6], ['i', 12, 2.5], ['f', 6], ['c', 10, 2.2, 1.7], ['k', 8, 5], ['c', 8, 1.7, 1.7], ['f', 6], ['i', 12, 2.5], ['k', 10, 5], ['f', 14]], hint: 'Лёгкая машинка не проломит лёд, но в горку забуксует. Поможет вентилятор — пониже: впереди пещера.', star: [50, 1], lim: 7, ref: { m: M2.CARLF, fan: [[0, 999]] }, bad: [{ m: M2.CARF, fan: [[0, 999]] }, B(M2.CAR), { m: M2.BIGF, fan: [[0, 999]] }] });
 L('drive2', { n: 'Перелёт', tr: [['f', 14], ['h', 8, 1], ['f', 8], ['k', 24, 0.5], ['f', 12], ['b', 10, 0.4, 3], ['f', 6], ['k', 20, 0.5], ['f', 16]], hint: 'Этот лёд не выдержит никого. Перелетите его на винтах: держите голубую кнопку над пропастью.', star: [40, 2.7], lim: 9, ref: { m: M2.PROP2F, fan: [[28, 64], [86, 116]] }, bad: [B(M2.CAR), B(M2.BAL3)] });
 L('drive2', { n: 'Порывы', tr: [['f', 20], ['W', 30, -8, 10, 3], ['f', 12], ['r', 5, 1.5], ['g', 7, -1], ['f', 14], ['h', 8, 1], ['f', 10], ['b', 10, 0.4, 3], ['f', 14]], hint: 'Ветер дует порывами — следите за полосатым конусом. Ждите перед трамплином, пока он не стихнет.', star: [52, 3.3], lim: 6, ref: { m: M2.BIG, wait: [[16, 30, 33, 4.7, 0]] }, bad: [B(M2.BIG)] });
@@ -4366,7 +4409,8 @@ const M3 = (() => {
     BIG: mkM([1, 0], BIGS),
     SUS: mkM([1, 1], SUS),
     SUSL: mkM([1, 1], SUSL),
-    SUSB: mkM([1, 1], SUSB),
+    SUSB: mkM([1, 1], SUSB), SUSB1: mkM([1, 1], SUSB.replace('; m 4 0', '')),   // SUSB1 — один мотор: не встаёт на дыбы
+    SUSB2: mkM([3, 2], 'b 2 2 5 2; b 5 2 6 2; s 2 1 2 2; s 6 1 6 2; W 2 1; W 6 1; m 2 1; m 6 1'),   // та же, но дальше от края сетки: старт позже
     HEAVY: mkM([1, 1], SUSL + '; g 2 1; g 3 1'),
     ROOF: mkM([1, 1], SUSL + '; b 0 1 0 2; b 4 1 4 2; b 0 2 3 2; b 3 2 4 2; p 1 2'),
     ROOFB: mkM([1, 1], SUSB + '; b 0 1 0 2; b 4 1 4 2; b 0 2 3 2; b 3 2 4 2; p 1 2'),
@@ -4376,6 +4420,9 @@ const M3 = (() => {
     JETS: mkM([1, 1], SUS + '; b 0 1 0 2; b 3 1 3 2; j 0 2 1; j 3 2 1; t 2 1'),   // короткая, с двигателями вверх — помещается на платформу
     JETU2: mkM([1, 1], SUSL + UP + '; t 0 1'),
     JETUF: mkM([1, 1], SUSL + UP + '; j 0 1 0'),
+    // образцы понадёжнее: задний двигатель выше и бак ниже; кабина ниже и опора двигателя наклонена
+    LANDH: mkM([2, 2], 'b 1 2 4 2; b 4 2 5 2; s 1 1 1 2; s 5 1 5 2; w 1 1; w 5 1; m 1 1; m 5 1; b 2 2 2 3; b 4 2 4 3; j 2 3 1; j 4 3 1; t 3 2; b 2 2 1 0; b 4 2 4 1; l 2 1; l 4 1'),   // посадка на ногах, ноги чуть выше
+    JETUH: mkM([1, 1], SUSL + '; b 1 1 1 2; b 3 1 3 3; j 1 2 1; j 3 3 1; t 1 0'), JETUFL: mkM([1, 0], SUSL + '; b 1 1 2 2; b 3 1 3 2; j 2 2 1; j 3 2 1; t 2 1; j 0 1 0'),
     JETUF2: mkM([1, 1], SUSL + UP + '; j 0 1 0; t 4 1'),
     JETUR: mkM([1, 1], SUSL + UP + '; j 4 1 2'),
     JETUFR: mkM([1, 1], SUSL + UP + '; j 0 1 0; j 4 1 2'),
@@ -4410,7 +4457,7 @@ const M3 = (() => {
 L('drive3', { n: 'Первый шаг', tr: [['f', 10], ['b', 16, 0.5, 4], ['f', 12], ['r', 4, 0.8], ['g', 4, -0.8], ['f', 16], ['h', 10, 1.5], ['f', 20], ['b', 12, 0.4, 3], ['f', 12]], hint: 'На Луне тяжесть слабая: машинка прыгает высоко и летит далеко.', star: [49.4, 1.1], lim: 6, ref: { m: M3.CAR } });
 L('drive3', { n: 'Длинный прыжок', tr: [['f', 14], ['r', 4, 1], ['g', 10, -1], ['f', 20], ['b', 12, 0.5, 3], ['f', 12], ['r', 4, 1], ['g', 11, -1], ['f', 24]], hint: 'Пропасти широкие. Чтобы перелететь, нужна скорость — большие колёса.', star: [45.5, 1.5], lim: 6, ref: { m: M3.BIG }, bad: [B(M3.CAR), B(M3.SUS)] });
 L('drive3', { n: 'Мягкая посадка', tr: [['f', 14], ['w', -7], ['f', 20], ['b', 10, 0.5, 3], ['f', 10], ['w', -7], ['f', 20], ['h', 10, 1.5], ['f', 20]], hint: 'С высоты жёсткая машинка разобьётся. Подвеска (пружины) смягчает удар.', star: [46.8, 2.2], lim: 7, ref: { m: M3.SUS }, bad: [B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Кратеры', tr: [['f', 12], ['v', 12, 2], ['f', 6], ['r', 4, 1], ['g', 10, -1], ['f', 10], ['v', 14, 2], ['f', 8], ['w', -7], ['f', 16], ['b', 10, 0.5, 3], ['f', 12]], hint: 'Пропасть, кратеры и обрыв: нужна и скорость, и мягкая посадка.', star: [44.3, 2.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUS)] });
+L('drive3', { n: 'Кратеры', tr: [['f', 12], ['v', 12, 2], ['f', 6], ['r', 4, 1], ['g', 10, -1], ['f', 10], ['v', 14, 2], ['f', 8], ['w', -7], ['f', 16], ['b', 10, 0.5, 3], ['f', 12]], hint: 'Пропасть, кратеры и обрыв: нужна и скорость, и мягкая посадка.', star: [44.3, 2.6], lim: 8, ref: { m: M3.SUSB2 }, was: { ref: { m: M3.SUSB } }, bad: [B(M3.BIG), B(M3.SUS)] });
 L('drive3', { n: 'Лунные скачки', tr: [['f', 12], ['r', 4, 1.2], ['g', 18, -8], ['f', 14], ['b', 10, 0.5, 3], ['f', 6], ['r', 4, 1], ['g', 17, -8], ['f', 14], ['h', 10, 1.5], ['f', 20]], hint: 'Экзамен прыжков: широкие пропасти, а за ними — земля ниже.', star: [53.6, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUS), B(M3.SUSL)] });
 L('drive3', { n: 'Двигатель', tr: [['f', 16], ['w', 4], ['f', 16], ['b', 10, 0.5, 3], ['f', 14], ['w', 4], ['f', 30]], hint: 'На скалу не заехать. Двигатель смотрит вверх — держите оранжевую кнопку, и машинка взлетит. Топливо — в баке.', star: [37.1, 2], lim: 13, ref: { m: M3.JETU, jet: [[12, 18], [53, 59]] }, bad: [B(M3.SUSL), B(M3.SUSB)] });
 L('drive3', { n: 'Без трамплина', tr: [['f', 16], ['g', 12, 0], ['f', 16], ['b', 10, 0.5, 3], ['f', 10], ['g', 14, 0], ['f', 30]], hint: 'Трамплина нет. Взлетайте у края и держитесь в воздухе, пока пропасть не кончится.', star: [45.4, 2.7], lim: 13, ref: { m: M3.JETU, jet: [[27.4, 33], [72, 79.2]] }, bad: [B(M3.SUSB), B(M3.BIG)] });
@@ -4441,7 +4488,7 @@ L('drive3', { n: 'Лунная ночь', tr: [['f', 16], ['N', 24], ['s', 20, 9
 L('drive3', { n: 'Двигатель в темноте', tr: [['f', 16], ['N', 30], ['s', 16, 12], ['f', 30], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Склон крутой, по инерции не забраться. Двигатель, смотрящий назад, толкает вперёд и в тени.', star: [47.2, 2.6], lim: 10, ref: { m: M3.JETF, jet: [[29.4, 36.2]] }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('drive3', { n: 'Ракета в ночи', tr: [['f', 16], ['b', 8, 0.5, 2], ['f', 6], ['N', 30], ['s', 16, 12], ['f', 30], ['f', 10]], hint: 'Ракета тоже работает в тени.', star: [54.3, 2.2], lim: 9, ref: { m: M3.ROCK, gad: [[46, 48]] }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('drive3', { n: 'Тёмная пропасть', tr: [['f', 10], ['N', 30], ['f', 26], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['h', 10, 4], ['f', 6], ['f', 15]], hint: 'В тени не разогнаться. Двигатель вперёд — разгонит.', star: [35.5, 2], lim: 10, ref: { m: M3.JETF, jet: [[21, 27]] }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
-L('drive3', { n: 'Ночной перевал', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], hint: 'Экзамен ночи: в гору и через пропасть — в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF2, jet: [[23, 29], [62, 70]] }, bad: [B(M3.BIG), B(M3.JETF)] });
+L('drive3', { n: 'Ночной перевал', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], hint: 'Экзамен ночи: в гору и через пропасть — в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF2, jet: [[21, 29], [62, 70]] }, was: { ref: { m: M3.JETF2, jet: [[23, 29], [62, 70]] } }, bad: [B(M3.BIG), B(M3.JETF)] });
 L('drive3', { n: 'Метеоритный дождь', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 30]], hint: 'Метеорит, упавший на кабину, — проигрыш. Пластина над кабиной её закрывает.', star: [37.4, 2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.CAR)] });
 L('drive3', { n: 'Крыша над головой', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['r', 8, 3], ['w', -6.5], ['f', 12], ['f', 10], ['h', 8, 1], ['f', 10]], hint: 'Дождь гуще. Кабину закрывает пластина сверху.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETF), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Быстрее дождя', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 10], ['b', 20, 1.4, 6], ['f', 10], ['b', 8, 0.5, 2], ['f', 12]], hint: 'Без крыши тоже можно — если проскочить быстро.', star: [39.7, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
@@ -4458,7 +4505,7 @@ L('drive3', { n: 'Образцы за пропастью', task: 'collect', tr: 
 L('drive3', { n: 'Ночь и дождь', tr: [['f', 16], ['N', 30], ['M', 30, 0.45, 0], ['s', 16, 10], ['f', 30], ['f', 16], ['b', 8, 0.5, 2], ['f', 10]], hint: 'В тени, на склоне и под дождём.', star: [47.3, 2.3], lim: 14, ref: { m: M3.JETUF, jet: [[20.8, 31.2]] }, bad: [B(M3.JETF), B(M3.ROOF)] });
 L('drive3', { n: 'Тёмная сторона', task: 'collect', tr: [['f', 14], ['r', 4, 1], ['0', 20], ['Y', 3, 10], ['f', 26], ['w', -3], ['f', 10], ['N', 20], ['M', 20, 1.8, 0.9], ['s', 12, 3], ['Y', 0.6, -4], ['f', 20], ['f', 20]], hint: 'Экзамен: невесомость, обрыв, ночь, дождь — и образцы.', star: [41.6, 3.5], lim: 18, ref: { m: M3.LEGUF, jet: [[49.7, 55.2]] }, bad: [B(M3.SUSL), B(M3.JETUF)] });
 L('drive3', { n: 'Разгонный рельс', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 30], ['f', 10]], hint: 'Синий рельс сам разгоняет машинку. Пропасть широкая — без рельса не перелететь.', star: [51.7, 4.3], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
-L('drive3', { n: 'Два рельса', tr: [['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 10], ['f', 4], ['w', 0.6], ['f', 6], ['w', -1], ['f', 4], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 14]], hint: 'Два прыжка подряд. Маленьким колёсам и с рельсом не долететь.', star: [58.4, 3.1], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
+L('drive3', { n: 'Два рельса', tr: [['f', 12], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 10], ['f', 4], ['w', 0.6], ['f', 6], ['w', -1], ['f', 4], ['R', 10, 10], ['r', 4, 1.5], ['g', 16, -1.5], ['s', 10, -3], ['s', 6, -1], ['f', 14]], hint: 'Два прыжка подряд. Маленьким колёсам и с рельсом не долететь.', star: [58.4, 3.1], lim: 8, ref: { m: M3.SUSB1 }, was: { ref: { m: M3.SUSB } }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('drive3', { n: 'Рельс и двигатель', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 24, -1.5], ['f', 30], ['f', 20]], hint: 'Пропасть шире прыжка. Двигатели вверх продлят полёт.', star: [45.9, 5.9], lim: 13, ref: { m: M3.JETU, jet: [[39, 43]] }, bad: [B(M3.SUSB), B(M3.JETUF)] });
 L('drive3', { n: 'Рельс над кратером', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 17, -1.5], ['s', 14, -7], ['s', 10, -2], ['s', 8, -0.4], ['f', 30], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Кратер глубокий, приземляться — на склон.', star: [56, 2.6], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.BIG), B(M3.SUSL)] });
 L('drive3', { n: 'Посадка после рельса', task: 'land', tr: [['f', 12], ['R', 12, 10], ['r', 4, 1.5], ['g', 14, -1.5], ['s', 14, -5], ['s', 10, -1.5], ['s', 8, -0.4], ['f', 14], ['P', 8], ['f', 40]], hint: 'Экзамен рельса: перелететь и сесть на площадку на ногах.', star: [40.7, 4.2], lim: 12, ref: { m: M3.LEGB, stop: [[89, 188]] }, bad: [{ m: M3.SUSB, stop: [[89, 188]] }, B(M3.LEG)] });
@@ -4522,14 +4569,14 @@ L('auto3', { n: 'Плато', tr: [['f', 14], ['w', 5], ['f', 16], ['w', -5], ['
 L('auto3', { n: 'Автопосадка', task: 'land', tr: [['f', 18], ['h', 10, 1.2], ['f', 22], ['P', 8], ['f', 40]], hint: 'У площадки автопилот сам тормозит. Сесть можно только на посадочные ноги.', star: [31.5, 2.1], lim: 12, ref: { m: M3.LEG }, bad: [B(M3.SUSL)] });
 L('auto3', { n: 'Площадка за трамплином', task: 'land', tr: [['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 18], ['P', 8], ['f', 40]], hint: 'Пропасть — с разгона, потом посадка на ноги.', star: [24.8, 2.5], lim: 12, ref: { m: M3.LEGB }, bad: [B(M3.SUSB), B(M3.LEG)] });
 L('auto3', { n: 'Площадка наверху', task: 'land', tr: [['f', 18], ['b', 8, 0.5, 2], ['f', 10], ['w', 5], ['f', 4], ['P', 8], ['f', 4], ['w', -5], ['f', 40]], zones: {'jet':[[39, 45]] }, hint: 'Площадка на скале: взлёт в оранжевой зоне, посадка на ноги.', star: [34.6, 2.7], lim: 17, ref: { m: M3.LEGU }, bad: [B(M3.JETU), B(M3.LEG)] });
-L('auto3', { n: 'Площадка в кратере', task: 'land', tr: [['f', 18], ['h', 8, 1], ['f', 8], ['w', -9], ['f', 18], ['P', 8], ['f', 2], ['w', 6], ['f', 30]], zones: {'jet':[[45, 46]] }, hint: 'Двигатели гасят падение, площадка — на дне.', star: [30.7, 2.3], lim: 17, ref: { m: M3.LEGU }, bad: [B(M3.LEGB), B(M3.JETU)] });
+L('auto3', { n: 'Площадка в кратере', task: 'land', tr: [['f', 18], ['h', 8, 1], ['f', 8], ['w', -9], ['f', 18], ['P', 8], ['f', 2], ['w', 6], ['f', 30]], zones: {'jet':[[45, 46]] }, hint: 'Двигатели гасят падение, площадка — на дне.', star: [30.7, 2.3], lim: 17, ref: { m: M3.LANDH }, bad: [B(M3.LEGB), B(M3.JETU)] });
 L('auto3', { n: 'Дальняя площадка', task: 'land', pad: 1, tr: [['f', 16], ['P', 6], ['f', 12], ['w', 4], ['f', 6], ['P', 8], ['f', 4], ['w', -4], ['f', 30]], zones: {'jet':[[43, 44]] }, hint: 'Площадок две — нужна дальняя, на скале.', star: [39.3, 2], lim: 17, ref: { m: M3.LEGU }, bad: [B(M3.LEG), B(M3.JETU)] });
 L('auto3', { n: 'Заправка', tr: [['f', 16], ['g', 13, 0], ['f', 6], ['K', 0.6, 3], ['f', 8], ['g', 13, 0], ['f', 30]], zones: {'jet':[[24, 30], [47, 53]] }, hint: 'Топлива — на одну пропасть. Канистра на пути доливает бак.', star: [37.6, 6.9], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.LEG)] });
 L('auto3', { n: 'Канистра над пропастью', tr: [['f', 16], ['w', 3], ['f', 10], ['g', 14, 0], ['K', 2, -7], ['f', 10], ['w', 3], ['f', 30]], zones: {'jet':[[12, 18], [39, 43], [54, 57]] }, hint: 'Канистра висит над пропастью — автопилот подбирает её на лету.', star: [49.2, 4.7], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.LEGB)] });
 L('auto3', { n: 'Три пропасти', tr: [['f', 16], ['g', 10, 0], ['f', 4], ['K', 0.6, 2], ['g', 11, 0], ['f', 4], ['K', 0.6, 2], ['g', 10, 0], ['f', 30]], zones: {'jet':[[26, 30], [41, 47], [47, 50]] }, hint: 'Узкие уступы, на каждом — канистра.', star: [34.8, 3.8], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.BIG)] });
 L('auto3', { n: 'Лестница и обрыв', tr: [['f', 14], ['w', 4], ['f', 6], ['K', 0.6, 2], ['w', 4], ['f', 6], ['K', 0.6, 2], ['w', 4], ['f', 20], ['w', -12], ['f', 40]], zones: {'jet':[[10, 16], [17, 19], [22, 25], [56, 57]] }, hint: 'Наверх по ступеням, вниз — мягко. Топлива впритык.', star: [39, 1.8], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.LEGB)] });
 L('auto3', { n: 'Заправка и посадка', task: 'land', tr: [['f', 16], ['g', 12, 0], ['f', 6], ['K', 0.6, -3], ['w', 5], ['f', 4], ['P', 8], ['f', 2], ['w', -5], ['f', 36]], zones: {'jet':[[29, 35], [38, 41]] }, hint: 'Пропасть, канистра, скала — и площадка на ней.', star: [26.8, 2], lim: 17, ref: { m: M3.LEGU }, bad: [B(M3.JETU), B(M3.LEGB)] });
-L('auto3', { n: 'Прыжок и скала', tr: [['f', 16], ['r', 4, 1], ['g', 9, -1], ['f', 14], ['w', 5], ['f', 16], ['w', -6], ['f', 30]], zones: {'jet':[[40, 46], [69, 70]] }, hint: 'Пропасть — с разгона, скала — на двигателях.', star: [40.7, 3.7], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.LEGB)] });
+L('auto3', { n: 'Прыжок и скала', tr: [['f', 16], ['r', 4, 1], ['g', 9, -1], ['f', 14], ['w', 5], ['f', 16], ['w', -6], ['f', 30]], zones: {'jet':[[40, 46], [69, 70]] }, hint: 'Пропасть — с разгона, скала — на двигателях.', star: [40.7, 3.7], lim: 13, ref: { m: M3.JETUH }, bad: [B(M3.SUSB), B(M3.LEGB)] });
 L('auto3', { n: 'Высокая лестница', tr: [['f', 14], ['w', 4], ['f', 8], ['w', 4], ['f', 8], ['w', 4], ['f', 10], ['g', 12, -12], ['f', 30]], zones: {'jet':[[13, 19], [19, 22], [26, 30], [48, 49]] }, hint: 'Три ступени вверх и пропасть вниз.', star: [35.7, 11.5], lim: 14, ref: { m: M3.JETU2 }, bad: [B(M3.SUSB), B(M3.JETU)] });
 L('auto3', { n: 'Скала и кратер', task: 'land', tr: [['f', 14], ['w', 5], ['f', 16], ['w', -11], ['f', 18], ['P', 8], ['f', 2], ['w', 6], ['f', 30]], zones: {'jet':[[10, 18], [45, 46]] }, hint: 'Наверх, вниз в кратер — и посадка на ноги.', star: [30.3, 2.8], lim: 18, ref: { m: M3.LEGU2 }, bad: [B(M3.JETU2), B(M3.LEGB)] });
 L('auto3', { n: 'Канистры в небе', tr: [['f', 14], ['g', 12, 0], ['K', 3, -6], ['f', 6], ['v', 12, 3], ['f', 4], ['g', 14, 0], ['K', 3, -7], ['f', 6], ['w', 5], ['f', 30]], zones: {'jet':[[27, 31], [61, 65], [65, 69]] }, hint: 'Канистры висят над пропастями.', star: [44.8, 1.9], lim: 13, ref: { m: M3.JETU }, bad: [B(M3.SUSB), B(M3.LEGB)] });
@@ -4543,7 +4590,7 @@ L('auto3', { n: 'Ночь', tr: [['f', 18], ['N', 24], ['s', 20, 9], ['f', 30], 
 L('auto3', { n: 'Двигатели ночью', tr: [['f', 16], ['h', 8, 1], ['f', 6], ['N', 30], ['s', 16, 12], ['f', 30], ['f', 10]], zones: {'jet':[[45, 49]] }, hint: 'Двигатель назад толкает вперёд и в тени.', star: [55.8, 1.7], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('auto3', { n: 'Две тёмные горы', tr: [['f', 14], ['N', 24], ['s', 14, 10], ['f', 12], ['s', 10, -10], ['f', 10], ['N', 24], ['s', 14, 8], ['f', 30]], zones: {'jet':[[23, 29], [56, 64]] }, hint: 'Две горы в тени, и обе — на двигателе.', star: [44.3, 2], lim: 11, ref: { m: M3.JETF2 }, bad: [B(M3.SUSB), B(M3.BIG)] });
 L('auto3', { n: 'Ночная пропасть', tr: [['f', 10], ['N', 32], ['f', 28], ['r', 4, 1], ['g', 10, -1], ['f', 15], ['w', -7], ['f', 10], ['s', 14, 5], ['f', 15]], zones: {jet: [[21, 27]]}, hint: 'В тени не разогнаться — помогут двигатели.', star: [37, 2], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
-L('auto3', { n: 'Сквозь ночь', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], zones: {'jet':[[23, 29], [62, 70]] }, hint: 'Экзамен ночи: гора и пропасть в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF2 }, bad: [B(M3.BIG), B(M3.SUSB)] });
+L('auto3', { n: 'Сквозь ночь', tr: [['f', 14], ['N', 26], ['s', 14, 10], ['f', 14], ['N', 30], ['f', 16], ['r', 4, 1], ['g', 10, -1], ['f', 30]], zones: {'jet':[[23, 29], [62, 70]] }, hint: 'Экзамен ночи: гора и пропасть в темноте.', star: [44, 2], lim: 11, ref: { m: M3.JETF }, bad: [B(M3.BIG), B(M3.SUSB)] });
 L('auto3', { n: 'Дождь', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 20], ['h', 8, 1], ['f', 10]], hint: 'Метеориты бьют по кабине. Закройте её пластиной сверху.', star: [41.2, 2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.CAR)] });
 L('auto3', { n: 'Крыша', tr: [['f', 16], ['M', 40, 0.5, 0.1], ['b', 20, 0.5, 4], ['f', 20], ['f', 10], ['w', -4], ['f', 6], ['w', -4], ['f', 6], ['w', -5.5], ['f', 9], ['f', 10], ['b', 8, 0.5, 2], ['f', 10]], hint: 'Дождь гуще, а дорога в кочках.', star: [40.8, 2.2], lim: 13, ref: { m: M3.ROOF }, bad: [B(M3.SUSL), B(M3.JETU), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Проскочить', tr: [['f', 16], ['M', 40, 0.4, 0.2], ['f', 40], ['f', 20], ['h', 8, 1], ['f', 7], ['v', 6, 1.5], ['f', 3], ['v', 6, 1.5], ['f', 3], ['v', 6, 1.8], ['f', 4], ['f', 7]], hint: 'Без крыши можно, если ехать быстро.', star: [40.6, 2.5], lim: 8, ref: { m: M3.SUSB }, bad: [B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
@@ -4573,7 +4620,7 @@ L('auto3', { n: 'Пыльный подъём', tr: [['f', 18], ['u', 20, 8], ['f
 L('auto3', { n: 'Двигатель на пыли', tr: [['f', 18], ['u', 20, 11], ['f', 30], ['f', 16], ['h', 8, 1.3], ['f', 10]], zones: {jet: [[35, 37]]}, hint: 'Гора выше — помогут двигатели вперёд.', star: [47.4, 1.9], lim: 10, ref: { m: M3.JETF }, bad: [B(M3.SUSB), B(M3.SUSL), B(M3.CAR), B(M3.BIG)] });
 L('auto3', { n: 'Скользкая площадка', task: 'land', tr: [['f', 16], ['b', 8, 0.5, 2], ['f', 8], ['u', 20], ['P', 8], ['f', 40]], hint: 'Перед площадкой пыль — автопилот тормозит, но скользит.', star: [28.1, 2.3], lim: 12, ref: { m: M3.LEG }, bad: [B(M3.SUSL)] });
 L('auto3', { n: 'Пыльные овраги', tr: [['f', 16], ['u', 10, -4], ['u', 12, 6], ['f', 20], ['u', 10, -7], ['u', 12, 3], ['f', 30], ['f', 10]], hint: 'Вниз быстро, вверх — по инерции.', star: [49.1, 1.8], lim: 8, ref: { m: M3.SUSL }, bad: [B(M3.BIG), B(M3.CAR)] });
-L('auto3', { n: 'Пыльный перевал', tr: [['f', 14], ['u', 20, 8], ['f', 12], ['u', 10, -4], ['u', 12, 6], ['f', 16], ['u', 20, 10], ['f', 30], ['f', 10]], zones: {'jet':[[25, 26], [105, 107]] }, hint: 'Экзамен пыли.', star: [52.1, 2], lim: 14, ref: { m: M3.JETUF }, bad: [B(M3.SUSB), B(M3.JETU)] });
+L('auto3', { n: 'Пыльный перевал', tr: [['f', 14], ['u', 20, 8], ['f', 12], ['u', 10, -4], ['u', 12, 6], ['f', 16], ['u', 20, 10], ['f', 30], ['f', 10]], zones: {'jet':[[25, 26], [105, 107]] }, hint: 'Экзамен пыли.', star: [52.1, 2], lim: 14, ref: { m: M3.JETUFL }, bad: [B(M3.SUSB), B(M3.JETU)] });
 L('auto3', { n: 'Прицеп', task: 'tow', trailer: {}, tr: [['f', 18], ['b', 10, 0.5, 3], ['f', 30], ['h', 8, 1], ['f', 20]], hint: 'Сцепка сзади — и прицеп едет следом.', star: [38.6, 2.5], lim: 9, ref: { m: M3.TOW }, bad: [B(M3.SUSL)] });
 L('auto3', { n: 'Прицеп в полёте', task: 'tow', trailer: {}, tr: [['f', 18], ['r', 4, 1.2], ['g', 10, -1.2], ['f', 30], ['b', 8, 0.5, 2], ['f', 20]], hint: 'Пропасть с прицепом — на больших колёсах.', star: [37.4, 4.5], lim: 9, ref: { m: M3.TOWB }, bad: [B(M3.TOW), B(M3.TOWF)] });
 L('auto3', { n: 'Ящик на прицепе', task: 'tow', load: 'box', trailer: {'cargo':1}, tr: [['f', 18], ['w', -5], ['f', 30], ['h', 8, 1], ['f', 20], ['b', 8, 0.5, 2], ['f', 10]], hint: 'С обрыва — не уронив ящик.', star: [40.6, 5], lim: 9, ref: { m: M3.TOWB }, bad: [B(M3.TOW), B(M3.TOWU)] });
@@ -4636,6 +4683,7 @@ const M4 = (() => {
     DUMP: mkM([3, 1], DUMP),
     DUMPB: mkM([3, 1], DUMPB),
     DUMPC: mkM([3, 1], DUMP + '; e 0 0 1'),                          // автопилот: кузов опрокидывается над краем бункера (датчик обрыва сзади)
+    DUMPM1: mkM([3, 1], 'b 0 0 3 0; b 3 0 4 0; w 0 0; w 4 0; m 4 0; b 0 0 0 1; b 4 0 4 1; p 0 1; p 1 1; a 0 1 0; e 0 0 3'),   // то же с одним мотором: едет спокойнее, груз не болтает
     DUMPM: mkM([3, 1], DUMP + '; e 0 0 3'),                          // …или над меткой
     DUMPBC: mkM([3, 1], DUMPB + '; e 0 0 1'),
     DUMPBM: mkM([3, 1], DUMPB + '; e 0 0 3'),
@@ -4645,6 +4693,7 @@ const M4 = (() => {
     ROCKFA: mkM([1, 0], BIGS + '; r 1 0 0; e 3 0 2'),                 // ракета вперёд в полёте
     HOOK: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2'),
     HOOK2: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2; b 0 1 0 2; q 0 2'),
+    HOOKL: mkM([1, 1], SUSL + '; q 3 1'),   // крюк низко, под рамой: ящик не раскачивается
     HOOKB: mkM([1, 1], SUSB + '; b 4 1 4 2; q 4 2'),
     HOOKM: mkM([1, 1], SUSL + '; b 4 1 4 2; q 4 2; e 4 1 3'),         // автопилот: сброс над меткой
     HOOKBM: mkM([1, 1], SUSB + '; b 4 1 4 2; q 4 2; e 4 1 3'),
@@ -4767,12 +4816,12 @@ L('drive4', { n: 'Лента, лазер, самосвал', task: 'dump', cargo
 L('drive4', { n: 'Масло, ворота, пресс', tr: [['f', 10], ['f', 12], ['i', 14], ['f', 10], ['B', 2.6], ['f', 14], ['X', 5, 0.6], ['f', 12], ['c', 8, 2.3], ['f', 30]], hint: 'После ворот стрелу — вниз.', star: [49.6, 1.5], lim: 8, ref: { m: M4.ARMB, servo: [[44, 48]], hold: [[66, 70.5, 'x', 0, 1.6, 2.1]] }, bad: [B(M4.MAST), { m: M4.ARMB, servo: [['?4', [-14, 0], [4, 6, 10]]] }] });
 L('drive4', { n: 'Крюк и лазер на время', task: 'dump', time: 9, tr: [['f', 10], ['C', 18, 3], ['f', 10], ['Z', 4, 3], ['f', 12], ['J', 3], ['f', 40]], hint: 'Лазер, ящик в бункер — и быстро.', star: [24.6, 2.4], lim: 10, ref: { m: M4.HOOKB, hold: [[43, 47.5, 'z', 0, 2, 2.4]], drop: [57] }, bad: [{ m: M4.HOOK, hold: [[43, 47.5, 'z', 0, 2, 2.4]], drop: [57] }] });
 L('drive4', { n: 'Цех на время', task: 'time', time: 22, tr: [['f', 10], ['C', 20, 3], ['f', 8], ['X', 4, 1.2], ['f', 16], ['Z', 4, 2.2], ['f', 12], ['C', 20, 3], ['f', 30]], hint: 'Пресс и лазер, а времени мало.', star: [53.5, 1.5], lim: 6, ref: { m: M4.BIG, hold: [[43, 48.5, 'x', 0, 1.6, 2.1], [56, 63, 'z', 0, 2, 2.4]] }, bad: [B(M4.BIG), { m: M4.SUS, hold: [[43, 48.5, 'x', 0, 1.6, 2.1], [56, 63, 'z', 0, 2, 2.4]] }] });
-L('drive4', { n: 'Главный конвейер', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 16], ['e', 6, 3, 9, 3], ['f', 16], ['Z', 4, 4], ['f', 12], ['J', 3], ['f', 34]], hint: 'Финальный экзамен: лента, пресс, подъёмник, лазер — и ящик в бункер.', star: [57, 2], lim: 10, ref: { m: M4.HOOK, hold: [[34, 40.5, 'x', 0, 1.6, 2.1], [73, 77.5, 'z', 0, 2, 2.4]], lift: [[54.5, 57.5, 0, 2.4]], drop: [89] }, bad: [B(M4.CAR), { m: M4.HOOK, drop: [89] }] });
+L('drive4', { n: 'Главный конвейер', task: 'dump', tr: [['f', 10], ['C', 14, 3], ['f', 6], ['X', 5, 2], ['f', 16], ['e', 6, 3, 9, 3], ['f', 16], ['Z', 4, 4], ['f', 12], ['J', 3], ['f', 34]], hint: 'Финальный экзамен: лента, пресс, подъёмник, лазер — и ящик в бункер.', star: [57, 2], lim: 10, ref: { m: M4.HOOKL, hold: [[34, 40.5, 'x', 0, 1.6, 2.1], [73, 77.5, 'z', 0, 2, 2.4]], lift: [[54.5, 57.5, 0, 2.4]], drop: [89] }, was: { ref: { m: M4.HOOK, hold: [[34, 40.5, 'x', 0, 1.6, 2.1], [73, 77.5, 'z', 0, 2, 2.4]], lift: [[54.5, 57.5, 0, 2.4]], drop: [89] } }, bad: [B(M4.CAR), { m: M4.HOOK, drop: [89] }] });
 
 // --- «Автопилот» ---
 L('auto4', { n: 'Датчик обрыва', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 22], ['J', 3], ['f', 50]], hint: 'Машинка едет сама, а детали включают датчики. Датчик обрыва сзади замечает решётку бункера — серво опрокидывает кузов.', star: [24.7, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
 L('auto4', { n: 'Жёлтая метка', task: 'dump', cargo: [1], tr: [['f', 10], ['f', 14], ['f', 5], ['m', 3], ['f', 3], ['J', 3], ['f', 46]], hint: 'Датчик метки срабатывает над жёлтой полосой на полу. Пока он горит — серво повёрнуто.', star: [23, 2], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMP), B(M4.CAR)] });
-L('auto4', { n: 'Самосвал за горкой', task: 'dump', cargo: [1], tr: [['f', 10], ['h', 10, 1.5], ['f', 9], ['m', 3], ['f', 5], ['J', 3], ['f', 46]], hint: 'На горке датчик обрыва сработал бы зря — здесь кузов опрокидывает метка.', star: [25.3, 2.1], lim: 12, ref: { m: M4.DUMPM }, bad: [B(M4.DUMPC)] });
+L('auto4', { n: 'Самосвал за горкой', task: 'dump', cargo: [1], tr: [['f', 10], ['h', 10, 1.5], ['f', 9], ['m', 3], ['f', 5], ['J', 3], ['f', 46]], hint: 'На горке датчик обрыва сработал бы зря — здесь кузов опрокидывает метка.', star: [25.3, 2.1], lim: 12, ref: { m: M4.DUMPM1 }, bad: [B(M4.DUMPC)] });
 L('auto4', { n: 'Два ящика — один бункер', task: 'dump', cargo: [0, 1], tr: [['f', 10], ['f', 20], ['J', 4], ['f', 46]], hint: 'Кузов опрокидывается на ходу — бункер широкий.', star: [22.5, 2], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
 L('auto4', { n: 'Ящик на кочках', task: 'dump', cargo: [1], tr: [['f', 10], ['b', 14, 0.2, 4], ['f', 14], ['J', 3], ['f', 46]], hint: 'Кочки, потом бункер.', star: [26, 2.1], lim: 12, ref: { m: M4.DUMPC }, bad: [B(M4.DUMP)] });
 L('auto4', { n: 'Встречная лента', tr: [['f', 10], ['f', 10], ['C', 24, -5.5], ['f', 10], ['C', 22, -5.5], ['f', 30]], hint: 'Автопилот газует всегда, но маленькие колёса лента не пускает.', star: [51, 1.5], lim: 6, ref: { m: M4.BIG }, bad: [B(M4.CAR)] });
@@ -4908,6 +4957,7 @@ const M5 = (() => {
   return {
     CAR: c(CARS), BIG: c(BIGS), SHORT: c(SHORT),
     // на стальную стену: магниты в узлах колёс
+    CLIMB3: c(SHORT + '; M 0 0; M 2 0; B 1 1; B 2 2'),   // батареи лесенкой
     CLIMB1: c(SHORT + '; M 2 0; B 1 1'), CLIMB: c(SHORT + '; M 0 0; M 2 0; B 1 1'), CLIMB2: c(SHORT + '; M 0 0; M 2 0; B 1 1; B 2 1'),
     CLIMBB: c(BIGS + '; M 0 0; M 3 0; B 2 1'), CLIMBB2: c(BIGS + '; M 0 0; M 3 0; B 1 1; B 2 1'),
     // по потолку
@@ -4931,6 +4981,8 @@ const M5 = (() => {
     LIFTHM: c(CARS + '; T 2 1 2 2; c 0 0; e 3 0 3'), LIFTBHM: c(BIGS + '; T 2 1 2 2; c 0 0; e 3 0 3'),
     // автопилот: датчики (метка — поршень вверх, обрыв — прыжок, метка — клешня отпускает)
     LIFTM: c(CARS + '; T 2 1 2 2; e 3 0 3'), LIFTBM: c(BIGS + '; T 2 1 2 2; e 3 0 3'), LIFTCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; T 2 1 2 2; e 2 1 3'),
+    // образцы понадёжнее: один мотор — ровнее прыжок; поршень ворот стоит наклонно
+    JUMPM1: c('b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; T 1 1 1 0; b 3 0 3 1; e 3 1 1'), LJM2: c(CARS + '; T 3 1 2 2; T 1 1 1 0; b 3 0 3 1; e 3 1 1; e 3 0 3'),
     JUMPM: c(CARS + '; T 1 1 1 0; b 3 0 3 1; e 3 1 1'), JUMPCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; T 1 1 1 0; e 2 1 1'), LJM: c(CARS + '; T 2 1 2 2; T 1 1 1 0; b 3 0 3 1; e 3 1 1; e 3 0 3'), JUMPBM: c(BIGS + '; T 1 1 1 0; b 3 0 3 1; e 3 1 1'),
     CLAWCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; K 2 1; b 0 0 0 1; e 0 1 3'), CLAW3M: c(CARS + '; b 3 0 4 1; K 4 1; b 3 0 3 1; K 3 1; b 3 0 4 0; K 4 0; e 1 0 3'),
     LIFTKM: c(CARS + '; b 3 0 4 1; K 4 1; T 2 1 2 2; e 1 0 3'), JUMPKM: c(CARS + '; T 1 1 1 0; b 3 0 4 1; K 4 1; b 3 0 3 1; e 3 1 1'),
@@ -4996,7 +5048,7 @@ L('drive5', { n: 'Стальной лабиринт', tr: [['f', 10], ['f', 10],
 L('drive5', { n: 'Поле и потолок', tr: [['f', 10], ['f', 14], ['U', 10, 3.5], ['f', 2], ['g', 6], ['f', 10], ['S', 20, 3.1, 0], ['f', 6], ['g', 8], ['f', 46]], hint: 'Сначала поле, потом потолок.', star: [45.1, 1.4], lim: 16, ref: { m: M5.HANGM, mag: 1 }, bad: [B(M5.FLOAT2), B(M5.HANG)] });
 L('drive5', { n: 'Две стены, две ямы', tr: [['f', 10], ['f', 12], ['T', 2], ['f', 12], ['g', 3.5], ['f', 12], ['T', 2], ['f', 12], ['g', 3.5], ['f', 36]], hint: 'Стена — прыжок — стена — прыжок.', star: [49.7, 7.9], lim: 9, ref: { m: M5.JUMPC, mag: 1, pist: [[46.6, 49.3], [76.1, 78.8]] }, bad: [B(M5.CLIMB), B(M5.JUMP)] });
 L('drive5', { n: 'Колбы в два бункера', task: 'dump', fill: 1, tr: [['f', 10], ['f', 12], ['O', 0], ['f', 8], ['O', 0], ['f', 12], ['J', 3], ['f', 10], ['h', 8, 1], ['f', 10], ['J', 3], ['f', 34]], hint: 'Колбы, горка, два бункера.', star: [36, 1], lim: 10, ref: { m: M5.CLAW2, drop: [51.5, 83.5] }, bad: [{ m: M5.CLAW2, drop: [51.5] }] });
-L('drive5', { n: 'Опыт с полем', tr: [['f', 10], ['f', 10], ['T', 2.5], ['f', 6], ['E', 2], ['f', 4], ['U', 12, 3.5], ['f', 2], ['g', 8], ['f', 12], ['T', 3], ['f', 40]], hint: 'Стена, зарядка, поле, стена.', star: [45.4, 1.2], lim: 9, ref: { m: M5.CLIMB2, mag: 1 }, bad: [B(M5.CLIMB1), B(M5.FLOAT)] });
+L('drive5', { n: 'Опыт с полем', tr: [['f', 10], ['f', 10], ['T', 2.5], ['f', 6], ['E', 2], ['f', 4], ['U', 12, 3.5], ['f', 2], ['g', 8], ['f', 12], ['T', 3], ['f', 40]], hint: 'Стена, зарядка, поле, стена.', star: [45.4, 1.2], lim: 9, ref: { m: M5.CLIMB3, mag: 1 }, was: { ref: { m: M5.CLIMB2, mag: 1 } }, bad: [B(M5.CLIMB1), B(M5.FLOAT)] });
 L('drive5', { n: 'Колба через всё', task: 'bring', tr: [['f', 10], ['f', 12], ['O', 0], ['f', 12], ['T', 2.5], ['f', 10], ['E', 2], ['f', 6], ['T', 2.5], ['f', 40]], hint: 'Колба, стена, зарядка, ещё стена.', star: [45.4, 2.1], lim: 9, ref: { m: M5.CLAWC, mag: 1 }, bad: [B(M5.CLAW), B(M5.CLIMB)] });
 L('drive5', { n: 'Опыт с колбой', task: 'dump', tr: [['f', 10], ['f', 12], ['O', 0], ['f', 12], ['T', 2.5], ['f', 8], ['E', 2], ['f', 4], ['U', 10, 3.5], ['f', 2], ['g', 6], ['f', 10], ['J', 3], ['f', 34]], hint: 'Экзамен: колба, стена, зарядка, поле и бункер.', star: [40.6, 1], lim: 9, ref: { m: M5.CLAWC, mag: 1, drop: [77.4] }, bad: [B(M5.CLAW)] });
 L('drive5', { n: 'Лента к стене', tr: [['f', 10], ['f', 8], ['C', 20, 3], ['f', 6], ['T', 3], ['f', 56]], hint: 'Лента разгоняет — магниты всё равно держат.', star: [54, 1], lim: 8, ref: { m: M5.CLIMB, mag: 1 }, bad: [B(M5.CAR)] });
@@ -5064,7 +5116,7 @@ L('auto5', { n: 'Лента к ступеньке', tr: [['f', 10], ['f', 8], ['
 L('auto5', { n: 'Метка у ворот', tr: [['f', 10], ['f', 16], ['m', 4], ['f', 6], ['B', 3.9], ['f', 60]], hint: 'Датчик метки выдвигает поршень над жёлтой полосой — поршень достаёт до кнопки.', star: [42.6, 1], lim: 8, ref: { m: M5.LIFTM }, bad: [B(M5.LIFT)] });
 L('auto5', { n: 'Двое ворот', tr: [['f', 10], ['f', 14], ['m', 4], ['f', 6], ['B', 3.9], ['f', 14], ['m', 4], ['f', 6], ['B', 3.9], ['f', 40]], star: [41.8, 1], lim: 8, ref: { m: M5.LIFTM }, bad: [B(M5.LIFT)] });
 L('auto5', { n: 'Прыжок у края', no: ['big'], tr: [['f', 10], ['f', 24], ['g', 3], ['f', 60]], hint: 'Датчик обрыва впереди выдвигает поршень вниз — машинка прыгает с края.', star: [45.3, 2.3], lim: 9, ref: { m: M5.JUMPM }, bad: [B(M5.JUMP)] });
-L('auto5', { n: 'Две ямы', no: ['big'], tr: [['f', 10], ['f', 20], ['g', 2.5], ['f', 16], ['g', 2.5], ['f', 44]], star: [44.2, 3], lim: 9, ref: { m: M5.JUMPM }, bad: [B(M5.JUMP)] });
+L('auto5', { n: 'Две ямы', no: ['big'], tr: [['f', 10], ['f', 20], ['g', 2.5], ['f', 16], ['g', 2.5], ['f', 44]], star: [44.2, 3], lim: 9, ref: { m: M5.JUMPM1 }, bad: [B(M5.JUMP)] });
 L('auto5', { n: 'Ворота на стене', tr: [['f', 10], ['f', 16], ['T', 2.5], ['f', 14], ['m', 4], ['f', 6], ['B', 3.9], ['f', 44]], star: [38.3, 0.9], lim: 10, ref: { m: M5.LIFTCM }, bad: [B(M5.LIFTM), B(M5.CLIMB)] });
 L('auto5', { n: 'Потолок', tr: [['f', 10], ['f', 14], ['S', 20, 3.1, 0], ['f', 6], ['g', 8], ['f', 60]], hint: 'По стальному потолку — короб с колёсами наверху и магнитом между ними.', star: [44.1, 1.1], lim: 14, ref: { m: M5.HANG }, bad: [B(M5.CLIMB), B(M5.CAR)] });
 L('auto5', { n: 'Длинный потолок', tr: [['f', 10], ['f', 14], ['S', 26, 3.1, 0], ['f', 6], ['g', 14], ['f', 56]], star: [44.9, 1.1], lim: 14, ref: { m: M5.HANG }, bad: [B(M5.CLIMB)] });
@@ -5114,7 +5166,7 @@ L('auto5', { n: 'Колба на время', task: 'bring', time: 22, tr: [['f'
 L('auto5', { n: 'Лазер и яма', tr: [['f', 10], ['f', 18], ['Z', 4, 0.2], ['f', 10], ['g', 3], ['f', 56]], star: [45.5, 1], lim: 9, ref: { m: M5.JUMPM }, bad: [B(M5.JUMP), B(M5.JUMPBM)] });
 L('auto5', { n: 'Поле над пропастью', tr: [['f', 10], ['f', 14], ['U', 22, 4], ['f', 2], ['g', 18], ['f', 50]], star: [44.4, 4.3], lim: 10, ref: { m: M5.FLOAT2 }, bad: [B(M5.JUMPM), B(M5.CAR)] });
 L('auto5', { n: 'Ворота за полем', tr: [['f', 10], ['f', 14], ['U', 12, 3.5], ['f', 2], ['g', 8], ['f', 8], ['m', 4], ['f', 6], ['B', 3.9], ['f', 46]], star: [42.8, 4.8], lim: 11, ref: { m: M5.LIFTFM }, bad: [B(M5.LIFTM), B(M5.FLOAT)] });
-L('auto5', { n: 'Ямы и ворота', tr: [['f', 10], ['f', 16], ['g', 3], ['f', 12], ['m', 4], ['f', 6], ['B', 3.9], ['f', 16], ['g', 3], ['f', 36]], star: [47.8, 2.1], lim: 11, ref: { m: M5.LJM }, bad: [B(M5.LIFTM), B(M5.CAR)] });
+L('auto5', { n: 'Ямы и ворота', tr: [['f', 10], ['f', 16], ['g', 3], ['f', 12], ['m', 4], ['f', 6], ['B', 3.9], ['f', 16], ['g', 3], ['f', 36]], star: [47.8, 2.1], lim: 11, ref: { m: M5.LJM2 }, bad: [B(M5.LIFTM), B(M5.CAR)] });
 L('auto5', { n: 'Поле и прыжок', tr: [['f', 10], ['f', 14], ['U', 12, 3.5], ['f', 2], ['g', 8], ['f', 16], ['g', 3], ['f', 46]], star: [50.1, 1.2], lim: 10, ref: { m: M5.JUMPAM }, bad: [B(M5.JUMPM), B(M5.CLIMB), B(M5.CAR)] });
 L('auto5', { n: 'Прицеп', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 16], ['b', 12, 0.25, 3], ['f', 14], ['C', 20, 3], ['f', 40]], hint: 'Поставьте сцепку сзади, и прицеп поедет за машинкой.', star: [46.5, 1.2], lim: 7, ref: { m: M5.CARH }, bad: [B(M5.CAR)] });
 L('auto5', { n: 'Прицеп и ворота', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 10], ['f', 20], ['m', 6], ['f', 7], ['B', 3.9], ['f', 60]], hint: 'Метка длиннее: поршень держит кнопку, пока проезжает прицеп.', star: [43.9, 1], lim: 9, ref: { m: M5.LIFTHM }, bad: [B(M5.CARH), B(M5.LIFTM)] });
@@ -5643,6 +5695,9 @@ const M8 = (() => {
     GLS: q(U + G, u), GLSG: q(U + G + '; gy 1 1', u), GLST: q(U + G + '; tu 1 1', u), GLSTG: q(U + G + '; tu 1 1; gy 0 1', u),
     TOW: q(B + '; c 0 0'), TOWT: q(B + '; c 0 0; tu 1 0'), TOWT2: q(B + '; c 0 0; tu 1 0; tu 2 0'), TOWG: q(B + '; c 0 0; gy 1 0'), TOWTG: q(B + '; c 0 0; tu 1 0; gy 2 0'), TOWS: q(B + '; c 0 0; S 0; S 1'), TOWN: q(B + '; c 0 0; gn 2 0 0'), TOWGN: q(B + '; c 0 0; gy 1 0; gn 2 0 0'), TOWGS: q(B + '; c 0 0; gy 1 0; S 0; S 1'),
     // «Автопилот»: e … 3 — метка, 2 — полёт, 0 — стена, 1 — обрыв
+    // образцы понадёжнее: та же машинка с одним передним мотором или на другом месте сетки (старт чуть позже)
+    ATUF: q('b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 3 0; tu 1 0; e 3 0 3'), ATU3: q('b 2 0 3 0; b 4 0 5 0; w 2 0; w 5 0; m 2 0; m 5 0; tu 3 0; e 5 0 3', [3, 0]),
+    ATGB1: q('b 1 0 2 0; b 3 0 4 0; W 1 0; W 4 0; m 1 0; m 4 0; tu 2 0; gy 3 0; e 4 0 3; e 1 0 2', [2, 0]), ATGB2: q('b 2 0 3 0; b 4 0 5 0; W 2 0; W 5 0; m 2 0; m 5 0; tu 3 0; gy 4 0; e 5 0 3; e 2 0 2', [3, 0]),
     ATU: q(S + '; tu 1 0; e 3 0 3'), ATU2: q(S + '; tu 1 0; tu 2 0; e 3 0 3'), ATUB: q(B + '; tu 1 0; e 3 0 3'), ATUB2: q(B + '; tu 1 0; tu 2 0; e 3 0 3'),
     AGY: q(S + '; gy 1 0; e 2 0 2'), AGYB: q(B + '; gy 1 0; e 2 0 2'), ATG: q(S + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 2'), ATGB: q(B + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 2'), ATGC: q(B + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 1'),
     AGN: q(S + '; gn 2 0 0; e 3 0 3'), AGNU: q(S + '; gn 2 0 1; e 3 0 3'), AGNB: q(B + '; gn 2 0 0; e 3 0 3'), AGNBU: q(B + '; gn 2 0 1; e 3 0 3'), AGC: q(B + N + '; gn 2 0 0; e 3 1 0'), AGCU: q(B + N + '; gn 2 0 1; e 3 1 0'), AGN2: q(B + '; gn 2 0 0; gn 1 0 1; e 3 0 3'),
@@ -5764,7 +5819,7 @@ L('auto8', { n: 'Метка и турбо', tr: [['f', 28], ['m', 3, -8], ['loop
 L('auto8', { n: 'Прыжок по метке', tr: [['f', 28], ['m', 3, 0], ['r', 6, 1.6], ['g', 10, 0], ['f', 46]], hint: 'Метка — перед трамплином.', star: [45.4, 1], lim: 8, ref: { m: M8.ATU }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Две петли подряд', tr: [['f', 26], ['m', 3, -8], ['loop', 3, 1], ['f', 40], ['m', 3, -8], ['loop', 3, 1], ['f', 40]], hint: 'Между петлями турбо успевает зарядиться.', star: [53.5, 1], lim: 8, ref: { m: M8.ATU }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Петля побольше', tr: [['f', 28], ['m', 3, -1], ['loop', 3.5, 1], ['f', 20], ['h', 12, 2], ['f', 24]], hint: 'Большие колёса тоже годятся — если метка у самой петли.', star: [39.2, 3.6], lim: 8, ref: { m: M8.ATUB }, bad: [B(M8.CAR), B(M8.BIG)] });
-L('auto8', { n: 'Петля и прыжок', tr: [['f', 26], ['m', 3, -8], ['loop', 3, 1], ['f', 34], ['m', 3, 0], ['r', 6, 1.6], ['g', 10, 0], ['f', 40]], hint: 'Две метки — два рывка.', star: [50.4, 1], lim: 8, ref: { m: M8.ATU }, bad: [B(M8.CAR), B(M8.BIG)] });
+L('auto8', { n: 'Петля и прыжок', tr: [['f', 26], ['m', 3, -8], ['loop', 3, 1], ['f', 34], ['m', 3, 0], ['r', 6, 1.6], ['g', 10, 0], ['f', 40]], hint: 'Две метки — два рывка.', star: [50.4, 1], lim: 8, ref: { m: M8.ATUF }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Батут автопилота', tr: [['f', 26], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 54]], hint: 'Датчик «полёт» включает гироскоп в воздухе.', star: [44.3, 6], lim: 8, ref: { m: M8.AGYB } });
 L('auto8', { n: 'Через пропасть с батута', tr: [['f', 26], ['tramp', 10, 1], ['g', 9, 0], ['f', 50]], hint: 'Гироскоп выровняет машинку до посадки.', star: [44, 5.9], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Лестница батутов', tr: [['f', 24], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 16], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 42]], hint: 'Две ступени — два батута.', star: [47.8, 3.5], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
@@ -5804,7 +5859,7 @@ L('auto8', { n: 'Приз наверху петли', task: 'collect', tr: [['Y'
 L('auto8', { n: 'Призы в воздухе', task: 'collect', tr: [['Y', 5.9, 35.6], ['Y', 1.9, 71.5], ['f', 26], ['tramp', 10, 2.5], ['g', 9, 0], ['f', 20], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 34]], hint: 'Батуты поднимут к призам.', star: [49, 5.8], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Приз на лету', task: 'collect', tr: [['Y', 6, 40.9], ['f', 26], ['kat', 14, 45, 1], ['g', 15, 0], ['f', 48]], hint: 'Катапульта пронесёт мимо приза.', star: [43, 3], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Призы и петля', task: 'collect', tr: [['Y', 1.5, 23.8], ['Y', 2.8, 69.1], ['f', 24], ['tramp', 10, 2.5], ['f', 4], ['w', 2.5], ['f', 30], ['m', 3, -1], ['loop', 3, 1], ['f', 38]], hint: 'Один приз над батутом, другой — в петле.', star: [45.1, 6.4], lim: 10, ref: { m: M8.ATGB }, bad: [B(M8.AGYB), B(M8.ATUB), B(M8.CAR), B(M8.BIG)] });
-L('auto8', { n: 'Призы в петлях', task: 'collect', tr: [['Y', 1, 28.8], ['Y', 2, 71.8], ['f', 26], ['m', 3, -8], ['loop', 3, 1], ['f', 42], ['m', 3, -8], ['loop', 3, 1], ['f', 38]], hint: 'В каждой петле — по призу.', star: [53.5, 1], lim: 8, ref: { m: M8.ATU }, bad: [B(M8.CAR), B(M8.BIG)] });
+L('auto8', { n: 'Призы в петлях', task: 'collect', tr: [['Y', 1, 28.8], ['Y', 2, 71.8], ['f', 26], ['m', 3, -8], ['loop', 3, 1], ['f', 42], ['m', 3, -8], ['loop', 3, 1], ['f', 38]], hint: 'В каждой петле — по призу.', star: [53.5, 1], lim: 8, ref: { m: M8.ATU3 }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Катапульта за катапультой', tr: [['f', 20], ['kat', 13, 45, 1], ['g', 13, 0], ['f', 16], ['kat', 14, 45, 1], ['g', 16, 0], ['f', 38]], hint: 'Два полёта подряд.', star: [55.1, 1.5], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Качели, маятник, батут', tr: [['f', 22], ['see', 10, 1.8], ['f', 16], ['pend', 6, 2.5], ['f', 20], ['tramp', 10, 2.5], ['f', 4], ['w', 3], ['f', 36]], hint: 'Всё подряд, без остановок.', star: [54.2, 1.5], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Тир после батута', task: 'shoot', tr: [['f', 24], ['tramp', 10, 2.5], ['g', 8, 0], ['f', 26], ['tgt', 1.2, 0], ['m', 3, -10], ['f', 34]], hint: 'Датчик полёта — гироскопу, метка — мячемёту.', star: [47.9, 5.8], lim: 10, ref: { m: M8.AGG }, bad: [B(M8.AGYB), B(M8.CAR), B(M8.BIG)] });
@@ -5834,7 +5889,7 @@ L('auto8', { n: 'Петля, колесо, петля', tr: [['f', 24], ['m', 3,
 L('auto8', { n: 'Полёт в тир', task: 'shoot', tr: [['f', 22], ['kat', 14, 45, 1], ['g', 16, 0], ['f', 26], ['tgt', 1.2, 0], ['m', 3, -10], ['f', 34]], hint: 'Прилетели — и сразу мяч.', star: [49.1, 6.1], lim: 10, ref: { m: M8.AGG }, bad: [B(M8.AGNB), B(M8.AGYB), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Барабанная дробь', tr: [['f', 20], ['drum', 4, -5], ['f', 14], ['tramp', 10, 1], ['g', 8, 0], ['f', 16], ['drum', 4, -5], ['f', 34]], hint: 'Барабаны, батут над пропастью, барабаны.', star: [55.3, 1.5], lim: 8, ref: { m: M8.AGYB }, bad: [B(M8.AGY), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Качели и большая петля', tr: [['f', 20], ['see', 10, 1.8], ['f', 16], ['pend', 6, 2], ['f', 26], ['m', 3, -1], ['loop', 3.5, 1], ['f', 34]], hint: 'Доска, маятник и петля.', star: [61, 1.5], lim: 8, ref: { m: M8.ATUB }, bad: [B(M8.ATU), B(M8.CAR), B(M8.BIG)] });
-L('auto8', { n: 'Главный аттракцион автопилота', tr: [['f', 18], ['pend', 6, 0.5], ['f', 16], ['drum', 3, -4], ['f', 14], ['tramp', 10, -3], ['f', 4], ['w', 2.5], ['f', 28], ['m', 3, -1], ['loop', 3, 1], ['f', 14], ['drum', 3, -4], ['f', 26]], hint: 'Экзамен: маятник, барабаны, батут и петля.', star: [99.1, 1.5], lim: 10, ref: { m: M8.ATGB }, bad: [B(M8.ATUB), B(M8.AGYB), B(M8.CAR), B(M8.BIG)] });
+L('auto8', { n: 'Главный аттракцион автопилота', tr: [['f', 18], ['pend', 6, 0.5], ['f', 16], ['drum', 3, -4], ['f', 14], ['tramp', 10, -3], ['f', 4], ['w', 2.5], ['f', 28], ['m', 3, -1], ['loop', 3, 1], ['f', 14], ['drum', 3, -4], ['f', 26]], hint: 'Экзамен: маятник, барабаны, батут и петля.', star: [99.1, 1.5], lim: 10, ref: { m: M8.ATGB1 }, bad: [B(M8.ATUB), B(M8.AGYB), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Прицеп с призами', task: 'tow', trailer: { cargo: 1 }, tr: [['f', 28], ['drum', 4, 3], ['f', 20], ['h', 12, 2], ['f', 34]], hint: 'В прицепе — ящик с призами.', star: [54.5, 1.5], lim: 7, ref: { m: M8.TOW }, bad: [B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Прицеп в катапульте', task: 'tow', trailer: {}, tr: [['f', 28], ['kat', 12, 45, 0], ['g', 8, 0], ['f', 50]], hint: 'Катапульта поднимет и машинку, и прицеп.', star: [44.2, 2.3], lim: 9, ref: { m: M8.ATWG }, bad: [B(M8.TOW), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Короткий прицеп', task: 'tow', trailer: { len: 'short'}, tr: [['f', 26], ['pend', 7, 1.5], ['f', 20], ['see', 12, 1.6], ['f', 34]], hint: 'Короткий поезд — короткое окно.', star: [48.2, 1.5], lim: 7, ref: { m: M8.TOW }, bad: [B(M8.CAR), B(M8.BIG)] });
@@ -5858,7 +5913,7 @@ L('auto8', { n: 'Призы на время', task: 'collect', time: 14, tr: [['
 L('auto8', { n: 'Большой круг', tr: [['f', 18], ['fw', 4.5], ['f', 16], ['pend', 6, 0], ['f', 26], ['m', 3, -1], ['loop', 3.5, 1], ['f', 20], ['drum', 4, -4], ['f', 24]], hint: 'Колесо, маятник, петля, барабаны.', star: [44.4, 1.5], lim: 8, ref: { m: M8.ATUB }, bad: [B(M8.ATU), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Небо над парком', tr: [['f', 20], ['tramp', 10, -3], ['g', 8, 0], ['f', 18], ['kat', 14, 42, 1], ['g', 21, 0], ['f', 40]], hint: 'Батут, катапульта и рывок в воздухе.', star: [52.1, 1.5], lim: 10, ref: { m: M8.ATGB }, bad: [B(M8.AGYB), B(M8.ATUB), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Стрелковый полёт', task: 'shoot', tr: [['f', 20], ['tgt', 1.2, 0], ['m', 3, -10], ['f', 16], ['kat', 14, 45, 1], ['g', 16, 0], ['f', 26], ['tgt', 1.2, 0], ['m', 3, -10], ['f', 30]], hint: 'Тир, катапульта и снова тир.', star: [51.4, 1.5], lim: 10, ref: { m: M8.AGG }, bad: [B(M8.AGNB), B(M8.AGYB), B(M8.CAR), B(M8.BIG)] });
-L('auto8', { n: 'Вечер автопилота', tr: [['f', 20], ['see', 10, 1.8], ['f', 20], ['pend', 6, 1.5], ['f', 18], ['tramp', 10, 2.5], ['f', 4], ['w', 2.5], ['f', 28], ['m', 3, -1], ['loop', 3, 1], ['f', 28]], hint: 'Качели, маятник, батут и петля.', star: [79.3, 1.5], lim: 10, ref: { m: M8.ATGB }, bad: [B(M8.AGYB), B(M8.ATUB), B(M8.CAR), B(M8.BIG)] });
+L('auto8', { n: 'Вечер автопилота', tr: [['f', 20], ['see', 10, 1.8], ['f', 20], ['pend', 6, 1.5], ['f', 18], ['tramp', 10, 2.5], ['f', 4], ['w', 2.5], ['f', 28], ['m', 3, -1], ['loop', 3, 1], ['f', 28]], hint: 'Качели, маятник, батут и петля.', star: [79.3, 1.5], lim: 10, ref: { m: M8.ATGB2 }, bad: [B(M8.AGYB), B(M8.ATUB), B(M8.CAR), B(M8.BIG)] });
 L('auto8', { n: 'Большое автопредставление', tr: [['f', 16], ['fw', 4.5], ['f', 12], ['kat', 14, 45, 1], ['g', 16, 0], ['f', 20], ['pend', 6, 0], ['f', 24], ['m', 3, -1], ['loop', 3, 1], ['f', 14], ['drum', 3, -4], ['f', 16]], hint: 'Последний экзамен: колесо, катапульта, маятник, петля и барабаны.', star: [40.3, 1.6], lim: 10, ref: { m: M8.ATGB }, bad: [B(M8.AGYB), B(M8.ATUB), B(M8.CAR), B(M8.BIG)] });
 
 /* ===== js/4g-m9.js ===== */
@@ -6400,13 +6455,16 @@ LEVELS.trial = [];
 // Номер испытания i — его место в этом списке: по нему хранятся звёзды, машинка и призрак. Новые испытания дописывать только в конец.
 // На экране — номер no внутри своего мира; следующее испытание — trialNext (того же мира, потом следующего)
 const trialNext = (lv) => LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no + 1) || LEVELS.trial.find((x) => x.w > lv.w && x.no === 1) || null;
-const refM = (w, i) => LEVELS[wkey('drive', w)][i - 1].ref.m;
+const refM = (w, i) => { const L = LEVELS[wkey('drive', w)][i - 1]; return (L.was && !L.was.tr ? L.was.ref : L.ref).m; };   // образец уровня поменяли, а трассу нет — испытание едет на прежнем
 const trialParts = (w) => (WX[w] ? partsForX(w, 100, 'drive') : w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
 const trialGrid = (w) => ({ W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1] });
+// Трасса из участков собирается, когда она впервые понадобится: все двести сразу занимали треть запуска
 function T(w, o) {
-  const g = glueStages(w, o.st), i = LEVELS.trial.length + 1;
-  const lv = Object.assign(trialGrid(w), { mode: 'drive', key: 'trial', trial: 1, w, i, no: LEVELS.trial.filter((x) => x.w === w).length + 1, n: o.n, task: 'flag', lim: 99, limT: o.time,
-    tr: g.tr, cps: g.cps, stages: g.stages, st: o.st, len: Math.round(g.stages[g.stages.length - 1].x1), hint: o.hint, ref: Object.assign({ m: refM(w, o.m) }, g.ref), bad: o.bad || [] });
+  const i = LEVELS.trial.length + 1;
+  const lv = Object.assign(trialGrid(w), { mode: 'drive', key: 'trial', trial: 1, w, i, no: LEVELS.trial.filter((x) => x.w === w).length + 1, n: o.n, task: 'flag', lim: 99, limT: o.time, st: o.st, hint: o.hint, bad: o.bad || [] });
+  let g = null; const glue = () => g || (g = glueStages(w, o.st)), put = (k, value) => { Object.defineProperty(lv, k, { value, enumerable: true, configurable: true, writable: true }); return value; };
+  const late = { tr: () => glue().tr, cps: () => glue().cps, stages: () => glue().stages, len: () => { const q = glue().stages; return Math.round(q[q.length - 1].x1); }, ref: () => Object.assign({ m: refM(w, o.m) }, glue().ref) };
+  for (const k in late) Object.defineProperty(lv, k, { enumerable: true, configurable: true, get: () => put(k, late[k]()), set: (v) => { put(k, v); } });
   lv.all = lv.parts = trialParts(w);
   LEVELS.trial.push(lv);
 }
@@ -8647,9 +8705,34 @@ const hash1 = (k) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; retur
 // c — в пикселях экрана; w, h — размер полотна; cam — камера (ox растёт — трасса едет вправо, поэтому фон сдвигается на +ox·k)
 // soft — верх неба растворяется в фоне страницы (заставка: полотно — полоса посреди экрана)
 function skyFill(c, w, h, soft) {
-  const g = c.createLinearGradient(0, 0, 0, h * 0.75);
-  if (soft) { g.addColorStop(0, THEME_COL.bg); g.addColorStop(0.45, THEME_COL.skyTop); } else g.addColorStop(0, THEME_COL.skyTop); g.addColorStop(1, THEME_COL.bg);
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  vGrad(c, 0, 0, w, h * 0.75, soft ? [[0, THEME_COL.bg], [0.45, THEME_COL.skyTop], [1, THEME_COL.bg]] : [[0, THEME_COL.skyTop], [1, THEME_COL.bg]], h);
+}
+// Градиент сверху вниз во весь экран — самая дорогая заливка кадра, ровный цвет — самая дешёвая. Поэтому фон рисуется полосами ровного
+// цвета, соседние отличаются на один шаг яркости: глазу это тот же градиент, а стоит он в пять раз меньше. Полосы считаются один раз.
+// stops — [[место 0…1, цвет]…]; to — до какой высоты залить последним цветом
+const VGRAD = new Map();
+const rgbOf = (s) => { if (s[0] === '#') { const q = s.length < 7 ? s.replace(/[^#]/g, '$&$&') : s; return [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)).concat(1); } const v = s.match(/[\d.]+/g).map(Number); return v.length < 4 ? v.concat(1) : v; };
+function vBands(stops) {
+  const key = stops.join('|'); let B = VGRAD.get(key); if (B) return B;
+  if (VGRAD.size > 60) VGRAD.clear();
+  B = [];
+  for (let k = 1; k < stops.length; k++) {
+    const [u0, s0] = stops[k - 1], [u1, s1] = stops[k], a = rgbOf(s0), b = rgbOf(s1), n = clamp(Math.ceil(Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i])), Math.abs(a[3] - b[3]) * 64)), 1, 128);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, q = a.map((v, z) => v + (b[z] - v) * t), rgb = q.slice(0, 3).map(Math.round).join(','); B.push([u0 + (u1 - u0) * (i + 1) / n, q[3] < 1 ? `rgba(${rgb},${q[3].toFixed(3)})` : `rgb(${rgb})`]); }
+  }
+  VGRAD.set(key, B); return B;
+}
+function vGrad(c, x, y, w, h, stops, to) {
+  const d = c.getTransform().a, at = (v) => Math.round(v * d) / d;   // края полос — ровно по точкам экрана: ни щелей, ни нахлёста
+  let y0 = at(y);
+  for (const [u, col] of vBands(stops)) { const y1 = at(y + h * u); if (y1 > y0) { c.fillStyle = col; c.fillRect(x, y0, w, y1 - y0); y0 = y1; } }
+  if (to && to > y0) { c.fillStyle = stops[stops.length - 1][1]; c.fillRect(x, y0, w, to - y0); }
+}
+// лучи света: их края чёткие, а к низу они тают. Лучи рисуются ровной заливкой, а сверху — тот же фон, который к низу становится плотнее:
+// получается та же картинка. from…end — где тают (доли высоты), sky — цвета фона
+function fadeRays(c, w, h, sky, from, end) {
+  const a = rgbOf(sky[0]), b = rgbOf(sky[1]), col = (u, q) => `rgba(${[0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u)).join(',')},${q})`;
+  vGrad(c, 0, h * from, w, h * (end - from), [[0, col(from, 0)], [1, col(end, 1)]]);
 }
 function drawClouds(c, cam, w, h, base) {
   c.fillStyle = THEME_COL.cloud;
@@ -8807,16 +8890,15 @@ COLX[6] = {
 const seaT = () => (G && G.phase === 'run' && G.S ? G.S.t : 0);
 
 function drawSeaBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1);
-  c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   // лучи с поверхности
   const t = performance.now() / 1000, still = reduceMotion() ? 0 : t;
-  const rg = c.createLinearGradient(0, 0, 0, VH * 0.85); rg.addColorStop(0, THEME_COL.ray); rg.addColorStop(0.45, THEME_COL.ray); rg.addColorStop(1, THEME_COL.ray.replace(/[\d.]+\)$/, '0)'));   // к глубине луч тает
-  c.fillStyle = rg;
+  c.fillStyle = THEME_COL.ray;
   for (let k = 0; k < 6; k++) {
     const x = ((k * 0.19 * VW * 1.2 + cam.ox * 0.05) % (VW * 1.25) + VW * 1.25) % (VW * 1.25) - VW * 0.1, w = VW * (0.04 + 0.03 * hash1(k)) * (1 + 0.25 * Math.sin(still * 0.5 + k * 2));
     c.beginPath(); c.moveTo(x, -5); c.lineTo(x + w, -5); c.lineTo(x + w * 2.6 - VW * 0.12, VH * 0.85); c.lineTo(x - VW * 0.16, VH * 0.85); c.closePath(); c.fill();
   }
+  fadeRays(c, VW, VH, [THEME_COL.w0, THEME_COL.w1], 0.38, 0.85);   // к глубине луч тает
   // дальние рифы
   for (const [k, col, amp, st, dy] of [[0.12, THEME_COL.far2, 5, 5.5, 2.2], [0.26, THEME_COL.far, 3.6, 4.2, 0.9]]) {
     const s = cam.s * 0.6, X = (n) => n * st * s + cam.ox * k, n0 = Math.floor((-cam.ox * k) / (st * s)) - 1;
@@ -9029,7 +9111,7 @@ WX[6].look = {
     for (const { c: [x, y, P, s] } of S.clams) if (near(x)) drawClam(c, x, y, phaseOf(S.t, P, s) < CLAM_T, phaseOf(S.t, P, s) > P - 0.6);
     for (const T of S.torps) { const p = T.body.getPosition(); drawTorp(c, p.x, p.y, T.body.getAngle(), true, S.t); }
   },
-  front(c, tr, t, S) { drawKelp(c, tr, t, true); if (S) for (const b of S.booms) drawBoom(c, b.x, b.y, clamp((S.t - b.t) / 0.9, 0, 1)); },
+  front(c, tr, t, S) { drawKelp(c, tr, t, true); if (S) for (const b of S.booms) drawBoom(c, b.x, b.y, clamp(ago(S, b.t) / 0.9, 0, 1)); },
   fx(S, add, rnd, dt) {
     const bub = (p, vx, vy, n) => { if (Math.random() < n * dt) add(p.x + rnd(-0.1, 0.1), p.y + rnd(-0.1, 0.1), vx + rnd(-0.3, 0.3), vy + rnd(0.6, 1.6), rnd(0.04, 0.09), 0.05, rnd(0.6, 1.3), '255,255,255', 0.75); };
     for (const b of S.xp.ballast) if (b.on) bub(b.body.getWorldPoint(planck.Vec2(b.lp.x, b.lp.y - 0.3)), 0, -1.4, 26);
@@ -9051,8 +9133,7 @@ COLX[7] = {
   dark: Object.assign({}, COL.dark, { bg: '#1D1215', ground: '#352A2B', groundTop: '#6E5550', groundDeep: '#2B2122', cave: '#120B0D', far: '#33201F', far2: '#402722', w0: '#2A181B', w1: '#4A231C', rock: '#54494A', rockEdge: '#2C2425', snow: '#7B716E', drift: '#6A605E', driftEdge: '#4A4240', av: '#D6561A', avEdge: '#7A2410', thin: '#453736', thinEdge: '#D9682A', smoke: 'rgba(170,140,132,.14)', glow: '#E86A24' })
 };
 function drawVolcBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1);
-  c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const still = reduceMotion() ? 0 : performance.now() / 1000;
   for (const [k, col, amp, st, dy, z] of [[0.07, THEME_COL.far2, 11, 22, 1.4, 1], [0.18, THEME_COL.far, 6.5, 13, 0.6, 7]]) {
     const s = cam.s * 0.6, X = (n) => n * st * s + cam.ox * k, n0 = Math.floor((-cam.ox * k) / (st * s)) - 1;
@@ -9225,7 +9306,7 @@ WX[7].look = {
     for (const M of S.masses) if (near(M.x0, M.x1)) { drawMassBack(c, [M.x0, M.x1, M.y, M.h]); M.list.forEach((q, i) => { if (q.f) drawMassCell(c, q.x, q.y, q.w, q.h, q.hp / PHYS.drillT, Math.round((q.x - M.x0) / q.w - 0.5), Math.round((q.y - M.y) / q.h - 0.5)); }); }
     for (const F of S.tr.founts) if (near(F[0], F[0])) drawFount(c, F, S.t);
   },
-  front(c, tr, t, S) { if (S) for (const q of S.dust7) { const u = (S.t - q.t) / 0.6; for (let k = 0; k < 5; k++) { const a = k * 1.3 + q.x; disc(c, q.x + Math.cos(a) * u * 0.9, q.y + Math.sin(a) * u * 0.6 - u * u * 0.9, 0.13 * (1 - u), k % 2 ? THEME_COL.rock : THEME_COL.rockEdge); } } },
+  front(c, tr, t, S) { if (S) for (const q of S.dust7) { const u = ago(S, q.t) / 0.6; for (let k = 0; k < 5; k++) { const a = k * 1.3 + q.x; disc(c, q.x + Math.cos(a) * u * 0.9, q.y + Math.sin(a) * u * 0.6 - u * u * 0.9, 0.13 * (1 - u), k % 2 ? THEME_COL.rock : THEME_COL.rockEdge); } } },
   fx(S, add, rnd, dt) {
     // пар там, где вода встретила лаву; искры над горячим колесом
     for (const q of S.xp.cooler) if (q.on) { const p = q.body.getWorldPoint(q.lp); for (const L of S.lava.concat(S.flow)) if (p.x > L.x0 - PHYS.coolL && p.x < L.x1 && Math.random() < 34 * dt) add(clamp(p.x + rnd(0.6, PHYS.coolL), L.x0, L.x1), L.y + 0.1, rnd(-0.4, 0.4), rnd(1, 2.4), rnd(0.12, 0.22), 0.4, rnd(0.6, 1.3), '240,244,246', 0.6); }
@@ -9248,7 +9329,7 @@ COLX[8] = {
 const PARK_C = ['#E5484D', '#F5A524', '#3E8BD8', '#46A758', '#8E4EC6', '#E85D9B'];
 // колесо обозрения на горизонте и шатры
 function drawParkBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6, D = THEME_DARK;
   if (D) for (let k = 0; k < 50; k++) { c.beginPath(); c.arc((hash1(k) * (VW + 40) + cam.ox * 0.02 % (VW + 40) + VW + 40) % (VW + 40) - 20, hash1(k + 90) * base * 0.8, 0.6 + hash1(k + 50) * 0.9, 0, Math.PI * 2); c.fillStyle = `rgba(255,255,255,${(0.35 + 0.4 * Math.abs(Math.sin(t * 0.8 + k))).toFixed(2)})`; c.fill(); }
   else for (let n = Math.floor(-cam.ox * 0.04 / (13 * s)) - 1; n * 13 * s + cam.ox * 0.04 < VW + 6 * s; n++) {   // облака
@@ -9440,7 +9521,7 @@ PARTS.gyro.x.draw = (c, x, y, q, o) => {
   c.restore();
 };
 PARTS.gun.x.draw = (c, x, y, q, o) => {
-  const e = xState(o, q), S = o && o.S, u = e && S ? S.t - e.t : 9, k = u < 0.22 ? (1 - u / 0.22) * 0.12 : 0, n = e ? e.n : PHYS.gunN;
+  const e = xState(o, q), S = o && o.S, u = e && S ? ago(S, e.t) : 9, k = u < 0.22 ? (1 - u / 0.22) * 0.12 : 0, n = e ? e.n : PHYS.gunN;
   c.save(); c.translate(x, y); c.save(); c.rotate(GUN_A[q.d ? 1 : 0]); c.translate(-k, 0);
   if (u < 0.12) for (let j = 0; j < 5; j++) disc(c, 0.62 + j * 0.06, (hash1(j + 3) - 0.5) * 0.35, 0.1, 'rgba(255,240,200,.8)');
   c.beginPath(); c.moveTo(-0.2, 0.13); c.lineTo(0.34, 0.16); c.lineTo(0.5, 0.21); c.lineTo(0.5, -0.21); c.lineTo(0.34, -0.16); c.lineTo(-0.2, -0.13); c.closePath(); solid(c, '#E5484D', 0.2, '#7E1D22', 0.032);
@@ -9465,8 +9546,8 @@ WX[8].look = {
   },
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45;
-    S.tramps.forEach((q, i) => { if (near(q.x, q.x + 3)) drawTramp(c, S.tr.tramps[i], S.t - q.t); });
-    S.kats.forEach((q, i) => { if (near(q.x, q.x + 5)) drawKat(c, S.tr.kats[i], q.on >= 0 ? 1 : 2, S.t - q.t); });
+    S.tramps.forEach((q, i) => { if (near(q.x, q.x + 3)) drawTramp(c, S.tr.tramps[i], ago(S, q.t)); });
+    S.kats.forEach((q, i) => { if (near(q.x, q.x + 5)) drawKat(c, S.tr.kats[i], q.on >= 0 ? 1 : 2, ago(S, q.t)); });
     for (const q of S.sees) if (near(q.x - 8, q.x + 8)) drawSee(c, q.x, q.y, q.L, q.h, q.body.getAngle());
     for (const q of S.drums) { const p = q.body.getPosition(); if (near(p.x, p.x)) drawDrum(c, p.x, p.y, q.body.getAngle(), q.v); }
     for (const F of S.fws) if (near(F.x, F.x + 16)) { drawFerris(c, F, F.cabs.map((Q) => { const p = Q.b.getPosition(); return [p.x, p.y, Q.lo, Q.ro]; }), fwTurn(F.T, F.t)); if (F.barOn) { c.strokeStyle = '#F5A524'; c.lineWidth = 0.15; c.lineCap = 'round'; c.beginPath(); c.moveTo(F.x - 0.1, F.y); c.lineTo(F.x - 0.1, F.y + 1.5); c.stroke(); } }
@@ -9477,7 +9558,7 @@ WX[8].look = {
   front(c, tr, t, S) {
     if (!S) return;
     for (const q of S.shots) { const p = q.body.getPosition(); disc(c, p.x, p.y, PHYS.gunR, '#FFD65C', '#8A5A12', 0.035); disc(c, p.x - 0.05, p.y + 0.06, 0.05, 'rgba(255,255,255,.8)'); }
-    for (const q of S.pops8) { const u = (S.t - q.t) / 0.9; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + q.x, r = 0.3 + u * (1.1 + 0.8 * hash1(k)); c.save(); c.translate(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r - u * u * 0.9); c.rotate(a + u * 6); c.globalAlpha = 1 - u; c.fillStyle = PARK_C[k % 6]; c.fillRect(-0.09, -0.05, 0.18, 0.1); c.restore(); } }
+    for (const q of S.pops8) { const u = ago(S, q.t) / 0.9; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + q.x, r = 0.3 + u * (1.1 + 0.8 * hash1(k)); c.save(); c.translate(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r - u * u * 0.9); c.rotate(a + u * 6); c.globalAlpha = 1 - u; c.fillStyle = PARK_C[k % 6]; c.fillRect(-0.09, -0.05, 0.18, 0.1); c.restore(); } }
   },
   fx(S, add, rnd, dt) {
     for (const q of S.xp.turbo) if (q.on && Math.random() < 40 * dt) { const p = q.body.getWorldPoint(planck.Vec2(q.lp.x - 0.7, q.lp.y)); add(p.x, p.y, rnd(-3, -1), rnd(-0.4, 0.6), rnd(0.1, 0.18), rnd(0.3, 0.45), 0.5, THEME_DARK ? '150,190,240' : '120,170,225', 0.5); }
@@ -9508,11 +9589,15 @@ function fern(c, x, y, l, a, col) {
   c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx + nx, my + ny, ex, ey); c.quadraticCurveTo(mx - nx, my - ny, x, y); c.closePath(); c.fillStyle = col; c.fill();
 }
 function drawJunBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6, D = THEME_DARK, P = D ? JUN_D : JUN_L;
   // лучи солнца (луна ночью)
   if (D) { const mx = VW * 0.76, my = VH * 0.16; const q = c.createRadialGradient(mx, my, 0, mx, my, 5 * s); q.addColorStop(0, 'rgba(230,240,210,.28)'); q.addColorStop(1, 'rgba(230,240,210,0)'); c.fillStyle = q; c.fillRect(mx - 5 * s, my - 5 * s, 10 * s, 10 * s); c.beginPath(); c.arc(mx, my, 1.1 * s, 0, 7); c.fillStyle = '#E9F0D2'; c.fill(); }
-  else for (let k = 0; k < 5; k++) { const x = VW * (0.1 + k * 0.22) + Math.sin(t * 0.15 + k) * 12 + (cam.ox * 0.03) % 40, w = (1.2 + hash1(k + 5) * 1.6) * s; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - VH * 0.35, VH); c.lineTo(x - w - VH * 0.35, VH); c.closePath(); const q = c.createLinearGradient(0, 0, 0, VH); q.addColorStop(0, 'rgba(255,255,235,.5)'); q.addColorStop(1, 'rgba(255,255,235,0)'); c.fillStyle = q; c.fill(); }
+  else {
+    c.fillStyle = 'rgba(255,255,235,.5)';
+    for (let k = 0; k < 5; k++) { const x = VW * (0.1 + k * 0.22) + Math.sin(t * 0.15 + k) * 12 + (cam.ox * 0.03) % 40, w = (1.2 + hash1(k + 5) * 1.6) * s; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - VH * 0.35, VH); c.lineTo(x - w - VH * 0.35, VH); c.closePath(); c.fill(); }
+    fadeRays(c, VW, VH, [THEME_COL.w0, THEME_COL.w1], 0, 1);
+  }
   // ступенчатая пирамида и холмы вдали
   { const k = 0.06, st = 34, off = cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.beginPath(); c.moveTo(0, VH); for (let x = 0; x <= VW + 12; x += 12) { const u = (x - off) / s; c.lineTo(x, base - (2.6 + 1.1 * Math.sin(u * 0.23) + 0.6 * Math.sin(u * 0.61 + 1)) * s); } c.lineTo(VW, VH); c.fill();
@@ -9537,7 +9622,7 @@ function drawJunBack(c, cam, base) {
     if (st < 6) { c.fillStyle = D ? 'rgba(60,110,95,.22)' : 'rgba(235,248,225,.38)'; c.fillRect(0, base - 3.4 * s, VW, VH); }   // туман
   }
   // кусты у самой дороги
-  { const k = 0.36, st = 2.6, off = cam.ox * k; for (let n = Math.floor(-off / (st * s)) - 1; n * st * s + off < VW + 3 * s; n++) { const q = hash1(n + 77), x = n * st * s + off, r = (1.1 + q * 0.7) * s; c.fillStyle = P[(Math.abs(n * 3)) % 4]; c.globalAlpha = 0.9; c.beginPath(); c.arc(x, base + 0.9 * s, r, 0, 7); c.fill(); } c.globalAlpha = 1; const q = c.createLinearGradient(0, base + 0.9 * s, 0, base + 9 * s); q.addColorStop(0, P[2]); q.addColorStop(1, D ? '#0B1A17' : '#1E4A36'); c.fillStyle = q; c.fillRect(0, base + 0.9 * s, VW, VH); }
+  { const k = 0.36, st = 2.6, off = cam.ox * k; for (let n = Math.floor(-off / (st * s)) - 1; n * st * s + off < VW + 3 * s; n++) { const q = hash1(n + 77), x = n * st * s + off, r = (1.1 + q * 0.7) * s; c.fillStyle = P[(Math.abs(n * 3)) % 4]; c.globalAlpha = 0.9; c.beginPath(); c.arc(x, base + 0.9 * s, r, 0, 7); c.fill(); } c.globalAlpha = 1; vGrad(c, 0, base + 0.9 * s, VW, 8.1 * s, [[0, P[2]], [1, D ? '#0B1A17' : '#1E4A36']], VH); }
   // лианы сверху, светлячки ночью, бабочки днём
   for (let k = 0; k < 9; k++) { const w = VW + 120, x = ((hash1(k + 21) * w + cam.ox * 0.3) % w + w) % w - 60, l = VH * (0.08 + 0.2 * hash1(k + 31)), sw = Math.sin(t * 0.7 + k * 1.7) * 7; c.strokeStyle = P[k % 4]; c.lineWidth = Math.max(2, 0.12 * s); c.beginPath(); c.moveTo(x, -4); c.quadraticCurveTo(x + sw * 0.3, l * 0.6, x + sw, l); c.stroke(); c.fillStyle = P[(k + 1) % 4]; for (let i = 1; i < 5; i++) { const u = i / 5, px = x + sw * u * u, py = l * u; c.beginPath(); c.ellipse(px + (i % 2 ? 5 : -5), py, 6, 3, i % 2 ? 0.5 : -0.5, 0, 7); c.fill(); } }
   for (let k = 0; k < 8; k++) { const x = ((hash1(k + 61) * (VW + 60) + cam.ox * 0.45 + Math.sin(t * 0.6 + k * 2) * 30) % (VW + 60) + VW + 60) % (VW + 60) - 30, y = base - (1 + 6 * hash1(k + 71)) * s + Math.sin(t * 0.9 + k) * 14;
@@ -9667,7 +9752,7 @@ function drawIdol(c, x, y, t) {
 }
 // ---------- детали ----------
 PARTS.jumper.x.draw = (c, x, y, q, o) => {
-  const S = o && o.S, u = S && S.jumpAt !== undefined ? S.t - S.jumpAt : 9, k = u < 0.35 ? Math.sin(Math.min(1, u / 0.08) * Math.PI / 2) * (1 - Math.max(0, u - 0.12) / 0.23) : 0, ready = clamp(u / PHYS.jumpR, 0, 1), G1 = '#4FA83E', E = '#1F5418';
+  const S = o && o.S, u = S && S.jumpAt !== undefined ? ago(S, S.jumpAt) : 9, k = u < 0.35 ? Math.sin(Math.min(1, u / 0.08) * Math.PI / 2) * (1 - Math.max(0, u - 0.12) / 0.23) : 0, ready = clamp(u / PHYS.jumpR, 0, 1), G1 = '#4FA83E', E = '#1F5418';
   c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
   for (const s of [-1, 1]) { const kx = s * (0.42 - 0.24 * k), ky = -0.02 - 0.2 * k, fx = s * (0.26 + 0.04 * k), fy = -0.3 - 0.55 * k; for (const [w, col] of [[0.17, E], [0.115, G1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(s * 0.14, 0.03); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke(); c.lineWidth = w * 0.72; c.beginPath(); c.moveTo(fx - 0.05, fy); c.lineTo(fx + s * 0.17 + 0.04, fy - 0.015); c.stroke(); } disc(c, kx, ky, 0.04, '#8FDB78'); }
   rrect(c, -0.24, -0.13, 0.48, 0.34, 0.14); solid(c, G1, 0.17, E, 0.032); for (const s of [-1, 1]) { disc(c, s * 0.13, 0.21, 0.085, '#8FDB78', E, 0.025); disc(c, s * 0.13 + 0.015, 0.22, 0.04, '#1B2A16'); }
@@ -9704,9 +9789,9 @@ WX[9].look = {
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45;
     S.tr.rings.forEach(([x, y], k) => { if (near(x, x)) drawRing(c, x, y, S.t, !!S.rope && S.rope.k === k); });
-    for (const Q of S.monks) if (near(Q.x, Q.x)) drawMonkey(c, Q.x, Q.y + Q.h, S.t, Q.n ? S.t - Q.t : 9);
+    for (const Q of S.monks) if (near(Q.x, Q.x)) drawMonkey(c, Q.x, Q.y + Q.h, S.t, Q.n ? ago(S, Q.t) : 9);
     for (const T of S.totems) if (near(T.x, T.x)) drawTotem(c, T.x, T.y, T.h, phaseOf(S.t, T.P, T.s) > T.P - 0.35 || phaseOf(S.t, T.P, T.s) < 0.12);
-    for (const B of S.vbrs) if (near(B.x0, B.x1)) drawVbr(c, B.x0, B.x1, B.y, B.list.map(({ b, w }) => { const p = b.getPosition(); return [p.x, p.y, b.getAngle(), w]; }), B.cut, B.t0 !== null && B.T ? (S.t - B.t0) / B.T : 0);
+    for (const B of S.vbrs) if (near(B.x0, B.x1)) drawVbr(c, B.x0, B.x1, B.y, B.list.map(({ b, w }) => { const p = b.getPosition(); return [p.x, p.y, b.getAngle(), w]; }), B.cut, B.t0 !== null && B.T ? ago(S, B.t0) / B.T : 0);
     for (const R of S.rolls) if (!R.end && near(R.x, R.x)) drawRollStone(c, R.x, R.y + PHYS.rollR, R.a);
   },
   front(c, tr, t, S) {
@@ -9716,7 +9801,7 @@ WX[9].look = {
     if (S.rope) { const p = S.rope.g.body.getWorldPoint(S.rope.g.lp), x = S.rope.x, y = S.rope.y; c.save(); c.lineCap = 'round'; c.strokeStyle = '#7A5A24'; c.lineWidth = 0.1; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(x, y - 0.3); c.stroke(); c.strokeStyle = '#E3C88A'; c.lineWidth = 0.055; c.stroke(); hookIron(c, x, y - 0.36, Math.atan2(y - p.y, x - p.x)); c.restore(); }
   },
   fx(S, add, rnd, dt) {
-    if (S.t - S.jumpAt < 0.09) for (const q of S.xp.jumper) { const p = q.body.getWorldPoint(q.lp); for (let k = 0; k < 2; k++) add(p.x + rnd(-0.6, 0.6), p.y - 0.8, rnd(-2.2, 2.2), rnd(0.2, 1), rnd(0.12, 0.2), 0.3, 0.5, THEME_DARK ? '150,180,130' : '130,120,80', 0.5); }
+    if (ago(S, S.jumpAt) < 0.09) for (const q of S.xp.jumper) { const p = q.body.getWorldPoint(q.lp); for (let k = 0; k < 2; k++) add(p.x + rnd(-0.6, 0.6), p.y - 0.8, rnd(-2.2, 2.2), rnd(0.2, 1), rnd(0.12, 0.2), 0.3, 0.5, THEME_DARK ? '150,180,130' : '130,120,80', 0.5); }
     for (const w of S.wheels) { const p = w.body.getPosition(); if (Math.abs(w.body.getLinearVelocity().x) > 0.8 && S.tr.swamps.some((q) => p.x > q[0] && p.x < q[1] && p.y - w.r - q[2] < 0.2) && Math.random() < 22 * dt) add(p.x - w.r * 0.7, p.y - w.r + 0.15, rnd(-2.4, -0.4), rnd(1, 3), rnd(0.06, 0.12), 0.05, 0.6, '96,116,52', 0.85); }
     for (const a of S.avs) if (a.front !== null && a.front < a.x1 && Math.random() < 26 * dt) add(a.front - rnd(1, 3), (groundAt(S.tr, a.front - 2) ?? 0) + 0.2, rnd(-2, 0.5), rnd(0.5, 2), rnd(0.2, 0.4), 0.4, 0.8, THEME_DARK ? '120,130,100' : '150,135,100', 0.5);
   }
@@ -9742,7 +9827,7 @@ COLX[10] = {
 const NEON = ['#19C8DC', '#E84BC4', '#8E6BF2', '#F5A524', '#3BD98B'];
 // город: два ряда башен, летающие машины
 function drawFutBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH), D = THEME_DARK; g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  const D = THEME_DARK; vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6;
   if (D) for (let k = 0; k < 46; k++) { c.beginPath(); c.arc(((hash1(k) * (VW + 40) + cam.ox * 0.02) % (VW + 40) + VW + 40) % (VW + 40) - 20, hash1(k + 90) * base * 0.75, 0.6 + hash1(k + 50) * 0.8, 0, 7); c.fillStyle = `rgba(210,225,255,${(0.3 + 0.35 * Math.abs(Math.sin(t * 0.7 + k))).toFixed(2)})`; c.fill(); }
   // большая планета или солнце
@@ -9771,7 +9856,7 @@ function drawFutBack(c, cam, base) {
     if (hash1(n + 71) > 0.66) { const col = NEON[((n % 5) + 5) % 5], yy = base - h * 0.84; c.globalAlpha = (D ? 0.85 : 0.6) * (0.8 + 0.2 * Math.sin(t * 2 + n)); c.strokeStyle = col; c.lineWidth = Math.max(1.5, 0.1 * s); rrect(c, x + w * 0.22, yy, w * 0.56, 0.9 * s, 0.14 * s); c.stroke(); c.beginPath(); c.arc(x + w * 0.5, yy + 0.45 * s, 0.2 * s, 0, 7); c.stroke(); c.globalAlpha = 1; }
   } }
   // нижние этажи города — в пропастях
-  { const q = c.createLinearGradient(0, base + 0.2 * s, 0, base + 9 * s); q.addColorStop(0, THEME_COL.far); q.addColorStop(1, D ? '#0B0E24' : '#5E7196'); c.fillStyle = q; c.fillRect(0, base + 0.2 * s, VW, VH);
+  { vGrad(c, 0, base + 0.2 * s, VW, 8.8 * s, [[0, THEME_COL.far], [1, D ? '#0B0E24' : '#5E7196']], VH);
     for (let n = Math.floor(-cam.ox * 0.16 / (1.1 * s)) - 1; n * 1.1 * s + cam.ox * 0.16 < VW + s; n++) for (let j = 0; j < 9; j++) { const h = hash1(n * 13 + j * 5); if (h < 0.7) continue; c.fillStyle = h > 0.95 ? NEON[(j + n + 500) % 5] : D ? 'rgba(255,226,150,.4)' : 'rgba(255,255,255,.32)'; c.fillRect(n * 1.1 * s + cam.ox * 0.16, base + (1.1 + j * 0.9) * s, 0.42 * s, 0.24 * s); } }
 }
 const futBusy = (tr) => tr.busy10 || (tr.busy10 = [].concat(tr.fbars.map((q) => [q[0] - 2, q[0] + 2]), tr.lases.map((q) => [q[0] - 2, q[0] + 2]), tr.crushes.map((q) => [q[0] - 2, q[0] + 4]), tr.ports.map((q) => [q[0] - 3, q[2] + 3]), tr.scans.map((q) => [q[0] - 1, q[1] + 1]), tr.plas.map((q) => [q[0] - 1, q[1] + 1]), tr.holos.map((q) => [q[0] - 1, q[1] + 1]), tr.gcs.map((q) => [q[0] - 2, q[2] + 2])));
@@ -9890,7 +9975,7 @@ function drawCrystal(c, x, y, t) {
 }
 // ---------- детали ----------
 PARTS.blink.x.draw = (c, x, y, q, o) => {   // телепорт: кольцо с синей линзой и шеврон
-  const e = xState(o, q), S = o && o.S, on = !!(e && e.on), t = o && o.t || 0, k = !S || S.blinkAt === undefined ? 1 : clamp((S.t - S.blinkAt) / PHYS.blinkR, 0, 1);
+  const e = xState(o, q), S = o && o.S, on = !!(e && e.on), t = o && o.t || 0, k = !S || S.blinkAt === undefined ? 1 : clamp(ago(S, S.blinkAt) / PHYS.blinkR, 0, 1);
   c.save(); c.translate(x, y); rrect(c, -0.32, -0.32, 0.64, 0.64, 0.15); solid(c, '#EDF1F8', 0.32, '#46536D', 0.034); disc(c, 0, 0, 0.245, '#262D4A');
   disc(c, 0, 0, 0.19, rgr(c, 'blk', -0.06, 0.08, 0.02, 0, 0, 0.2, [[0, '#B8F4FF'], [0.5, '#2F8CFF'], [1, '#1B3FA8']])); if (on) disc(c, 0, 0, 0.19, 'rgba(255,255,255,.85)');
   c.beginPath(); c.arc(0, 0, 0.22, Math.PI / 2, Math.PI / 2 - k * Math.PI * 2, true); c.strokeStyle = k >= 1 ? '#5FE6F2' : '#F5A524'; c.lineWidth = 0.05; c.stroke();
@@ -9924,7 +10009,7 @@ WX[10].look = {
   },
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45, t = S.t, w = S.wt, tr = S.tr;
-    for (const q of tr.gcs) if (near(q[0], q[2])) drawGcF(c, q, t); for (const Q of S.ports) if (near(Q.q[0], Q.q[2])) drawPortF(c, Q.q, t, Math.max(0, 1 - (S.t - Q.t) / 0.7));
+    for (const q of tr.gcs) if (near(q[0], q[2])) drawGcF(c, q, t); for (const Q of S.ports) if (near(Q.q[0], Q.q[2])) drawPortF(c, Q.q, t, Math.max(0, 1 - ago(S, Q.t) / 0.7));
     for (const q of tr.plas) if (near(q[0], q[1])) drawPlasF(c, q, t); for (const q of tr.holos) if (near(q[0], q[1])) drawHoloF(c, q, w);
     for (const K of S.crushes) if (near(K.q[0], K.q[0])) drawCrushF(c, K.q, K.h, w); for (const q of tr.fbars) if (near(q[0], q[0])) drawBarF(c, q, t);
   },
@@ -9932,7 +10017,7 @@ WX[10].look = {
     if (!S) return; const x0 = S.cabPos().x, y0 = S.cabPos().y, near = (a, b) => b > x0 - 45 && a < x0 + 45;
     for (const q of tr.lases) if (near(q[0], q[0])) drawLasF(c, q, S.wt); for (const q of tr.scans) if (near(q[0], q[1])) drawScanF(c, q, S.wt);
     for (const b of S.blinks) {   // след скачка: полоса света и два кольца
-      const u = (S.t - b.t) / 0.55; if (u > 1 || u < 0) continue; c.save(); c.globalAlpha = 1 - u; const g = c.createLinearGradient(b.x, 0, b.x1, 0); g.addColorStop(0, 'rgba(47,140,255,0)'); g.addColorStop(1, 'rgba(140,245,255,.75)'); c.strokeStyle = g; c.lineCap = 'round';
+      const u = ago(S, b.t) / 0.55; if (u > 1 || u < 0) continue; c.save(); c.globalAlpha = 1 - u; const g = c.createLinearGradient(b.x, 0, b.x1, 0); g.addColorStop(0, 'rgba(47,140,255,0)'); g.addColorStop(1, 'rgba(140,245,255,.75)'); c.strokeStyle = g; c.lineCap = 'round';
       for (let k = -2; k <= 2; k++) { c.lineWidth = 0.1 + 0.05 * (k & 1); c.beginPath(); c.moveTo(b.x - 1 + 0.4 * hash1(k + 9), b.y + k * 0.32); c.lineTo(b.x1 + 0.6, b.y1 + k * 0.32); c.stroke(); }
       c.strokeStyle = '#8CF5FF'; c.lineWidth = 0.13 * (1 - u) + 0.02; for (const [x, y] of [[b.x, b.y], [b.x1, b.y1]]) { c.beginPath(); c.ellipse(x, y, 0.8 + u * 1.6, 1.3 + u * 1.7, 0, 0, 7); c.stroke(); } c.restore();
     }
@@ -9942,8 +10027,8 @@ WX[10].look = {
     if (S.gup) { c.save(); c.strokeStyle = THEME_DARK ? 'rgba(255,155,228,.55)' : 'rgba(200,40,160,.4)'; c.lineWidth = 0.07; c.lineCap = 'round'; for (let k = 0; k < 6; k++) { const u = (S.t * 0.9 + hash1(k)) % 1, x = x0 - 2.4 + k * 0.95; c.globalAlpha = Math.sin(u * Math.PI); c.beginPath(); c.moveTo(x, y0 - 2.2 + u * 3.4); c.lineTo(x, y0 - 1.7 + u * 3.4); c.stroke(); } c.restore(); }
   },
   fx(S, add, rnd, dt) {
-    for (const Q of S.ports) if (S.t - Q.t < 0.4 && Math.random() < 60 * dt) add(Q.q[2] + 0.4, Q.q[3] + rnd(0.2, 3), rnd(1, 4), rnd(-1, 1.5), rnd(0.06, 0.12), 0.04, 0.6, '255,160,70', 0.9);
-    if (S.t - S.blinkAt < 0.25 && Math.random() < 90 * dt) { const p = S.cabPos(); add(p.x + rnd(-1.4, 1.4), p.y + rnd(-0.9, 1), rnd(-1.5, 1.5), rnd(-1, 1.6), rnd(0.05, 0.1), 0.03, 0.55, THEME_DARK ? '140,245,255' : '30,150,220', 0.9); }
+    for (const Q of S.ports) if (ago(S, Q.t) < 0.4 && Math.random() < 60 * dt) add(Q.q[2] + 0.4, Q.q[3] + rnd(0.2, 3), rnd(1, 4), rnd(-1, 1.5), rnd(0.06, 0.12), 0.04, 0.6, '255,160,70', 0.9);
+    if (ago(S, S.blinkAt) < 0.25 && Math.random() < 90 * dt) { const p = S.cabPos(); add(p.x + rnd(-1.4, 1.4), p.y + rnd(-0.9, 1), rnd(-1.5, 1.5), rnd(-1, 1.6), rnd(0.05, 0.1), 0.03, 0.55, THEME_DARK ? '140,245,255' : '30,150,220', 0.9); }
   }
 };
 Object.assign(WX_SND, {
@@ -10013,22 +10098,49 @@ function taskTxt(lv) {
 }
 
 let toastTm = 0;
+function toastOff() { clearTimeout(toastTm); const el = $('#toast'); el.hidden = true; el.classList.remove('on'); }
 function toast(text, ms) {
-  const el = $('#toast'); el.textContent = text; el.hidden = false;
+  const el = $('#toast'); el.textContent = text; el.hidden = false; toastPlace(el);
   requestAnimationFrame(() => el.classList.add('on'));
-  clearTimeout(toastTm); toastTm = setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 250); }, ms || 2000);
+  clearTimeout(toastTm); toastTm = setTimeout(() => { el.classList.remove('on'); toastTm = setTimeout(() => { el.hidden = true; }, 250); }, ms || 2000);
+}
+// Надпись не закрывает заголовки, вкладки и кнопки: сначала место под шапкой, потом внизу, потом — где свободно
+function toastPlace(el) {
+  const root = UI.sheet ? $('#sheet') : UI.view === 'game' ? $('#game') : $('#app'), H = window.innerHeight, W = window.innerWidth, cs = getComputedStyle(document.documentElement);
+  const safe = (k) => parseFloat(cs.getPropertyValue(k)) || 0, head = root.querySelector('.gbar, .hbar'), hb = head ? head.getBoundingClientRect().bottom : 0;
+  const all = [...root.querySelectorAll('button, a, input, h1, h2, h3, .hbar, .gbar, .pal, .gnote, .pcount, .seg, .gedit, .tabs')].map((q) => [q.getBoundingClientRect(), q.matches('h1, h2, h3, .hbar, .gbar, .pal, .gnote, .pcount, .seg, .seg button, .gedit, .tabs, .btn, .ib, .go, .pad') ? 6 : 1])
+    .filter(([r]) => r.width && r.height && r.bottom > 0 && r.top < H);   // карточка списка — не беда, заголовок и кнопка важнее
+  // надпись посередине полосы a…b; сколько всего она при этом закрывает
+  const put = (a, b) => {
+    el.style.maxWidth = b - a < W ? b - a - 16 + 'px' : ''; el.style.left = (a + b) / 2 + 'px';
+    const h = el.offsetHeight, w = el.offsetWidth, x0 = (a + b - w) / 2 - 4, x1 = x0 + w + 8, busy = all.filter(([r]) => r.right > x0 && r.left < x1).map(([r, k]) => [r.top - 4, r.bottom + 4, k]);
+    const lo = Math.max(hb, safe('--sat')) + 8, hi = H - h - 14 - safe('--sab'), over = (y) => busy.reduce((a, [p, q, k]) => a + k * Math.max(0, Math.min(q, y + h) - Math.max(p, y)), 0);
+    const list = [lo, hi]; for (let y = lo + 8; y < hi; y += 8) list.push(y);
+    let best = lo, bo = Infinity; for (const y of list) { const o = over(y); if (o < bo) { bo = o; best = y; } if (!o) break; }
+    el.style.top = Math.round(Math.max(0, best)) + 'px'; return bo;
+  };
+  const nt = $('#gNote'), side = UI.view === 'game' && !UI.sheet && !nt.hidden ? nt.getBoundingClientRect().left : 0;
+  if (put(0, W) && side > W * 0.4) put($('#pal').getBoundingClientRect().right, side);   // телефон боком, справа — подсказка: место слева от неё
 }
 function sheet(html, onClick) {
   const sh = $('#sheet'), veil = $('#veil');
-  sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true;
+  clearTimeout(shOut); sh.classList.remove('out'); veil.classList.remove('out');
+  sh.innerHTML = html; sh.hidden = false; veil.hidden = false; UI.sheet = true; sh.scrollTop = 0;
   sh.onclick = (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'close') closeSheet(); else if (onClick) onClick(b.dataset.act, b); };
   veil.onclick = closeSheet;
 }
-function closeSheet() { $('#sheet').hidden = true; $('#veil').hidden = true; UI.sheet = false; }
+// окно закрывается сразу (касания уже проходят к экрану под ним), а гаснет ещё 0,16 с
+let shOut = 0;
+function closeSheet() {
+  const sh = $('#sheet'), veil = $('#veil'), was = UI.sheet; UI.sheet = false; clearTimeout(shOut);
+  const end = () => { sh.hidden = veil.hidden = true; sh.classList.remove('out'); veil.classList.remove('out'); };
+  if (!was || !moves()) { end(); return; }
+  sh.classList.add('out'); veil.classList.add('out'); shOut = setTimeout(end, 160);
+}
 
 // ---------- экраны меню ----------
 function show(view) {
-  if (UI.view !== view) { clearTimeout(toastTm); $('#toast').hidden = true; $('#toast').classList.remove('on'); }   // надпись прошлого экрана на новый не едет
+  if (UI.view !== view) toastOff();   // надпись прошлого экрана на новый не едет
   UI.view = view;
   const game = view === 'game';
   $('#game').hidden = !game; $('#app').hidden = game;
@@ -10595,15 +10707,15 @@ function updCount() {
 }
 function setPhase(ph) {
   if (ph !== 'build' && G.fly) { G.noteAfter = false; flyEnd(); }
-  G.phase = ph;
-  const build = ph === 'build';
+  const build = ph === 'build', from = build && G.phase === 'run' ? G.camR : null;
+  G.phase = ph; G.vr = null;
   $('#game').dataset.phase = ph;
   $('#gTitle').textContent = G.lv.endless ? `${G.lv.n} · ${WORLDS[G.lv.w - 1].name}` : `${G.lv.no || G.lv.i}. ${G.lv.n}`;
   $('#gTask').textContent = partsLine();
   const tools = build
     ? `${G.lv.endless ? '' : '<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">' + ICO.eye + '</button>'}
        <button type="button" class="ib" data-g="info" aria-label="Задание и детали" title="Задание и детали">${ICO.info}</button>`
-    : `${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>
+    : `${G.lv.star ? `<span class="gstar" id="gStar" role="img" aria-label="Звёздочка на трассе">${starSvg(false)}</span>` : ''}${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>
       <button type="button" class="ib" data-g="pause" aria-label="Пауза" title="Пауза">${ICO.pause}</button>`;
   G.paused = false; $('#gPause').hidden = true;
   $('#gEdit').hidden = !build;
@@ -10623,14 +10735,16 @@ function setPhase(ph) {
     const has = (...t) => G.m.parts.some((q) => t.includes(q.t));
     const pads = PADS.filter((p) => has(...p.t) && (p.k !== 'pop' || G.lv.w === 2));
     foot.innerHTML = `<div class="ctl l"><button type="button" class="pad" data-pad="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg></button>`).join('')}</div>` : ''}
+      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg>${PADQ[p.k] ? (PADQ[p.k](G.S)[0] === null ? '<i></i>' : '<u></u>') : ''}</button>`).join('')}</div>` : ''}
       <button type="button" class="pad gas" data-pad="gas" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
     bindPads();
   }
   $('#gRes').hidden = true;
+  if (from) mixBack(from);
   if (!build) hideNote();
   musWorld(G.lv.w, !build);
   updUndo(); if (G.tut) tutShow();
+  if (build) palFit();
   G.dirty = true;
 }
 // «Отменить» и «Вернуть» бледнеют, когда нечего
@@ -10659,7 +10773,23 @@ function buildPalette() {
   items.push({ t: 'cab', n: 'Кабина' }, { t: 'erase', n: 'Ластик' });
   $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="150" height="150" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
   $('#pal').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
+  palFit();
 }
+// лента деталей: последняя видна наполовину — ясно, что дальше есть ещё; у края тень. Помещаются все — просто стоят в ряд
+function palFit() {
+  const el = $('#pal'); if (!G || G.phase !== 'build' || el.hidden || !el.firstChild) return;
+  const land = VW > VH, cs = getComputedStyle(el), gap = 6, n = el.children.length, px = (k) => parseFloat(cs[k]) || 0;
+  const room = land ? el.clientHeight - px('paddingTop') - px('paddingBottom') : el.clientWidth - px('paddingLeft') - px('paddingRight');
+  const min = land ? (VH <= 430 ? 58 : 66) : 64, base = land ? (VH <= 430 ? 62 : 70) : 72, fits = n * base + (n - 1) * gap <= room;
+  // сколько деталей видно целиком: такой размер, чтобы k с половиной деталей заняли всё место
+  let size = base; if (!fits) for (let k = Math.floor(room / (base + gap)) + 1; k > 0; k--) { size = (room - k * gap) / (k + 0.5); if (size >= min) break; }
+  el.style.setProperty('--pi', (Math.floor(size * 10) / 10) + 'px'); palEdge();
+}
+function palEdge() {
+  const el = $('#pal'), land = VW > VH, at = land ? el.scrollTop : el.scrollLeft, max = land ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+  el.classList.toggle('more0', at > 4); el.classList.toggle('more1', at < max - 4);
+}
+$('#pal').addEventListener('scroll', palEdge, { passive: true });
 function drawIcon(cv) {
   const t = cv.dataset.ico, c = cv.getContext('2d');
   const K = cv.width / 2;
@@ -10752,9 +10882,11 @@ function showNote() {
   const mv = G.m.parts.length && !store.get('seen', {}).mv ? '<p class="muted">Поставленную деталь можно передвинуть: подержите на ней палец и ведите.</p>' : '';
   el.classList.remove('step');
   el.innerHTML = `${nw}${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${mv}<button type="button" class="btn sm" data-g="note">Понятно</button>`;
-  el.hidden = false;
+  noteMix(() => { el.hidden = false; });
 }
-function hideNote() { $('#gNote').hidden = true; }
+function hideNote() { const el = $('#gNote'); if (!el.hidden) noteMix(() => { el.hidden = true; }); }
+// подсказка открылась или закрылась — сетка плавно переезжает на своё место
+function noteMix(fn) { const m = G && G.phase === 'build' && !G.fly && !G.mix && G.camB; fn(); $('#game').classList.toggle('noted', !$('#gNote').hidden); if (m) mixStart(G.camB, boardAt, 220); if (G) G.dirty = true; }
 
 // ---------- действия ----------
 function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); G.redo = []; }
@@ -10779,7 +10911,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'build') { quitRun(); setPhase('build'); }
   else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; if (G.m.parts.length) seen.mv = 1; store.set('seen', seen); hideNote(); }
-  else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
+  else if (a === 'preview') { flyEnd(); pvSet(!G.preview); }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } stepBack(G.undo, G.redo); }
   else if (a === 'redo') { if (!G.redo.length) { toast('Возвращать нечего'); return; } stepBack(G.redo, G.undo); }
   else if (a === 'garage') renderGarage();
@@ -10845,7 +10977,7 @@ function autoTxt(lv) {
 // ---------- заезд ----------
 // cp — в испытании: продолжить с этого чекпойнта (часы идут дальше: t0 — сколько секунд уже прошло)
 function runStart(cp) {
-  sfx('go');
+  sfx('go'); toastOff();
   const on = Number.isInteger(cp), was = G.S, t0 = on ? (was.t0 || 0) + (was.state === 'run' ? was.t : was.endT) : 0;
   if (G.lv.endless) { G.lv = endlessLv(G.lv.w, newSeed()); G.tr = null; }   // бесконечная трасса каждый раз новая
   G.S = simCreate(G.lv, G.m, G.mode, on ? { cp } : null);
@@ -10854,8 +10986,10 @@ function runStart(cp) {
   G.ghost = gh && ghostOn() ? ghostGet(G.wk, G.lv.i) : null;
   if (gh) ghostRecStart(G.S);
   G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false, mag: false, pist: false }; G.resShown = false;
-  G.cam = null;
+  G.cam = G.shk = G.sparks = null; G.fdt = 0;
+  const from = G.phase === 'build' ? G.camB : null, S = G.S;
   setPhase('run');
+  mixStart(from, () => { const p = S.cabPos(); return [p.x, p.y]; }, 320, -1);   // камера едет от мастерской к заезду, машинка не прыгает
 }
 // кнопки «Водителя»: ракеты и вентиляторы — пока держат, сброс и шары — по нажатию
 const PADS = [
@@ -10870,7 +11004,34 @@ const PADS = [
   { k: 'winch', t: ['winch'], n: 'Лебёдка', svg: '<circle cx="8" cy="14" r="5"/><circle cx="8" cy="14" r="1.6" class="f"/><path d="M8 9L20 4M18 2.5l2 1.5-1.5 2"/>' }
 ];
 for (const w in WX) PADS.push(...WX[w].pads.filter((p) => !PADS.some((q) => q.k === p.k)));   // миры с шестого; keys — клавиши
+// запас на кнопке: [кольцо 0…1 — сколько осталось или насколько зарядилось, число — сколько штук]. Нет запаса — кнопка обычная
+const part1 = (a, b) => (b > 0 ? clamp(a / b, 0, 1) : 0);
+const PADQ = {
+  gad: (S) => [part1(S.rockets.reduce((a, r) => a + r.fuel, 0), S.rockets.length * PHYS.rocketFuel)],
+  jet: (S) => [part1(S.fuel, Math.max(S.fuel0, S.fuel))],
+  mag: (S) => [part1(S.charge, S.chargeMax)],
+  drop: (S) => [null, S.hooks.filter((h) => h.joint).length + S.claws.filter((h) => h.joint).length],
+  pop: (S) => [null, S.balloons.filter((b) => b.body && !b.popped).length],
+  up: (S) => [part1(S.air, S.airMax)],
+  torp: (S) => [null, S.torpQ.length],
+  cool: (S) => [part1(S.water, S.waterMax)],
+  turbo: (S) => { const t = S.t - S.turboAt; return [t < PHYS.turboT ? 1 - t / PHYS.turboT : part1(t - PHYS.turboT, PHYS.turboR)]; },
+  fire: (S) => [null, S.ammo],
+  jump: (S) => [part1(S.t - S.jumpAt, PHYS.jumpR)],
+  blink: (S) => [part1(S.t - S.blinkAt, PHYS.blinkR)],
+  chron: (S) => [part1(S.chg, PHYS.chronT)]
+};
+function padGauge(S) {
+  for (const b of G.pq || []) {
+    const [q, n] = PADQ[b.k](S), v = q === null ? n : Math.ceil(q * 48) / 48;
+    if (v === b.v) continue;   // на странице меняем, только когда есть что
+    b.v = v; b.el.classList.toggle('low', !v);
+    if (q === null) b.n.textContent = n; else b.el.style.setProperty('--q', v);
+  }
+}
 function bindPads() {
+  G.pq = [...$('#gFoot').querySelectorAll('.pad.gp')].filter((b) => PADQ[b.dataset.pad]).map((el) => ({ el, k: el.dataset.pad, v: null, n: el.querySelector('i') }));
+  padGauge(G.S);
   $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
     const k = b.dataset.pad;
     const set = (on) => {
@@ -11017,7 +11178,7 @@ function ghostPose(g, t) {
 function drawGhost(c, S, g) {
   if (!g || !S) return;
   const [x, y, ang, end] = ghostPose(g, S.t);
-  const fade = end ? Math.max(0, 1 - (S.t - g.t) / 1.2) : 1;
+  const fade = end ? Math.max(0, 1 - ago(S, g.t) / 1.2) : 1;
   if (fade <= 0) return;
   c.save();
   c.globalAlpha = 0.33 * fade;
@@ -11037,8 +11198,8 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   VW = cv.clientWidth; VH = cv.clientHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
-  placeEdit();
-  if (G) G.dirty = true;
+  placeEdit(); palFit();
+  if (G) { G.dirty = true; G.vr = G.mix = null; }
 }
 // правка (отменить, вернуть, гараж, очистить): на широком экране — в шапке, на узком — над счётчиком деталей
 function placeEdit() {
@@ -11049,6 +11210,7 @@ window.addEventListener('resize', () => { resize(); if (G) setTimeout(resize, 12
 
 // свободная часть экрана (без шапки, палитры, подвала)
 function viewRect() {
+  if (G && G.vr) return G.vr;   // в заезде место не меняется: растёт строка в шапке — картинка не прыгает
   const r = { x: 0, y: 0, w: VW, h: VH };
   const top = $('.gbar').getBoundingClientRect().bottom;
   r.y = top; r.h = VH - top;
@@ -11059,12 +11221,18 @@ function viewRect() {
     if (f && !land) r.h = Math.min(r.h, f.getBoundingClientRect().top - r.y + 10);
     const ed = $('#gEdit'), nt = $('#gNote');
     if (!land && !ed.classList.contains('inbar') && !ed.hidden) r.h = Math.min(r.h, ed.getBoundingClientRect().top - r.y + 6);
-    if (G.tut && !nt.hidden) { const d = nt.getBoundingClientRect().bottom - r.y - 6; if (d > 0) { r.y += d; r.h -= d; } }   // шаги обучения не закрывают сетку
+    // подсказка сетку не закрывает: стоя (и на большом экране) сетка ниже неё, на телефоне боком — левее
+    if (!nt.hidden) {
+      const q = nt.getBoundingClientRect();
+      if (land && VH < 500) r.w = Math.min(r.w, q.left - r.x + 2);
+      else { const d = q.bottom - r.y - 6; if (d > 0) { r.y += d; r.h -= d; } }
+    }
     const pc = $('#gCount');
     if (f && land) r.w = Math.min(r.w, Math.min(f.getBoundingClientRect().left, pc ? pc.getBoundingClientRect().left : Infinity) - r.x - 4);   // сетка не уходит под «Пуск» и счётчик
   } else {
     const f = $('#gFoot').getBoundingClientRect();
     if (VW <= VH) r.h = Math.min(r.h, f.top - r.y + 40);
+    if (G && G.phase === 'run') G.vr = r;
   }
   return r;
 }
@@ -11076,20 +11244,25 @@ function camBuild() {
     if (longTrack()) return camLong(r, tr);
     const x0 = -4, x1 = tr.endX + 10, y0 = Math.min(tr.lo, 0) - 1.5, y1 = Math.max(tr.hi, BUILD_Y + H) + 4;
     const s = Math.min(r.w / (x1 - x0), r.h / (y1 - y0));
+    if (s < PV_MIN) return camLong(r, tr);   // целиком она вышла бы ниткой — крупнее и листается
     return { s, ox: r.x + (r.w - (x1 - x0) * s) / 2 - x0 * s, oy: r.y + r.h - (r.h - (y1 - y0) * s) / 2 + y0 * s };
   }
-  const padX = land ? 3.2 : 1.1, padY = 1.4;
+  const side = land && VH < 500 && !$('#gNote').hidden;   // справа — подсказка
+  const padX = side ? 0.8 : land ? 3.2 : 1.1, padY = 1.4;
   const tl = curLv().trailer ? trailerSpan(curLv().trailer) + 0.4 : 0;   // место слева под прицеп
-  const s = Math.min(78, r.w / (W + padX * 2 + tl - (land ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
-  const gx = land ? r.x + Math.max(s * (1.0 + tl), (r.w - W * s) * 0.32) : r.x + (r.w - (W + tl) * s) / 2 + tl * s;
+  const s = Math.min(78, r.w / (W + padX * 2 + tl - (land && !side ? 1.5 : 0)), r.h / (H + padY * 2 + 0.6));
+  const gx = side ? r.x + s * 0.7 + (r.w - s * 0.9 - (W + tl) * s) / 2 + tl * s : land ? r.x + Math.max(s * (1.0 + tl), (r.w - W * s) * 0.32) : r.x + (r.w - (W + tl) * s) / 2 + tl * s;
   const gy = r.y + (r.h + H * s) / 2 + s * 0.35;   // экранный y нижнего ряда сетки
   return { s, ox: gx, oy: gy + BUILD_Y * s };
 }
 const curLv = () => G.lv;
 const longTrack = () => !!G.lv.trial;
-// «Вся трасса» испытания: она слишком длинная, чтобы поместиться целиком, — её листают пальцем (G.pvx — что посередине)
+// «Вся трасса»: мельче PV_MIN точек на метр ничего не разглядеть — такую трассу листают пальцем (G.pvx — что посередине)
+const PV_MIN = 12;
+const pvLong = () => longTrack() || !!G.pvL;
 function camLong(r, tr) {
-  const s = clamp(r.w / 60, 8, 22), half = r.w / s / 2;
+  const s = clamp(r.w / 60, longTrack() ? 8 : PV_MIN, 22), half = r.w / s / 2;
+  G.pvL = true;
   G.pvx = clamp(G.pvx == null ? half - 4 : G.pvx, half - 6, Math.max(half - 6, tr.endX + 12 - half));
   let g = 0, n = 0;
   for (let k = -3; k <= 3; k++) { const y = groundAt(tr, G.pvx + k * half / 4); if (y !== null) { g += y; n++; } }
@@ -11103,7 +11276,7 @@ function setCam(c, cam) { c.setTransform(cam.s * DPR, 0, 0, -cam.s * DPR, cam.ox
 // стоя (экран выше, чем шире): видно 13–18 м трассы, машинка посередине, камера заранее смотрит на подъёмы и спуски впереди
 const runSpan = (r) => (VW > VH ? 15 : clamp(r.w / 55, 13, 18));
 function camRun() {
-  const S = G.S, r = viewRect(), port = VW <= VH;
+  const S = G.S, r = viewRect(), port = VW <= VH, dt = (G.fdt === undefined ? DT : G.fdt) * 60;
   const s = port ? clamp(Math.min(r.w / runSpan(r), r.h / 8.5), 20, 64) : clamp(Math.min(r.w / 15, r.h / 8.5), 24, 70);
   const p = S.cabPos();
   let ty = p.y + 0.8;
@@ -11114,13 +11287,13 @@ function camRun() {
   }
   const tx = p.x + (r.w / s) * 0.12;
   if (!G.cam) G.cam = { x: tx, y: ty };
-  G.cam.x += (tx - G.cam.x) * 0.12; G.cam.y += (ty - G.cam.y) * 0.08;
+  G.cam.x += (tx - G.cam.x) * (1 - Math.pow(0.88, dt)); G.cam.y += (ty - G.cam.y) * (1 - Math.pow(0.92, dt));   // по времени: на 60 и на 120 Гц одинаково
   return { s, ox: r.x + r.w / 2 - G.cam.x * s, oy: r.y + r.h * 0.55 + G.cam.y * s };
 }
 
 // ---------- облёт трассы при открытии: от финиша к старту, потом камера опускается к мастерской ----------
 const FLY_HOLD = 0.7, FLY_ZOOM = 0.9;   // секунд: постоять у флага; переход к мастерской
-const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const RM_Q = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null, reduceMotion = () => !!(RM_Q && RM_Q.matches);
 const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 function flyStart() {
   if (!G || UI.still || window.__noFly || reduceMotion() || G.lv.endless) return false;
@@ -11277,7 +11450,7 @@ function drawScene(cam, t) {
     for (const z of Z.drop || []) zone(z, ZONE_COL.drop, (x, y) => drawDrop(c, x, y, 0));
     for (const z of Z.pop || []) zone(z, ZONE_COL.pop, (x, y) => drawBalloon(c, x, y - 0.9, x, y + 0.1, 0));
   }
-  if (longTrack()) tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
+  if (longTrack() || (G.preview && G.pvL)) tr = trackPart(tr, (-cam.ox) / cam.s, (VW - cam.ox) / cam.s);
   drawWinds(c, tr, t);
   drawTrack(c, tr, { w: lv.w, x0: (-cam.ox) / cam.s - 1, x1: (VW - cam.ox) / cam.s + 1, y0: (cam.oy - VH) / cam.s - 1 });
   drawMoonStatic(c, tr, t);
@@ -11331,27 +11504,32 @@ function drawStill(c, tr, lv, t) {
   drawShade(c, tr);
 }
 
+// доска мастерской: сетка с дырочками; a — насколько видна
+function drawBoard(c, a) {
+  const W = G.grid.W, H = G.grid.H;
+  c.globalAlpha = a;
+  rrect(c, -0.5, -0.5, W + 1, H + 1, 0.3); c.fillStyle = THEME_COL.board; c.fill(); c.strokeStyle = THEME_COL.boardLine; c.lineWidth = 0.04; c.stroke();
+  c.strokeStyle = THEME_COL.grid; c.lineWidth = 0.03;
+  for (let i = 0; i <= W; i++) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.stroke(); }
+  for (let j = 0; j <= H; j++) { c.beginPath(); c.moveTo(0, j); c.lineTo(W, j); c.stroke(); }
+  for (let i = 0; i <= W; i++) for (let j = 0; j <= H; j++) disc(c, i, j, 0.06, THEME_COL.node);
+  c.globalAlpha = 1;
+}
 function render(now) {
   if (!G) return;
   themeFor(curLv().w);
   const t = (now - G.t0) / 1000;
   const c = cx2;
   if (G.phase === 'build') {
-    let cam = camBuild(), boardA = 1;
+    let cam = camMix(camBuild(), now), boardA = G.mix && G.mix.board ? G.mix.k : 1;
     G.camB = cam;
     if (G.fly) { const f = camFly(now); if (f.done) flyEnd(); else { cam = f.cam; boardA = f.k; } }
     const { tr } = drawScene(cam, t);
     const lv = curLv();
     drawStill(c, tr, lv, t);
-    // доска мастерской
-    const W = G.grid.W, H = G.grid.H;
     c.save(); c.translate(0, BUILD_Y);
+    drawBoard(c, boardA);
     c.globalAlpha = boardA;
-    rrect(c, -0.5, -0.5, W + 1, H + 1, 0.3); c.fillStyle = THEME_COL.board; c.fill(); c.strokeStyle = THEME_COL.boardLine; c.lineWidth = 0.04; c.stroke();
-    c.strokeStyle = THEME_COL.grid; c.lineWidth = 0.03;
-    for (let i = 0; i <= W; i++) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.stroke(); }
-    for (let j = 0; j <= H; j++) { c.beginPath(); c.moveTo(0, j); c.lineTo(W, j); c.stroke(); }
-    for (let i = 0; i <= W; i++) for (let j = 0; j <= H; j++) disc(c, i, j, 0.06, THEME_COL.node);
     for (const col of lv.cargo || []) {
       const top = topAt(G.m, col);
       drawCrate(c, col + 0.5, (top === -Infinity ? 0 : top) + 0.4, 0, true, lv.load);
@@ -11387,13 +11565,14 @@ function render(now) {
     drawPop(c, now);
     if (G.flash && now - G.flash.at < 400) disc(c, G.flash.p[0], G.flash.p[1], 0.3, null, '#D9443A', 0.08);
     c.restore();
-    G.dirty = !!G.fly || !!G.pop || !!(G.tut && !G.preview && !reduceMotion()) || !!(G.flash && now - G.flash.at < 400);
+    G.dirty = !!G.fly || !!G.mix || !!G.pop || !!(G.tut && !G.preview && !reduceMotion()) || !!(G.flash && now - G.flash.at < 400);
     return;
   }
   // заезд
   const S = G.S;
-  const cam = camRun();
+  const cam = camShake(camMix(G.camR = camRun(), now), G.fdt || 0);
   const trp = drawScene(cam, t).tr;
+  if (G.mix) { c.save(); c.translate(0, BUILD_Y); drawBoard(c, 1 - G.mix.k); c.restore(); }   // «Пуск»: доска растворяется, машинка остаётся на месте
   if (S.star && !S.picked) drawStar(c, S.star.x, S.star.y, t);
   for (const tg of S.targets) { const b = tg.body, p = b.getPosition(); drawTarget(c, p.x, p.y, b.getAngle()); }
   for (const w of S.walls) if (w.body) drawWall(c, w.x + 0.22, w.y + w.h / 2, w.h);
@@ -11404,7 +11583,7 @@ function render(now) {
   for (const bt of S.buttons) drawButton(c, bt.x, bt.y, bt.on);
   for (const g of S.gates) drawGate(c, g.x, g.y, g.h, g.rise);
   for (const L of S.lifts) drawLift(c, L.L, L.body.getPosition().y + 0.15);
-  for (const sc of S.scree) { const p = sc.body.getPosition(); drawScree(c, p.x, p.y, sc.body.getAngle(), sc.hw, sc.touch === null ? 0 : (S.t - sc.touch) / sc.T); }
+  for (const sc of S.scree) { const p = sc.body.getPosition(); drawScree(c, p.x, p.y, sc.body.getAngle(), sc.hw, sc.touch === null ? 0 : ago(S, sc.touch) / sc.T); }
   for (const cb of S.cables) drawCable(c, S.tr, cb.cb, cb.on && cb.on.tro.getPosition(), cb.on && cb.on.h.body.getWorldPoint(planck.Vec2(cb.on.h.q.p[0], cb.on.h.q.p[1])));
   for (const R of S.rocks) drawRockfall(c, S.tr, R.x, R.y, R.H);
   for (const G2 of S.geys) drawGeyser(c, G2.x, G2.y, G2.g, S.t);
@@ -11427,13 +11606,14 @@ function render(now) {
   for (const b of S.crates) { const p = b.getPosition(); drawCrate(c, p.x, p.y, b.getAngle(), false, S.lv.load, S.broke); }
   if (S.X && S.X.look.front) S.X.look.front(c, trp, S.t, S);
   drawShade(c, trp);
+  drawSparks(c, G.fdt || 0);
   if (G.party) drawParty(cam, now);
 }
 
 // стук при приземлении и скорость для шороха колёс (0 — колёса в воздухе)
 function landSnd(S, dt) {
   const L = S.ls || (S.ls = { air: 0, vy: 0, t: -1 }), on = S.wheels.some((w) => touching(w.body)), v = S.cab.getLinearVelocity();
-  if (on) { if (L.air > 0.22 && L.vy < -2.6 && S.t - L.t > 0.3) { L.t = S.t; sfx('land'); } L.air = 0; } else L.air += dt;
+  if (on) { if (L.air > 0.22 && L.vy < -2.6 && S.t - L.t > 0.3) { L.t = S.t; sfx('land'); if (L.vy < -6) shake((-L.vy - 4) / 9); } L.air = 0; } else L.air += dt;
   L.vy = v.y;
   return on && S.state === 'run' ? Math.abs(v.x) : 0;
 }
@@ -11480,6 +11660,8 @@ function runTrial(S) {
   if (el.textContent !== txt) el.textContent = txt;
   el.classList.toggle('hurry', S.state === 'run' && !!lv.endless && S.left < 4);   // !! — с undefined toggle просто переключает туда-сюда
 }
+// кадр заезда: тела — между двумя последними шагами расчёта (77a-smooth)
+function renderRun(now) { tweenDraw(G.S, G.acc / DT, () => render(now)); }
 function loop() {
   if (!G) return;
   G.raf = requestAnimationFrame((now) => {
@@ -11490,11 +11672,13 @@ function loop() {
       const k = window.__fast || 1;   // проверки ускоряют заезд
       G.acc += dt * k;
       let n = 0;
-      if (G.paused) { G.acc = 0; if (G.dirty) { render(now); G.dirty = false; } G.last = now; loop(); return; }
-      while (G.acc >= DT && n < 6 * k) { simStep(S, G.inp); ghostRec(S); G.acc -= DT; n++; }
+      G.fdt = G.paused ? 0 : dt * k;
+      if (G.paused) { G.acc -= dt * k; if (G.dirty) { renderRun(now); G.dirty = false; } G.last = now; loop(); return; }
+      while (G.acc >= DT && n < 6 * k) { tweenMark(S); simStep(S, G.inp); ghostRec(S); G.acc -= DT; n++; }
       if (n === 6 * k) G.acc = 0;
+      hitMarks(S);
       for (const ev of S.events.splice(0)) {
-        if (ev === 'star') sfx('star');
+        if (ev === 'star') { sfx('star'); starTake(S); }
         else if (ev === 'win') { sfx('win'); partyStart(now); }
         else if (ev === 'fail') sfx('fail');
         else if (ev === 'cp') { sfx('gem'); toast(S.lv.endless ? `Флажок! +${Math.round(S.lv.allow[S.cp + 1] || 0)} с` : 'Флажок!', 1300); const b = $('#gCp'); if (b) b.hidden = false; }
@@ -11505,7 +11689,8 @@ function loop() {
       sndLoop((S.mode === 'auto' || G.inp.gas) && S.state === 'run' ? rate + 2 : 0, S.rockets.some((r) => r.on) || (S.jetOn && S.state === 'run' && S.jets.length > 0) || (S.fanOn && S.state === 'run' && (S.fans.length + S.props.length) > 0), landSnd(S, dt));
       if (S.lv.time || S.lv.trial || S.jets.length || S.X || (S.gems && S.gems.length)) runTimer(S);
       if ((S.state === 'won' || S.state === 'failed') && !G.resShown) { sndLoop(0, false); showResult(); musWorld(S.lv.w, false); }
-      render(now);
+      padGauge(S);
+      renderRun(now);
     } else {
       if (G.dirty) render(now);
       sndLoop(0, false);
@@ -11518,6 +11703,7 @@ function loop() {
 // ---------- сборка пальцем ----------
 function gridPt(e) {
   const r = cv.getBoundingClientRect();
+  if (!G.camB) G.camB = camBuild();   // коснулись раньше первого кадра
   const [x, y] = toWorld(G.camB, e.clientX - r.left, e.clientY - r.top);
   return [x, y - BUILD_Y];
 }
@@ -11633,8 +11819,8 @@ cv.addEventListener('pointerdown', (e) => {
   if (G.drag && G.drag.id !== e.pointerId) return;   // второй палец не мешает первому
   sndUnlock();
   if (G.fly) { flyEnd(); return; }
-  if (G.preview && longTrack()) { G.pvd = { id: e.pointerId, x: e.clientX, at: G.pvx, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } return; }
-  if (G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; return; }
+  if (G.preview && pvLong()) { G.pvd = { id: e.pointerId, x: e.clientX, at: G.pvx, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ } return; }
+  if (G.preview) { pvSet(false); return; }
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* нет захвата */ }
   const p = gridPt(e);
   const P = PARTS[G.tool];
@@ -11651,6 +11837,13 @@ cv.addEventListener('pointerdown', (e) => {
   }
   G.dirty = true;
 });
+// «Вся трасса» — показать или убрать
+function pvSet(on) {
+  mixStart(G.camB, boardAt, 320);
+  G.preview = on; G.pvx = null; G.pvL = false; G.dirty = true;
+  const b = $('[data-g="preview"]'); if (b) b.classList.toggle('on', on);
+  if (on) { camBuild(); if (pvLong()) toast('Ведите пальцем, чтобы посмотреть трассу', 2200); }
+}
 // листание длинной трассы; касание без движения — обратно к мастерской
 cv.addEventListener('pointermove', (e) => {
   if (!G || !G.pvd || G.pvd.id !== e.pointerId) return;
@@ -11660,7 +11853,7 @@ cv.addEventListener('pointermove', (e) => {
 for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, (e) => {
   if (!G || !G.pvd || G.pvd.id !== e.pointerId) return;
   const tap = !G.pvd.moved && ev === 'pointerup'; G.pvd = null;
-  if (tap && G.preview) { G.preview = false; const b = $('[data-g="preview"]'); if (b) b.classList.remove('on'); G.dirty = true; }
+  if (tap && G.preview) pvSet(false);
 });
 cv.addEventListener('pointermove', (e) => {
   if (!G || !G.drag || G.drag.id !== e.pointerId) return;
@@ -11690,6 +11883,104 @@ cv.addEventListener('pointerup', (e) => {
   G.dirty = true;
 });
 cv.addEventListener('pointercancel', () => { if (G) { G.drag = null; G.dirty = true; } });
+
+/* ===== js/77a-smooth.js ===== */
+// ===================== Плавность (версия 26): рисунок между шагами расчёта, переходы камеры, встряска =====================
+// Всё здесь — только вид. Расчёт (35-sim) идёт ровно 60 шагов в секунду, а экран показывает 60, 120 или 144 кадра, и кадры с шагами не совпадают:
+// раньше машинка то стояла два кадра подряд, то прыгала сразу на два шага. Теперь перед каждым шагом запоминаем, где были тела (tweenMark),
+// на время рисунка ставим их между прошлым и нынешним шагом (tweenDraw) и сразу возвращаем число в число. Расчёт об этом не знает: заезд тот же.
+const TWEEN_MAX = 1.2;   // м за шаг: больше — это скачок (телепорт, портал, чекпойнт), его не сглаживаем
+function tweenMark(S) {
+  const T = S.tween || (S.tween = { n: 0, t: 0, wt: 0 });
+  T.n++; T.t = S.t; T.wt = S.wt;
+  for (let b = S.world.getBodyList(); b; b = b.getNext()) {
+    if (b.isStatic()) continue;
+    const p = b.m_xf.p, r = b.m_xf.q, q = b.tween || (b.tween = {});
+    q.n = T.n; q.x = p.x; q.y = p.y; q.s = r.s; q.c = r.c; q.a = b.m_sweep.a;
+  }
+}
+// u — какая доля шага уже прошла, 0…1. Едет и крутится центр масс, а не угол детали: иначе быстрое колесо рисовалось бы не на своей оси
+function tweenDraw(S, u, draw) {
+  const T = S.tween; if (!T || !(u >= 0 && u < 1)) { draw(); return; }
+  const L = [], t = S.t, wt = S.wt;
+  for (let b = S.world.getBodyList(); b; b = b.getNext()) {
+    const q = b.tween; if (!q || q.n !== T.n || b.isStatic()) continue;
+    const p = b.m_xf.p, r = b.m_xf.q, w = b.m_sweep, l = w.localCenter, dx = p.x - q.x, dy = p.y - q.y;
+    if ((!dx && !dy && w.a === q.a) || Math.abs(dx) + Math.abs(dy) > TWEEN_MAX) continue;
+    L.push([b, p.x, p.y, r.s, r.c, w.a, w.c.x, w.c.y]);
+    const x0 = q.x + q.c * l.x - q.s * l.y, y0 = q.y + q.s * l.x + q.c * l.y, x1 = p.x + r.c * l.x - r.s * l.y, y1 = p.y + r.s * l.x + r.c * l.y;
+    const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, a = q.a + (w.a - q.a) * u, s = Math.sin(a), c = Math.cos(a);
+    r.s = s; r.c = c; w.a = a; w.c.x = x; w.c.y = y; p.x = x - c * l.x + s * l.y; p.y = y - s * l.x - c * l.y;
+  }
+  S.t = T.t + (t - T.t) * u; if (wt !== undefined) S.wt = T.wt + (wt - T.wt) * u;
+  try { draw(); } finally {
+    for (const [b, x, y, s, c, a, cx, cy] of L) { const X = b.m_xf, w = b.m_sweep; X.p.x = x; X.p.y = y; X.q.s = s; X.q.c = c; w.a = a; w.c.x = cx; w.c.y = cy; }
+    S.t = t; if (wt !== undefined) S.wt = wt;
+  }
+}
+// сколько прошло с события; рисунок отстаёт от расчёта на долю шага, поэтому не меньше нуля
+const ago = (S, t) => Math.max(0, S.t - t);
+
+// ---------- переходы ----------
+// При «уменьшении движения» переходов нет; проверкам они тоже мешают (window.__noTrans)
+const moves = () => !window.__noTrans && !reduceMotion();
+// Камера едет со старого места на новое: точка трассы at() (кабина или середина сетки) плавно идёт по экрану, масштаб меняется вместе с ней.
+// board: 1 — доска мастерской проявляется, -1 — растворяется
+function mixStart(from, at, ms, board) { if (G) { G.mix = from && moves() && !document.hidden ? { from, at, ms, board: board || 0, t0: 0 } : null; G.dirty = true; } }
+function camMix(cam, now) {
+  const M = G.mix; if (!M) return cam;
+  if (!M.t0) M.t0 = now;
+  M.k = easeIO(clamp((now - M.t0) / M.ms, 0, 1));
+  if (M.k >= 1) { G.mix = null; return cam; }
+  const [x, y] = M.at(), a = toScreen(M.from, x, y), b = toScreen(cam, x, y), s = M.from.s * Math.pow(cam.s / M.from.s, M.k);
+  return { s, ox: a[0] + (b[0] - a[0]) * M.k - x * s, oy: a[1] + (b[1] - a[1]) * M.k + y * s };
+}
+const boardAt = () => [G.grid.W / 2, BUILD_Y + G.grid.H / 2];
+// из заезда в мастерскую: рядом — камера возвращается, далеко — сразу мастерская, только масштаб доезжает
+function mixBack(cam) {
+  if (!cam) return;
+  const r = viewRect(), [x, y] = boardAt(), [sx, sy] = toScreen(cam, x, y), near = sx > -VW * 0.5 && sx < VW * 1.5 && sy > -VH * 0.5 && sy < VH * 1.5;
+  mixStart(near ? cam : { s: cam.s, ox: r.x + r.w / 2 - x * cam.s, oy: r.y + r.h / 2 + y * cam.s }, boardAt, 260, 1);
+}
+
+// ---------- встряска при жёстком приземлении: несколько точек, четверть секунды ----------
+function shake(p) { if (moves()) G.shk = { t: 0, p: clamp(p, 0, 1) }; }
+function camShake(cam, dt) {
+  const Q = G.shk; if (!Q) return cam;
+  Q.t += dt; const u = Q.t / 0.26; if (u >= 1) { G.shk = null; return cam; }
+  return { s: cam.s, ox: cam.ox, oy: cam.oy + Math.sin(u * Math.PI * 3) * (1 - u) * (1 - u) * 7 * Q.p };
+}
+
+// ---------- звёздочка: вспышка, полёт в шапку, звезда в шапке загорается ----------
+function starTake(S) {
+  const el = $('#gStar'); if (!el) return;
+  const lit = () => { el.innerHTML = starSvg(true); el.classList.add('on'); el.setAttribute('aria-label', 'Звёздочка взята'); };
+  if (!moves() || !G.camR || !S.star || !el.animate) { lit(); return; }
+  G.sparks = (G.sparks || []).concat({ x: S.star.x, y: S.star.y, t: 0, col: '#F2B630', n: 12, r: 1.5 });
+  const [x, y] = toScreen(G.camR, S.star.x, S.star.y), q = el.getBoundingClientRect(), g = $('#game').getBoundingClientRect(), f = document.createElement('div');
+  f.className = 'gfly'; f.innerHTML = starSvg(true); $('#game').append(f);
+  const sx = clamp(x, 10, VW - 10), sy = clamp(y, 10, VH - 10), ex = q.left - g.left + q.width / 2, ey = q.top - g.top + q.height / 2, at = (a, b, z, r) => `translate(${a}px, ${b}px) translate(-50%, -50%) scale(${z}) rotate(${r}deg)`;
+  const A = f.animate([{ transform: at(sx, sy, 1, 0) }, { transform: at(sx + (ex - sx) * 0.2, sy - 46, 1.35, 60), offset: 0.3 }, { transform: at(ex, ey, 0.6, 360) }], { duration: 620, easing: 'cubic-bezier(.45,.05,.45,1)' });
+  A.onfinish = A.oncancel = () => { f.remove(); if (el.isConnected && G && G.S === S) lit(); };
+}
+// искры: лучики разлетаются из точки (звёздочка, сбитая мишень)
+function drawSparks(c, dt) {
+  if (!G.sparks) return;
+  G.sparks = G.sparks.filter((q) => (q.t += dt) < 0.45); if (!G.sparks.length) { G.sparks = null; return; }
+  c.lineCap = 'round';
+  for (const q of G.sparks) {
+    const u = q.t / 0.45, e = 1 - (1 - u) * (1 - u), r0 = q.r * (0.25 + 0.75 * e), r1 = r0 + 0.5 * (1 - u);
+    c.beginPath(); for (let k = 0; k < q.n; k++) { const a = (k + 0.5) * Math.PI * 2 / q.n, z = k % 2 ? 0.75 : 1; c.moveTo(q.x + Math.cos(a) * r0 * z, q.y + Math.sin(a) * r0 * z); c.lineTo(q.x + Math.cos(a) * r1 * z, q.y + Math.sin(a) * r1 * z); }
+    c.strokeStyle = q.col; c.lineWidth = 0.13 * (1 - u) + 0.02; c.stroke();
+  }
+}
+// сбили мишень — искры и глухой стук
+function hitMarks(S) {
+  if (!S.targets.length) return;
+  const n = S.targets.map((q) => targetDown(q));
+  if (S.hitWas) n.forEach((d, i) => { if (d && !S.hitWas[i]) { const p = S.targets[i].body.getPosition(); if (moves()) G.sparks = (G.sparks || []).concat({ x: p.x, y: p.y + 0.4, t: 0, col: '#E2574B', n: 10, r: 1.3 }); if (S.state === 'run') sfx('land'); } });
+  S.hitWas = n;
+}
 
 /* ===== js/78-save.js ===== */
 // ===================== «Сохранить прогресс»: файл со всем прогрессом =====================
@@ -12051,18 +12342,22 @@ function splashFrame(t) {
   // физика: с SP_GO — в реальном времени
   const want = Math.min(Math.max(0, t - SP_GO), SPLASH_RUN);
   let k = 0;
-  while (P.simT + DT <= want && (k < 40 || P.reduce)) { simStep(S, P.ctl(S)); P.simT += DT; k++; }
+  while (P.simT + DT <= want && (k < 40 || P.reduce)) { tweenMark(S); simStep(S, P.ctl(S)); P.simT += DT; k++; }
   if (k >= 40 && !P.reduce) P.simT = want;
+  tweenDraw(S, P.reduce ? 1 : (want - P.simT) / DT, () => splashPaint(t, w, h, dpr));   // тела — между шагами расчёта
+}
+function splashPaint(t, w, h, dpr) {
+  const P = SP, S = P.S, dt = clamp(t - (P.last || 0), 0, 0.1) * 60; P.last = t;
   // камера: сначала на мастерской, потом за машинкой
   const s = Math.min(w / (w > h ? 14 : 6.4), h / 5.2);
   const c0 = { x: S.X0 + (P.box.x0 + P.box.x1) / 2 + (w > h ? 1.2 : 0.2), y: S.Y0 + (P.box.y0 + P.box.y1) / 2 };
   let tx = c0.x, ty = c0.y;
   if (t > SP_GO) { const p = S.cabPos(); tx = Math.max(c0.x, p.x + (w > h ? 2.2 : 1.2)); ty = p.y + P.dy; }  // P.dy — середина машинки относительно кабины
   if (!P.cam || P.reduce) P.cam = { x: tx, y: ty };
-  P.cam.x += (tx - P.cam.x) * 0.08; P.cam.y += (ty - P.cam.y) * 0.06;
+  P.cam.x += (tx - P.cam.x) * (1 - Math.pow(0.92, dt)); P.cam.y += (ty - P.cam.y) * (1 - Math.pow(0.94, dt));
   const cam = { s, ox: w / 2 - P.cam.x * s, oy: h * 0.5 + P.cam.y * s };  // машинка — посередине полотна
-  const c = cv.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const c = P.cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const base = cam.oy - 0.5 * s;
   skyFill(c, w, h, true); drawHills(c, cam, w, h, base);
   c.setTransform(s * dpr, 0, 0, -s * dpr, cam.ox * dpr, cam.oy * dpr);
@@ -12254,6 +12549,7 @@ function updBack(st) {
 
 // ---------- запуск ----------
 function boot() {
+  if (window.__noTrans) document.documentElement.classList.add('notrans');
   SND.on = store.get('sound', true) !== false;
   MUS.on = store.get('music', true) !== false; MUS.w = 1;   // заиграет после первого касания: раньше браузер не даёт
   rwBoot(); skinApply();
@@ -12263,7 +12559,7 @@ function boot() {
   const was = UPD_ON ? updGet() : null, back = was && /[?&]v=/.test(location.search) && was.st && NAV[(was.st.nav || [])[0]] ? was.st : null;
   if (back) try { updBack(back); } catch (e) { renderHome(); } else renderHome();
   if (UPD_ON) {
-    if (was && was.to === BUILD) { updPut(null); const say = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', say); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 400); } }; document.addEventListener('visibilitychange', say); say(); }
+    if (was && was.to === BUILD) updPut(null);   // обновились — молча: номер версии виден в настройках
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);

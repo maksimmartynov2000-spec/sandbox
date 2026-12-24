@@ -6,7 +6,7 @@ COLX[10] = {
 const NEON = ['#19C8DC', '#E84BC4', '#8E6BF2', '#F5A524', '#3BD98B'];
 // город: два ряда башен, летающие машины
 function drawFutBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH), D = THEME_DARK; g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  const D = THEME_DARK; vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6;
   if (D) for (let k = 0; k < 46; k++) { c.beginPath(); c.arc(((hash1(k) * (VW + 40) + cam.ox * 0.02) % (VW + 40) + VW + 40) % (VW + 40) - 20, hash1(k + 90) * base * 0.75, 0.6 + hash1(k + 50) * 0.8, 0, 7); c.fillStyle = `rgba(210,225,255,${(0.3 + 0.35 * Math.abs(Math.sin(t * 0.7 + k))).toFixed(2)})`; c.fill(); }
   // большая планета или солнце
@@ -35,7 +35,7 @@ function drawFutBack(c, cam, base) {
     if (hash1(n + 71) > 0.66) { const col = NEON[((n % 5) + 5) % 5], yy = base - h * 0.84; c.globalAlpha = (D ? 0.85 : 0.6) * (0.8 + 0.2 * Math.sin(t * 2 + n)); c.strokeStyle = col; c.lineWidth = Math.max(1.5, 0.1 * s); rrect(c, x + w * 0.22, yy, w * 0.56, 0.9 * s, 0.14 * s); c.stroke(); c.beginPath(); c.arc(x + w * 0.5, yy + 0.45 * s, 0.2 * s, 0, 7); c.stroke(); c.globalAlpha = 1; }
   } }
   // нижние этажи города — в пропастях
-  { const q = c.createLinearGradient(0, base + 0.2 * s, 0, base + 9 * s); q.addColorStop(0, THEME_COL.far); q.addColorStop(1, D ? '#0B0E24' : '#5E7196'); c.fillStyle = q; c.fillRect(0, base + 0.2 * s, VW, VH);
+  { vGrad(c, 0, base + 0.2 * s, VW, 8.8 * s, [[0, THEME_COL.far], [1, D ? '#0B0E24' : '#5E7196']], VH);
     for (let n = Math.floor(-cam.ox * 0.16 / (1.1 * s)) - 1; n * 1.1 * s + cam.ox * 0.16 < VW + s; n++) for (let j = 0; j < 9; j++) { const h = hash1(n * 13 + j * 5); if (h < 0.7) continue; c.fillStyle = h > 0.95 ? NEON[(j + n + 500) % 5] : D ? 'rgba(255,226,150,.4)' : 'rgba(255,255,255,.32)'; c.fillRect(n * 1.1 * s + cam.ox * 0.16, base + (1.1 + j * 0.9) * s, 0.42 * s, 0.24 * s); } }
 }
 const futBusy = (tr) => tr.busy10 || (tr.busy10 = [].concat(tr.fbars.map((q) => [q[0] - 2, q[0] + 2]), tr.lases.map((q) => [q[0] - 2, q[0] + 2]), tr.crushes.map((q) => [q[0] - 2, q[0] + 4]), tr.ports.map((q) => [q[0] - 3, q[2] + 3]), tr.scans.map((q) => [q[0] - 1, q[1] + 1]), tr.plas.map((q) => [q[0] - 1, q[1] + 1]), tr.holos.map((q) => [q[0] - 1, q[1] + 1]), tr.gcs.map((q) => [q[0] - 2, q[2] + 2])));
@@ -154,7 +154,7 @@ function drawCrystal(c, x, y, t) {
 }
 // ---------- детали ----------
 PARTS.blink.x.draw = (c, x, y, q, o) => {   // телепорт: кольцо с синей линзой и шеврон
-  const e = xState(o, q), S = o && o.S, on = !!(e && e.on), t = o && o.t || 0, k = !S || S.blinkAt === undefined ? 1 : clamp((S.t - S.blinkAt) / PHYS.blinkR, 0, 1);
+  const e = xState(o, q), S = o && o.S, on = !!(e && e.on), t = o && o.t || 0, k = !S || S.blinkAt === undefined ? 1 : clamp(ago(S, S.blinkAt) / PHYS.blinkR, 0, 1);
   c.save(); c.translate(x, y); rrect(c, -0.32, -0.32, 0.64, 0.64, 0.15); solid(c, '#EDF1F8', 0.32, '#46536D', 0.034); disc(c, 0, 0, 0.245, '#262D4A');
   disc(c, 0, 0, 0.19, rgr(c, 'blk', -0.06, 0.08, 0.02, 0, 0, 0.2, [[0, '#B8F4FF'], [0.5, '#2F8CFF'], [1, '#1B3FA8']])); if (on) disc(c, 0, 0, 0.19, 'rgba(255,255,255,.85)');
   c.beginPath(); c.arc(0, 0, 0.22, Math.PI / 2, Math.PI / 2 - k * Math.PI * 2, true); c.strokeStyle = k >= 1 ? '#5FE6F2' : '#F5A524'; c.lineWidth = 0.05; c.stroke();
@@ -188,7 +188,7 @@ WX[10].look = {
   },
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45, t = S.t, w = S.wt, tr = S.tr;
-    for (const q of tr.gcs) if (near(q[0], q[2])) drawGcF(c, q, t); for (const Q of S.ports) if (near(Q.q[0], Q.q[2])) drawPortF(c, Q.q, t, Math.max(0, 1 - (S.t - Q.t) / 0.7));
+    for (const q of tr.gcs) if (near(q[0], q[2])) drawGcF(c, q, t); for (const Q of S.ports) if (near(Q.q[0], Q.q[2])) drawPortF(c, Q.q, t, Math.max(0, 1 - ago(S, Q.t) / 0.7));
     for (const q of tr.plas) if (near(q[0], q[1])) drawPlasF(c, q, t); for (const q of tr.holos) if (near(q[0], q[1])) drawHoloF(c, q, w);
     for (const K of S.crushes) if (near(K.q[0], K.q[0])) drawCrushF(c, K.q, K.h, w); for (const q of tr.fbars) if (near(q[0], q[0])) drawBarF(c, q, t);
   },
@@ -196,7 +196,7 @@ WX[10].look = {
     if (!S) return; const x0 = S.cabPos().x, y0 = S.cabPos().y, near = (a, b) => b > x0 - 45 && a < x0 + 45;
     for (const q of tr.lases) if (near(q[0], q[0])) drawLasF(c, q, S.wt); for (const q of tr.scans) if (near(q[0], q[1])) drawScanF(c, q, S.wt);
     for (const b of S.blinks) {   // след скачка: полоса света и два кольца
-      const u = (S.t - b.t) / 0.55; if (u > 1 || u < 0) continue; c.save(); c.globalAlpha = 1 - u; const g = c.createLinearGradient(b.x, 0, b.x1, 0); g.addColorStop(0, 'rgba(47,140,255,0)'); g.addColorStop(1, 'rgba(140,245,255,.75)'); c.strokeStyle = g; c.lineCap = 'round';
+      const u = ago(S, b.t) / 0.55; if (u > 1 || u < 0) continue; c.save(); c.globalAlpha = 1 - u; const g = c.createLinearGradient(b.x, 0, b.x1, 0); g.addColorStop(0, 'rgba(47,140,255,0)'); g.addColorStop(1, 'rgba(140,245,255,.75)'); c.strokeStyle = g; c.lineCap = 'round';
       for (let k = -2; k <= 2; k++) { c.lineWidth = 0.1 + 0.05 * (k & 1); c.beginPath(); c.moveTo(b.x - 1 + 0.4 * hash1(k + 9), b.y + k * 0.32); c.lineTo(b.x1 + 0.6, b.y1 + k * 0.32); c.stroke(); }
       c.strokeStyle = '#8CF5FF'; c.lineWidth = 0.13 * (1 - u) + 0.02; for (const [x, y] of [[b.x, b.y], [b.x1, b.y1]]) { c.beginPath(); c.ellipse(x, y, 0.8 + u * 1.6, 1.3 + u * 1.7, 0, 0, 7); c.stroke(); } c.restore();
     }
@@ -206,8 +206,8 @@ WX[10].look = {
     if (S.gup) { c.save(); c.strokeStyle = THEME_DARK ? 'rgba(255,155,228,.55)' : 'rgba(200,40,160,.4)'; c.lineWidth = 0.07; c.lineCap = 'round'; for (let k = 0; k < 6; k++) { const u = (S.t * 0.9 + hash1(k)) % 1, x = x0 - 2.4 + k * 0.95; c.globalAlpha = Math.sin(u * Math.PI); c.beginPath(); c.moveTo(x, y0 - 2.2 + u * 3.4); c.lineTo(x, y0 - 1.7 + u * 3.4); c.stroke(); } c.restore(); }
   },
   fx(S, add, rnd, dt) {
-    for (const Q of S.ports) if (S.t - Q.t < 0.4 && Math.random() < 60 * dt) add(Q.q[2] + 0.4, Q.q[3] + rnd(0.2, 3), rnd(1, 4), rnd(-1, 1.5), rnd(0.06, 0.12), 0.04, 0.6, '255,160,70', 0.9);
-    if (S.t - S.blinkAt < 0.25 && Math.random() < 90 * dt) { const p = S.cabPos(); add(p.x + rnd(-1.4, 1.4), p.y + rnd(-0.9, 1), rnd(-1.5, 1.5), rnd(-1, 1.6), rnd(0.05, 0.1), 0.03, 0.55, THEME_DARK ? '140,245,255' : '30,150,220', 0.9); }
+    for (const Q of S.ports) if (ago(S, Q.t) < 0.4 && Math.random() < 60 * dt) add(Q.q[2] + 0.4, Q.q[3] + rnd(0.2, 3), rnd(1, 4), rnd(-1, 1.5), rnd(0.06, 0.12), 0.04, 0.6, '255,160,70', 0.9);
+    if (ago(S, S.blinkAt) < 0.25 && Math.random() < 90 * dt) { const p = S.cabPos(); add(p.x + rnd(-1.4, 1.4), p.y + rnd(-0.9, 1), rnd(-1.5, 1.5), rnd(-1, 1.6), rnd(0.05, 0.1), 0.03, 0.55, THEME_DARK ? '140,245,255' : '30,150,220', 0.9); }
   }
 };
 Object.assign(WX_SND, {

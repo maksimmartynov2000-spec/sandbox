@@ -337,6 +337,7 @@ function simCreate(lv, m, mode, opt) {
     const [i, j] = unkey(k);
     const sv = m.parts.find((q) => q.t === 'servo' && nkey(q.p[0], q.p[1]) === k);
     if (!sv) { for (let n = 1; n < bs.length; n++) world.createJoint(pl.RevoluteJoint({ collideConnected: false }, bs[0], bs[n], W(i, j))); continue; }
+    if (!bs.length) continue;   // серво в узле, где держаться не за что (конец пружины, пустое место): просто не работает
     const A = bs.includes(cabBody) ? cabBody : bs[0], sg = sv.d ? -1 : 1, joints = [];
     for (const B of bs) if (B !== A) joints.push(world.createJoint(pl.RevoluteJoint({ collideConnected: false, enableLimit: true, lowerAngle: sg > 0 ? -0.02 : -PHYS.servoA, upperAngle: sg > 0 ? PHYS.servoA : 0.02, enableMotor: true, maxMotorTorque: PHYS.servoT, motorSpeed: 0 }, A, B, W(i, j))));
     S.servos.push({ q: sv, sg, joints, host: A, lp: A.getLocalPoint(W(i, j)), on: false });

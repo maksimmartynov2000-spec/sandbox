@@ -6,7 +6,7 @@ COLX[8] = {
 const PARK_C = ['#E5484D', '#F5A524', '#3E8BD8', '#46A758', '#8E4EC6', '#E85D9B'];
 // колесо обозрения на горизонте и шатры
 function drawParkBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6, D = THEME_DARK;
   if (D) for (let k = 0; k < 50; k++) { c.beginPath(); c.arc((hash1(k) * (VW + 40) + cam.ox * 0.02 % (VW + 40) + VW + 40) % (VW + 40) - 20, hash1(k + 90) * base * 0.8, 0.6 + hash1(k + 50) * 0.9, 0, Math.PI * 2); c.fillStyle = `rgba(255,255,255,${(0.35 + 0.4 * Math.abs(Math.sin(t * 0.8 + k))).toFixed(2)})`; c.fill(); }
   else for (let n = Math.floor(-cam.ox * 0.04 / (13 * s)) - 1; n * 13 * s + cam.ox * 0.04 < VW + 6 * s; n++) {   // облака
@@ -198,7 +198,7 @@ PARTS.gyro.x.draw = (c, x, y, q, o) => {
   c.restore();
 };
 PARTS.gun.x.draw = (c, x, y, q, o) => {
-  const e = xState(o, q), S = o && o.S, u = e && S ? S.t - e.t : 9, k = u < 0.22 ? (1 - u / 0.22) * 0.12 : 0, n = e ? e.n : PHYS.gunN;
+  const e = xState(o, q), S = o && o.S, u = e && S ? ago(S, e.t) : 9, k = u < 0.22 ? (1 - u / 0.22) * 0.12 : 0, n = e ? e.n : PHYS.gunN;
   c.save(); c.translate(x, y); c.save(); c.rotate(GUN_A[q.d ? 1 : 0]); c.translate(-k, 0);
   if (u < 0.12) for (let j = 0; j < 5; j++) disc(c, 0.62 + j * 0.06, (hash1(j + 3) - 0.5) * 0.35, 0.1, 'rgba(255,240,200,.8)');
   c.beginPath(); c.moveTo(-0.2, 0.13); c.lineTo(0.34, 0.16); c.lineTo(0.5, 0.21); c.lineTo(0.5, -0.21); c.lineTo(0.34, -0.16); c.lineTo(-0.2, -0.13); c.closePath(); solid(c, '#E5484D', 0.2, '#7E1D22', 0.032);
@@ -223,8 +223,8 @@ WX[8].look = {
   },
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45;
-    S.tramps.forEach((q, i) => { if (near(q.x, q.x + 3)) drawTramp(c, S.tr.tramps[i], S.t - q.t); });
-    S.kats.forEach((q, i) => { if (near(q.x, q.x + 5)) drawKat(c, S.tr.kats[i], q.on >= 0 ? 1 : 2, S.t - q.t); });
+    S.tramps.forEach((q, i) => { if (near(q.x, q.x + 3)) drawTramp(c, S.tr.tramps[i], ago(S, q.t)); });
+    S.kats.forEach((q, i) => { if (near(q.x, q.x + 5)) drawKat(c, S.tr.kats[i], q.on >= 0 ? 1 : 2, ago(S, q.t)); });
     for (const q of S.sees) if (near(q.x - 8, q.x + 8)) drawSee(c, q.x, q.y, q.L, q.h, q.body.getAngle());
     for (const q of S.drums) { const p = q.body.getPosition(); if (near(p.x, p.x)) drawDrum(c, p.x, p.y, q.body.getAngle(), q.v); }
     for (const F of S.fws) if (near(F.x, F.x + 16)) { drawFerris(c, F, F.cabs.map((Q) => { const p = Q.b.getPosition(); return [p.x, p.y, Q.lo, Q.ro]; }), fwTurn(F.T, F.t)); if (F.barOn) { c.strokeStyle = '#F5A524'; c.lineWidth = 0.15; c.lineCap = 'round'; c.beginPath(); c.moveTo(F.x - 0.1, F.y); c.lineTo(F.x - 0.1, F.y + 1.5); c.stroke(); } }
@@ -235,7 +235,7 @@ WX[8].look = {
   front(c, tr, t, S) {
     if (!S) return;
     for (const q of S.shots) { const p = q.body.getPosition(); disc(c, p.x, p.y, PHYS.gunR, '#FFD65C', '#8A5A12', 0.035); disc(c, p.x - 0.05, p.y + 0.06, 0.05, 'rgba(255,255,255,.8)'); }
-    for (const q of S.pops8) { const u = (S.t - q.t) / 0.9; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + q.x, r = 0.3 + u * (1.1 + 0.8 * hash1(k)); c.save(); c.translate(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r - u * u * 0.9); c.rotate(a + u * 6); c.globalAlpha = 1 - u; c.fillStyle = PARK_C[k % 6]; c.fillRect(-0.09, -0.05, 0.18, 0.1); c.restore(); } }
+    for (const q of S.pops8) { const u = ago(S, q.t) / 0.9; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + q.x, r = 0.3 + u * (1.1 + 0.8 * hash1(k)); c.save(); c.translate(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r - u * u * 0.9); c.rotate(a + u * 6); c.globalAlpha = 1 - u; c.fillStyle = PARK_C[k % 6]; c.fillRect(-0.09, -0.05, 0.18, 0.1); c.restore(); } }
   },
   fx(S, add, rnd, dt) {
     for (const q of S.xp.turbo) if (q.on && Math.random() < 40 * dt) { const p = q.body.getWorldPoint(planck.Vec2(q.lp.x - 0.7, q.lp.y)); add(p.x, p.y, rnd(-3, -1), rnd(-0.4, 0.6), rnd(0.1, 0.18), rnd(0.3, 0.45), 0.5, THEME_DARK ? '150,190,240' : '120,170,225', 0.5); }

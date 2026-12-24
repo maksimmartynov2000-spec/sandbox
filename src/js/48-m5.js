@@ -10,6 +10,7 @@ const M5 = (() => {
   return {
     CAR: c(CARS), BIG: c(BIGS), SHORT: c(SHORT),
     // на стальную стену: магниты в узлах колёс
+    CLIMB3: c(SHORT + '; M 0 0; M 2 0; B 1 1; B 2 2'),   // батареи лесенкой
     CLIMB1: c(SHORT + '; M 2 0; B 1 1'), CLIMB: c(SHORT + '; M 0 0; M 2 0; B 1 1'), CLIMB2: c(SHORT + '; M 0 0; M 2 0; B 1 1; B 2 1'),
     CLIMBB: c(BIGS + '; M 0 0; M 3 0; B 2 1'), CLIMBB2: c(BIGS + '; M 0 0; M 3 0; B 1 1; B 2 1'),
     // по потолку
@@ -33,6 +34,8 @@ const M5 = (() => {
     LIFTHM: c(CARS + '; T 2 1 2 2; c 0 0; e 3 0 3'), LIFTBHM: c(BIGS + '; T 2 1 2 2; c 0 0; e 3 0 3'),
     // автопилот: датчики (метка — поршень вверх, обрыв — прыжок, метка — клешня отпускает)
     LIFTM: c(CARS + '; T 2 1 2 2; e 3 0 3'), LIFTBM: c(BIGS + '; T 2 1 2 2; e 3 0 3'), LIFTCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; T 2 1 2 2; e 2 1 3'),
+    // образцы понадёжнее: один мотор — ровнее прыжок; поршень ворот стоит наклонно
+    JUMPM1: c('b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 0 0; T 1 1 1 0; b 3 0 3 1; e 3 1 1'), LJM2: c(CARS + '; T 3 1 2 2; T 1 1 1 0; b 3 0 3 1; e 3 1 1; e 3 0 3'),
     JUMPM: c(CARS + '; T 1 1 1 0; b 3 0 3 1; e 3 1 1'), JUMPCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; T 1 1 1 0; e 2 1 1'), LJM: c(CARS + '; T 2 1 2 2; T 1 1 1 0; b 3 0 3 1; e 3 1 1; e 3 0 3'), JUMPBM: c(BIGS + '; T 1 1 1 0; b 3 0 3 1; e 3 1 1'),
     CLAWCM: c(SHORT + '; M 0 0; M 2 0; B 1 1; K 2 1; b 0 0 0 1; e 0 1 3'), CLAW3M: c(CARS + '; b 3 0 4 1; K 4 1; b 3 0 3 1; K 3 1; b 3 0 4 0; K 4 0; e 1 0 3'),
     LIFTKM: c(CARS + '; b 3 0 4 1; K 4 1; T 2 1 2 2; e 1 0 3'), JUMPKM: c(CARS + '; T 1 1 1 0; b 3 0 4 1; K 4 1; b 3 0 3 1; e 3 1 1'),

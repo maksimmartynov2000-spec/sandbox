@@ -63,7 +63,7 @@ function ghostPose(g, t) {
 function drawGhost(c, S, g) {
   if (!g || !S) return;
   const [x, y, ang, end] = ghostPose(g, S.t);
-  const fade = end ? Math.max(0, 1 - (S.t - g.t) / 1.2) : 1;
+  const fade = end ? Math.max(0, 1 - ago(S, g.t) / 1.2) : 1;
   if (fade <= 0) return;
   c.save();
   c.globalAlpha = 0.33 * fade;

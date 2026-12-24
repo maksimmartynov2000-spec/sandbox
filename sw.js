@@ -17,6 +17,14 @@ async function fromNet(cache) {
   if (r && r.ok) await cache.put('./', r.clone());
   return r;
 }
+// Копию на устройстве могут стереть (кончилось место, очистка данных). Страница возвращается в неё сама (fromNet), а значки и описание
+// приложения — нет: их браузер берёт только при установке. При открытии докачиваем то, чего не хватает; открытие этого не ждёт.
+let repairing = null;
+async function repair() {
+  const cache = await caches.open(CACHE), have = await Promise.all(FILES.map((f) => cache.match(f)));
+  await Promise.all(FILES.filter((f, i) => !have[i]).map(async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (r.status === 200) await cache.put(f, r); }));
+}
+const mend = () => (repairing = repairing || repair().catch(() => { /* нет связи — при следующем открытии */ }).then(() => { repairing = null; }));
 async function page(e, v) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match('./');
@@ -44,7 +52,11 @@ self.addEventListener('fetch', (e) => {
   const scope = new URL('./', self.location.href).pathname;
   if (!url.pathname.startsWith(scope)) return;
   const isPage = req.mode === 'navigate' || url.pathname === scope || url.pathname === scope + 'index.html';
-  if (isPage) { e.respondWith(page(e, url.searchParams.get('v'))); return; }
+  if (isPage) {
+    const answer = page(e, url.searchParams.get('v')); e.respondWith(answer);
+    e.waitUntil(answer.catch(() => {}).then(mend));
+    return;
+  }
   e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
     if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return r;

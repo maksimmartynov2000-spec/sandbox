@@ -4,8 +4,7 @@ COLX[7] = {
   dark: Object.assign({}, COL.dark, { bg: '#1D1215', ground: '#352A2B', groundTop: '#6E5550', groundDeep: '#2B2122', cave: '#120B0D', far: '#33201F', far2: '#402722', w0: '#2A181B', w1: '#4A231C', rock: '#54494A', rockEdge: '#2C2425', snow: '#7B716E', drift: '#6A605E', driftEdge: '#4A4240', av: '#D6561A', avEdge: '#7A2410', thin: '#453736', thinEdge: '#D9682A', smoke: 'rgba(170,140,132,.14)', glow: '#E86A24' })
 };
 function drawVolcBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1);
-  c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const still = reduceMotion() ? 0 : performance.now() / 1000;
   for (const [k, col, amp, st, dy, z] of [[0.07, THEME_COL.far2, 11, 22, 1.4, 1], [0.18, THEME_COL.far, 6.5, 13, 0.6, 7]]) {
     const s = cam.s * 0.6, X = (n) => n * st * s + cam.ox * k, n0 = Math.floor((-cam.ox * k) / (st * s)) - 1;
@@ -178,7 +177,7 @@ WX[7].look = {
     for (const M of S.masses) if (near(M.x0, M.x1)) { drawMassBack(c, [M.x0, M.x1, M.y, M.h]); M.list.forEach((q, i) => { if (q.f) drawMassCell(c, q.x, q.y, q.w, q.h, q.hp / PHYS.drillT, Math.round((q.x - M.x0) / q.w - 0.5), Math.round((q.y - M.y) / q.h - 0.5)); }); }
     for (const F of S.tr.founts) if (near(F[0], F[0])) drawFount(c, F, S.t);
   },
-  front(c, tr, t, S) { if (S) for (const q of S.dust7) { const u = (S.t - q.t) / 0.6; for (let k = 0; k < 5; k++) { const a = k * 1.3 + q.x; disc(c, q.x + Math.cos(a) * u * 0.9, q.y + Math.sin(a) * u * 0.6 - u * u * 0.9, 0.13 * (1 - u), k % 2 ? THEME_COL.rock : THEME_COL.rockEdge); } } },
+  front(c, tr, t, S) { if (S) for (const q of S.dust7) { const u = ago(S, q.t) / 0.6; for (let k = 0; k < 5; k++) { const a = k * 1.3 + q.x; disc(c, q.x + Math.cos(a) * u * 0.9, q.y + Math.sin(a) * u * 0.6 - u * u * 0.9, 0.13 * (1 - u), k % 2 ? THEME_COL.rock : THEME_COL.rockEdge); } } },
   fx(S, add, rnd, dt) {
     // пар там, где вода встретила лаву; искры над горячим колесом
     for (const q of S.xp.cooler) if (q.on) { const p = q.body.getWorldPoint(q.lp); for (const L of S.lava.concat(S.flow)) if (p.x > L.x0 - PHYS.coolL && p.x < L.x1 && Math.random() < 34 * dt) add(clamp(p.x + rnd(0.6, PHYS.coolL), L.x0, L.x1), L.y + 0.1, rnd(-0.4, 0.4), rnd(1, 2.4), rnd(0.12, 0.22), 0.4, rnd(0.6, 1.3), '240,244,246', 0.6); }

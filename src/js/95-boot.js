@@ -111,6 +111,7 @@ function updBack(st) {
 
 // ---------- запуск ----------
 function boot() {
+  if (window.__noTrans) document.documentElement.classList.add('notrans');
   SND.on = store.get('sound', true) !== false;
   MUS.on = store.get('music', true) !== false; MUS.w = 1;   // заиграет после первого касания: раньше браузер не даёт
   rwBoot(); skinApply();
@@ -120,7 +121,7 @@ function boot() {
   const was = UPD_ON ? updGet() : null, back = was && /[?&]v=/.test(location.search) && was.st && NAV[(was.st.nav || [])[0]] ? was.st : null;
   if (back) try { updBack(back); } catch (e) { renderHome(); } else renderHome();
   if (UPD_ON) {
-    if (was && was.to === BUILD) { updPut(null); const say = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', say); setTimeout(() => toast(VER ? 'Обновлено до версии\u00a0' + VER : 'Приложение обновлено'), 400); } }; document.addEventListener('visibilitychange', say); say(); }
+    if (was && was.to === BUILD) updPut(null);   // обновились — молча: номер версии виден в настройках
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
     setTimeout(() => updCheck(true), 1500);
     setInterval(() => { if (document.visibilityState === 'visible') updCheck(); }, 600000);

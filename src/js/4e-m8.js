@@ -14,6 +14,9 @@ const M8 = (() => {
     GLS: q(U + G, u), GLSG: q(U + G + '; gy 1 1', u), GLST: q(U + G + '; tu 1 1', u), GLSTG: q(U + G + '; tu 1 1; gy 0 1', u),
     TOW: q(B + '; c 0 0'), TOWT: q(B + '; c 0 0; tu 1 0'), TOWT2: q(B + '; c 0 0; tu 1 0; tu 2 0'), TOWG: q(B + '; c 0 0; gy 1 0'), TOWTG: q(B + '; c 0 0; tu 1 0; gy 2 0'), TOWS: q(B + '; c 0 0; S 0; S 1'), TOWN: q(B + '; c 0 0; gn 2 0 0'), TOWGN: q(B + '; c 0 0; gy 1 0; gn 2 0 0'), TOWGS: q(B + '; c 0 0; gy 1 0; S 0; S 1'),
     // «Автопилот»: e … 3 — метка, 2 — полёт, 0 — стена, 1 — обрыв
+    // образцы понадёжнее: та же машинка с одним передним мотором или на другом месте сетки (старт чуть позже)
+    ATUF: q('b 0 0 1 0; b 2 0 3 0; w 0 0; w 3 0; m 3 0; tu 1 0; e 3 0 3'), ATU3: q('b 2 0 3 0; b 4 0 5 0; w 2 0; w 5 0; m 2 0; m 5 0; tu 3 0; e 5 0 3', [3, 0]),
+    ATGB1: q('b 1 0 2 0; b 3 0 4 0; W 1 0; W 4 0; m 1 0; m 4 0; tu 2 0; gy 3 0; e 4 0 3; e 1 0 2', [2, 0]), ATGB2: q('b 2 0 3 0; b 4 0 5 0; W 2 0; W 5 0; m 2 0; m 5 0; tu 3 0; gy 4 0; e 5 0 3; e 2 0 2', [3, 0]),
     ATU: q(S + '; tu 1 0; e 3 0 3'), ATU2: q(S + '; tu 1 0; tu 2 0; e 3 0 3'), ATUB: q(B + '; tu 1 0; e 3 0 3'), ATUB2: q(B + '; tu 1 0; tu 2 0; e 3 0 3'),
     AGY: q(S + '; gy 1 0; e 2 0 2'), AGYB: q(B + '; gy 1 0; e 2 0 2'), ATG: q(S + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 2'), ATGB: q(B + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 2'), ATGC: q(B + '; tu 1 0; gy 2 0; e 3 0 3; e 0 0 1'),
     AGN: q(S + '; gn 2 0 0; e 3 0 3'), AGNU: q(S + '; gn 2 0 1; e 3 0 3'), AGNB: q(B + '; gn 2 0 0; e 3 0 3'), AGNBU: q(B + '; gn 2 0 1; e 3 0 3'), AGC: q(B + N + '; gn 2 0 0; e 3 1 0'), AGCU: q(B + N + '; gn 2 0 1; e 3 1 0'), AGN2: q(B + '; gn 2 0 0; gn 1 0 1; e 3 0 3'),

@@ -7,16 +7,15 @@ COLX[6] = {
 const seaT = () => (G && G.phase === 'run' && G.S ? G.S.t : 0);
 
 function drawSeaBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1);
-  c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   // лучи с поверхности
   const t = performance.now() / 1000, still = reduceMotion() ? 0 : t;
-  const rg = c.createLinearGradient(0, 0, 0, VH * 0.85); rg.addColorStop(0, THEME_COL.ray); rg.addColorStop(0.45, THEME_COL.ray); rg.addColorStop(1, THEME_COL.ray.replace(/[\d.]+\)$/, '0)'));   // к глубине луч тает
-  c.fillStyle = rg;
+  c.fillStyle = THEME_COL.ray;
   for (let k = 0; k < 6; k++) {
     const x = ((k * 0.19 * VW * 1.2 + cam.ox * 0.05) % (VW * 1.25) + VW * 1.25) % (VW * 1.25) - VW * 0.1, w = VW * (0.04 + 0.03 * hash1(k)) * (1 + 0.25 * Math.sin(still * 0.5 + k * 2));
     c.beginPath(); c.moveTo(x, -5); c.lineTo(x + w, -5); c.lineTo(x + w * 2.6 - VW * 0.12, VH * 0.85); c.lineTo(x - VW * 0.16, VH * 0.85); c.closePath(); c.fill();
   }
+  fadeRays(c, VW, VH, [THEME_COL.w0, THEME_COL.w1], 0.38, 0.85);   // к глубине луч тает
   // дальние рифы
   for (const [k, col, amp, st, dy] of [[0.12, THEME_COL.far2, 5, 5.5, 2.2], [0.26, THEME_COL.far, 3.6, 4.2, 0.9]]) {
     const s = cam.s * 0.6, X = (n) => n * st * s + cam.ox * k, n0 = Math.floor((-cam.ox * k) / (st * s)) - 1;
@@ -229,7 +228,7 @@ WX[6].look = {
     for (const { c: [x, y, P, s] } of S.clams) if (near(x)) drawClam(c, x, y, phaseOf(S.t, P, s) < CLAM_T, phaseOf(S.t, P, s) > P - 0.6);
     for (const T of S.torps) { const p = T.body.getPosition(); drawTorp(c, p.x, p.y, T.body.getAngle(), true, S.t); }
   },
-  front(c, tr, t, S) { drawKelp(c, tr, t, true); if (S) for (const b of S.booms) drawBoom(c, b.x, b.y, clamp((S.t - b.t) / 0.9, 0, 1)); },
+  front(c, tr, t, S) { drawKelp(c, tr, t, true); if (S) for (const b of S.booms) drawBoom(c, b.x, b.y, clamp(ago(S, b.t) / 0.9, 0, 1)); },
   fx(S, add, rnd, dt) {
     const bub = (p, vx, vy, n) => { if (Math.random() < n * dt) add(p.x + rnd(-0.1, 0.1), p.y + rnd(-0.1, 0.1), vx + rnd(-0.3, 0.3), vy + rnd(0.6, 1.6), rnd(0.04, 0.09), 0.05, rnd(0.6, 1.3), '255,255,255', 0.75); };
     for (const b of S.xp.ballast) if (b.on) bub(b.body.getWorldPoint(planck.Vec2(b.lp.x, b.lp.y - 0.3)), 0, -1.4, 26);

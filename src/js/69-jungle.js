@@ -10,11 +10,15 @@ function fern(c, x, y, l, a, col) {
   c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx + nx, my + ny, ex, ey); c.quadraticCurveTo(mx - nx, my - ny, x, y); c.closePath(); c.fillStyle = col; c.fill();
 }
 function drawJunBack(c, cam, base) {
-  const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, THEME_COL.w0); g.addColorStop(1, THEME_COL.w1); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  vGrad(c, 0, 0, VW, VH, [[0, THEME_COL.w0], [1, THEME_COL.w1]]);
   const t = reduceMotion() ? 0 : performance.now() / 1000, s = cam.s * 0.6, D = THEME_DARK, P = D ? JUN_D : JUN_L;
   // лучи солнца (луна ночью)
   if (D) { const mx = VW * 0.76, my = VH * 0.16; const q = c.createRadialGradient(mx, my, 0, mx, my, 5 * s); q.addColorStop(0, 'rgba(230,240,210,.28)'); q.addColorStop(1, 'rgba(230,240,210,0)'); c.fillStyle = q; c.fillRect(mx - 5 * s, my - 5 * s, 10 * s, 10 * s); c.beginPath(); c.arc(mx, my, 1.1 * s, 0, 7); c.fillStyle = '#E9F0D2'; c.fill(); }
-  else for (let k = 0; k < 5; k++) { const x = VW * (0.1 + k * 0.22) + Math.sin(t * 0.15 + k) * 12 + (cam.ox * 0.03) % 40, w = (1.2 + hash1(k + 5) * 1.6) * s; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - VH * 0.35, VH); c.lineTo(x - w - VH * 0.35, VH); c.closePath(); const q = c.createLinearGradient(0, 0, 0, VH); q.addColorStop(0, 'rgba(255,255,235,.5)'); q.addColorStop(1, 'rgba(255,255,235,0)'); c.fillStyle = q; c.fill(); }
+  else {
+    c.fillStyle = 'rgba(255,255,235,.5)';
+    for (let k = 0; k < 5; k++) { const x = VW * (0.1 + k * 0.22) + Math.sin(t * 0.15 + k) * 12 + (cam.ox * 0.03) % 40, w = (1.2 + hash1(k + 5) * 1.6) * s; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2 - VH * 0.35, VH); c.lineTo(x - w - VH * 0.35, VH); c.closePath(); c.fill(); }
+    fadeRays(c, VW, VH, [THEME_COL.w0, THEME_COL.w1], 0, 1);
+  }
   // ступенчатая пирамида и холмы вдали
   { const k = 0.06, st = 34, off = cam.ox * k;
     c.fillStyle = THEME_COL.far2; c.beginPath(); c.moveTo(0, VH); for (let x = 0; x <= VW + 12; x += 12) { const u = (x - off) / s; c.lineTo(x, base - (2.6 + 1.1 * Math.sin(u * 0.23) + 0.6 * Math.sin(u * 0.61 + 1)) * s); } c.lineTo(VW, VH); c.fill();
@@ -39,7 +43,7 @@ function drawJunBack(c, cam, base) {
     if (st < 6) { c.fillStyle = D ? 'rgba(60,110,95,.22)' : 'rgba(235,248,225,.38)'; c.fillRect(0, base - 3.4 * s, VW, VH); }   // туман
   }
   // кусты у самой дороги
-  { const k = 0.36, st = 2.6, off = cam.ox * k; for (let n = Math.floor(-off / (st * s)) - 1; n * st * s + off < VW + 3 * s; n++) { const q = hash1(n + 77), x = n * st * s + off, r = (1.1 + q * 0.7) * s; c.fillStyle = P[(Math.abs(n * 3)) % 4]; c.globalAlpha = 0.9; c.beginPath(); c.arc(x, base + 0.9 * s, r, 0, 7); c.fill(); } c.globalAlpha = 1; const q = c.createLinearGradient(0, base + 0.9 * s, 0, base + 9 * s); q.addColorStop(0, P[2]); q.addColorStop(1, D ? '#0B1A17' : '#1E4A36'); c.fillStyle = q; c.fillRect(0, base + 0.9 * s, VW, VH); }
+  { const k = 0.36, st = 2.6, off = cam.ox * k; for (let n = Math.floor(-off / (st * s)) - 1; n * st * s + off < VW + 3 * s; n++) { const q = hash1(n + 77), x = n * st * s + off, r = (1.1 + q * 0.7) * s; c.fillStyle = P[(Math.abs(n * 3)) % 4]; c.globalAlpha = 0.9; c.beginPath(); c.arc(x, base + 0.9 * s, r, 0, 7); c.fill(); } c.globalAlpha = 1; vGrad(c, 0, base + 0.9 * s, VW, 8.1 * s, [[0, P[2]], [1, D ? '#0B1A17' : '#1E4A36']], VH); }
   // лианы сверху, светлячки ночью, бабочки днём
   for (let k = 0; k < 9; k++) { const w = VW + 120, x = ((hash1(k + 21) * w + cam.ox * 0.3) % w + w) % w - 60, l = VH * (0.08 + 0.2 * hash1(k + 31)), sw = Math.sin(t * 0.7 + k * 1.7) * 7; c.strokeStyle = P[k % 4]; c.lineWidth = Math.max(2, 0.12 * s); c.beginPath(); c.moveTo(x, -4); c.quadraticCurveTo(x + sw * 0.3, l * 0.6, x + sw, l); c.stroke(); c.fillStyle = P[(k + 1) % 4]; for (let i = 1; i < 5; i++) { const u = i / 5, px = x + sw * u * u, py = l * u; c.beginPath(); c.ellipse(px + (i % 2 ? 5 : -5), py, 6, 3, i % 2 ? 0.5 : -0.5, 0, 7); c.fill(); } }
   for (let k = 0; k < 8; k++) { const x = ((hash1(k + 61) * (VW + 60) + cam.ox * 0.45 + Math.sin(t * 0.6 + k * 2) * 30) % (VW + 60) + VW + 60) % (VW + 60) - 30, y = base - (1 + 6 * hash1(k + 71)) * s + Math.sin(t * 0.9 + k) * 14;
@@ -169,7 +173,7 @@ function drawIdol(c, x, y, t) {
 }
 // ---------- детали ----------
 PARTS.jumper.x.draw = (c, x, y, q, o) => {
-  const S = o && o.S, u = S && S.jumpAt !== undefined ? S.t - S.jumpAt : 9, k = u < 0.35 ? Math.sin(Math.min(1, u / 0.08) * Math.PI / 2) * (1 - Math.max(0, u - 0.12) / 0.23) : 0, ready = clamp(u / PHYS.jumpR, 0, 1), G1 = '#4FA83E', E = '#1F5418';
+  const S = o && o.S, u = S && S.jumpAt !== undefined ? ago(S, S.jumpAt) : 9, k = u < 0.35 ? Math.sin(Math.min(1, u / 0.08) * Math.PI / 2) * (1 - Math.max(0, u - 0.12) / 0.23) : 0, ready = clamp(u / PHYS.jumpR, 0, 1), G1 = '#4FA83E', E = '#1F5418';
   c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
   for (const s of [-1, 1]) { const kx = s * (0.42 - 0.24 * k), ky = -0.02 - 0.2 * k, fx = s * (0.26 + 0.04 * k), fy = -0.3 - 0.55 * k; for (const [w, col] of [[0.17, E], [0.115, G1]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(s * 0.14, 0.03); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke(); c.lineWidth = w * 0.72; c.beginPath(); c.moveTo(fx - 0.05, fy); c.lineTo(fx + s * 0.17 + 0.04, fy - 0.015); c.stroke(); } disc(c, kx, ky, 0.04, '#8FDB78'); }
   rrect(c, -0.24, -0.13, 0.48, 0.34, 0.14); solid(c, G1, 0.17, E, 0.032); for (const s of [-1, 1]) { disc(c, s * 0.13, 0.21, 0.085, '#8FDB78', E, 0.025); disc(c, s * 0.13 + 0.015, 0.22, 0.04, '#1B2A16'); }
@@ -206,9 +210,9 @@ WX[9].look = {
   run(c, S) {
     const x0 = S.cabPos().x, near = (a, b) => b > x0 - 45 && a < x0 + 45;
     S.tr.rings.forEach(([x, y], k) => { if (near(x, x)) drawRing(c, x, y, S.t, !!S.rope && S.rope.k === k); });
-    for (const Q of S.monks) if (near(Q.x, Q.x)) drawMonkey(c, Q.x, Q.y + Q.h, S.t, Q.n ? S.t - Q.t : 9);
+    for (const Q of S.monks) if (near(Q.x, Q.x)) drawMonkey(c, Q.x, Q.y + Q.h, S.t, Q.n ? ago(S, Q.t) : 9);
     for (const T of S.totems) if (near(T.x, T.x)) drawTotem(c, T.x, T.y, T.h, phaseOf(S.t, T.P, T.s) > T.P - 0.35 || phaseOf(S.t, T.P, T.s) < 0.12);
-    for (const B of S.vbrs) if (near(B.x0, B.x1)) drawVbr(c, B.x0, B.x1, B.y, B.list.map(({ b, w }) => { const p = b.getPosition(); return [p.x, p.y, b.getAngle(), w]; }), B.cut, B.t0 !== null && B.T ? (S.t - B.t0) / B.T : 0);
+    for (const B of S.vbrs) if (near(B.x0, B.x1)) drawVbr(c, B.x0, B.x1, B.y, B.list.map(({ b, w }) => { const p = b.getPosition(); return [p.x, p.y, b.getAngle(), w]; }), B.cut, B.t0 !== null && B.T ? ago(S, B.t0) / B.T : 0);
     for (const R of S.rolls) if (!R.end && near(R.x, R.x)) drawRollStone(c, R.x, R.y + PHYS.rollR, R.a);
   },
   front(c, tr, t, S) {
@@ -218,7 +222,7 @@ WX[9].look = {
     if (S.rope) { const p = S.rope.g.body.getWorldPoint(S.rope.g.lp), x = S.rope.x, y = S.rope.y; c.save(); c.lineCap = 'round'; c.strokeStyle = '#7A5A24'; c.lineWidth = 0.1; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(x, y - 0.3); c.stroke(); c.strokeStyle = '#E3C88A'; c.lineWidth = 0.055; c.stroke(); hookIron(c, x, y - 0.36, Math.atan2(y - p.y, x - p.x)); c.restore(); }
   },
   fx(S, add, rnd, dt) {
-    if (S.t - S.jumpAt < 0.09) for (const q of S.xp.jumper) { const p = q.body.getWorldPoint(q.lp); for (let k = 0; k < 2; k++) add(p.x + rnd(-0.6, 0.6), p.y - 0.8, rnd(-2.2, 2.2), rnd(0.2, 1), rnd(0.12, 0.2), 0.3, 0.5, THEME_DARK ? '150,180,130' : '130,120,80', 0.5); }
+    if (ago(S, S.jumpAt) < 0.09) for (const q of S.xp.jumper) { const p = q.body.getWorldPoint(q.lp); for (let k = 0; k < 2; k++) add(p.x + rnd(-0.6, 0.6), p.y - 0.8, rnd(-2.2, 2.2), rnd(0.2, 1), rnd(0.12, 0.2), 0.3, 0.5, THEME_DARK ? '150,180,130' : '130,120,80', 0.5); }
     for (const w of S.wheels) { const p = w.body.getPosition(); if (Math.abs(w.body.getLinearVelocity().x) > 0.8 && S.tr.swamps.some((q) => p.x > q[0] && p.x < q[1] && p.y - w.r - q[2] < 0.2) && Math.random() < 22 * dt) add(p.x - w.r * 0.7, p.y - w.r + 0.15, rnd(-2.4, -0.4), rnd(1, 3), rnd(0.06, 0.12), 0.05, 0.6, '96,116,52', 0.85); }
     for (const a of S.avs) if (a.front !== null && a.front < a.x1 && Math.random() < 26 * dt) add(a.front - rnd(1, 3), (groundAt(S.tr, a.front - 2) ?? 0) + 0.2, rnd(-2, 0.5), rnd(0.5, 2), rnd(0.2, 0.4), 0.4, 0.8, THEME_DARK ? '120,130,100' : '150,135,100', 0.5);
   }

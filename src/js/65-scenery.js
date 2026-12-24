@@ -6,9 +6,34 @@ const hash1 = (k) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; retur
 // c — в пикселях экрана; w, h — размер полотна; cam — камера (ox растёт — трасса едет вправо, поэтому фон сдвигается на +ox·k)
 // soft — верх неба растворяется в фоне страницы (заставка: полотно — полоса посреди экрана)
 function skyFill(c, w, h, soft) {
-  const g = c.createLinearGradient(0, 0, 0, h * 0.75);
-  if (soft) { g.addColorStop(0, THEME_COL.bg); g.addColorStop(0.45, THEME_COL.skyTop); } else g.addColorStop(0, THEME_COL.skyTop); g.addColorStop(1, THEME_COL.bg);
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  vGrad(c, 0, 0, w, h * 0.75, soft ? [[0, THEME_COL.bg], [0.45, THEME_COL.skyTop], [1, THEME_COL.bg]] : [[0, THEME_COL.skyTop], [1, THEME_COL.bg]], h);
+}
+// Градиент сверху вниз во весь экран — самая дорогая заливка кадра, ровный цвет — самая дешёвая. Поэтому фон рисуется полосами ровного
+// цвета, соседние отличаются на один шаг яркости: глазу это тот же градиент, а стоит он в пять раз меньше. Полосы считаются один раз.
+// stops — [[место 0…1, цвет]…]; to — до какой высоты залить последним цветом
+const VGRAD = new Map();
+const rgbOf = (s) => { if (s[0] === '#') { const q = s.length < 7 ? s.replace(/[^#]/g, '$&$&') : s; return [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)).concat(1); } const v = s.match(/[\d.]+/g).map(Number); return v.length < 4 ? v.concat(1) : v; };
+function vBands(stops) {
+  const key = stops.join('|'); let B = VGRAD.get(key); if (B) return B;
+  if (VGRAD.size > 60) VGRAD.clear();
+  B = [];
+  for (let k = 1; k < stops.length; k++) {
+    const [u0, s0] = stops[k - 1], [u1, s1] = stops[k], a = rgbOf(s0), b = rgbOf(s1), n = clamp(Math.ceil(Math.max(...[0, 1, 2].map((i) => Math.abs(a[i] - b[i])), Math.abs(a[3] - b[3]) * 64)), 1, 128);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, q = a.map((v, z) => v + (b[z] - v) * t), rgb = q.slice(0, 3).map(Math.round).join(','); B.push([u0 + (u1 - u0) * (i + 1) / n, q[3] < 1 ? `rgba(${rgb},${q[3].toFixed(3)})` : `rgb(${rgb})`]); }
+  }
+  VGRAD.set(key, B); return B;
+}
+function vGrad(c, x, y, w, h, stops, to) {
+  const d = c.getTransform().a, at = (v) => Math.round(v * d) / d;   // края полос — ровно по точкам экрана: ни щелей, ни нахлёста
+  let y0 = at(y);
+  for (const [u, col] of vBands(stops)) { const y1 = at(y + h * u); if (y1 > y0) { c.fillStyle = col; c.fillRect(x, y0, w, y1 - y0); y0 = y1; } }
+  if (to && to > y0) { c.fillStyle = stops[stops.length - 1][1]; c.fillRect(x, y0, w, to - y0); }
+}
+// лучи света: их края чёткие, а к низу они тают. Лучи рисуются ровной заливкой, а сверху — тот же фон, который к низу становится плотнее:
+// получается та же картинка. from…end — где тают (доли высоты), sky — цвета фона
+function fadeRays(c, w, h, sky, from, end) {
+  const a = rgbOf(sky[0]), b = rgbOf(sky[1]), col = (u, q) => `rgba(${[0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u)).join(',')},${q})`;
+  vGrad(c, 0, h * from, w, h * (end - from), [[0, col(from, 0)], [1, col(end, 1)]]);
 }
 function drawClouds(c, cam, w, h, base) {
   c.fillStyle = THEME_COL.cloud;

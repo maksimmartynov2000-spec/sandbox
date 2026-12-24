@@ -2,7 +2,7 @@
 // node tests/levels.js            — всё
 // node tests/levels.js drive 14   — один уровень
 const { load } = require('./load.js');
-const G = load();
+const G = load(), O = load(true);   // O — та же игра с «другой математикой» (load.js): как в другом браузере
 
 let fails = 0, oks = 0;
 function ok(cond, msg) { if (cond) oks++; else { fails++; console.log('  ✗ ' + msg); } }
@@ -389,6 +389,7 @@ if (base) {
 }
 
 console.log('Уровни');
+const SHIFTS = process.env.SHIFTS ? Array.from({ length: +process.env.SHIFTS }, (_, k) => k + 1) : [1, 2, 3];   // SHIFTS=60 node tests/levels.js auto8 99 — проверить один образец строже
 for (const key of G.WORLDS.flatMap((W) => [G.wkey('drive', W.w), G.wkey('auto', W.w)])) {
   if (only[0] && only[0] !== key) continue;
   const list = G.LEVELS[key], mode = key.replace(/\d+$/, ''), total = 100;
@@ -432,6 +433,10 @@ for (const key of G.WORLDS.flatMap((W) => [G.wkey('drive', W.w), G.wkey('auto', 
     // тот же запуск даёт тот же результат
     const S2 = G.simRun(lv, m, mode, G.refCtl(lv.ref), 70);
     ok(S2.t === t1 && S2.cabPos().x === x1, tag + ': повторяется один в один');
+    // последний знак синусов и косинусов у каждого браузера свой: образец обязан проходить и так
+    const lo = O.LEVELS[key][lv.i - 1], miss = [];
+    for (const s of SHIFTS) { O.shift(s * 31 + lv.i); const So = O.simRun(lo, lo.ref.m, mode, O.refCtl(lo.ref), 70); O.shift(0); if (!Object.values(O.simStars(So)).every(Boolean)) miss.push(So.why || So.state); }
+    ok(!miss.length, tag + `: эталон не зависит от последнего знака (не прошёл ${miss.length} из ${SHIFTS.length}: ${miss.join(', ')})`);
     // машинки, которые не должны пройти: новинка уровня (тоннель, лёд, мяч, стекло, время) требует своей машинки
     for (const b of lv.bad || []) {
       ok(G.fitMachine(b.m, grid, lv.parts).parts.length === b.m.parts.length, tag + ': «плохая» машинка помещается в сетку');

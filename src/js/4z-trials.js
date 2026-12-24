@@ -58,13 +58,16 @@ LEVELS.trial = [];
 // Номер испытания i — его место в этом списке: по нему хранятся звёзды, машинка и призрак. Новые испытания дописывать только в конец.
 // На экране — номер no внутри своего мира; следующее испытание — trialNext (того же мира, потом следующего)
 const trialNext = (lv) => LEVELS.trial.find((x) => x.w === lv.w && x.no === lv.no + 1) || LEVELS.trial.find((x) => x.w > lv.w && x.no === 1) || null;
-const refM = (w, i) => LEVELS[wkey('drive', w)][i - 1].ref.m;
+const refM = (w, i) => { const L = LEVELS[wkey('drive', w)][i - 1]; return (L.was && !L.was.tr ? L.was.ref : L.ref).m; };   // образец уровня поменяли, а трассу нет — испытание едет на прежнем
 const trialParts = (w) => (WX[w] ? partsForX(w, 100, 'drive') : w === 5 ? partsFor5(100, 'drive') : w === 4 ? partsFor4(100, 'drive') : w === 3 ? partsFor3(100) : w === 2 ? partsFor2(100) : partsFor(100)).filter((t) => t !== 'hitch');   // прицепов в испытаниях нет
 const trialGrid = (w) => ({ W: w > 1 ? 10 : 8, H: w > 1 ? 5 : 4, cab: [3, 1] });
+// Трасса из участков собирается, когда она впервые понадобится: все двести сразу занимали треть запуска
 function T(w, o) {
-  const g = glueStages(w, o.st), i = LEVELS.trial.length + 1;
-  const lv = Object.assign(trialGrid(w), { mode: 'drive', key: 'trial', trial: 1, w, i, no: LEVELS.trial.filter((x) => x.w === w).length + 1, n: o.n, task: 'flag', lim: 99, limT: o.time,
-    tr: g.tr, cps: g.cps, stages: g.stages, st: o.st, len: Math.round(g.stages[g.stages.length - 1].x1), hint: o.hint, ref: Object.assign({ m: refM(w, o.m) }, g.ref), bad: o.bad || [] });
+  const i = LEVELS.trial.length + 1;
+  const lv = Object.assign(trialGrid(w), { mode: 'drive', key: 'trial', trial: 1, w, i, no: LEVELS.trial.filter((x) => x.w === w).length + 1, n: o.n, task: 'flag', lim: 99, limT: o.time, st: o.st, hint: o.hint, bad: o.bad || [] });
+  let g = null; const glue = () => g || (g = glueStages(w, o.st)), put = (k, value) => { Object.defineProperty(lv, k, { value, enumerable: true, configurable: true, writable: true }); return value; };
+  const late = { tr: () => glue().tr, cps: () => glue().cps, stages: () => glue().stages, len: () => { const q = glue().stages; return Math.round(q[q.length - 1].x1); }, ref: () => Object.assign({ m: refM(w, o.m) }, glue().ref) };
+  for (const k in late) Object.defineProperty(lv, k, { enumerable: true, configurable: true, get: () => put(k, late[k]()), set: (v) => { put(k, v); } });
   lv.all = lv.parts = trialParts(w);
   LEVELS.trial.push(lv);
 }

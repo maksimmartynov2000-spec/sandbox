@@ -148,15 +148,15 @@ function updCount() {
 }
 function setPhase(ph) {
   if (ph !== 'build' && G.fly) { G.noteAfter = false; flyEnd(); }
-  G.phase = ph;
-  const build = ph === 'build';
+  const build = ph === 'build', from = build && G.phase === 'run' ? G.camR : null;
+  G.phase = ph; G.vr = null;
   $('#game').dataset.phase = ph;
   $('#gTitle').textContent = G.lv.endless ? `${G.lv.n} · ${WORLDS[G.lv.w - 1].name}` : `${G.lv.no || G.lv.i}. ${G.lv.n}`;
   $('#gTask').textContent = partsLine();
   const tools = build
     ? `${G.lv.endless ? '' : '<button type="button" class="ib" data-g="preview" aria-label="Вся трасса" title="Вся трасса">' + ICO.eye + '</button>'}
        <button type="button" class="ib" data-g="info" aria-label="Задание и детали" title="Задание и детали">${ICO.info}</button>`
-    : `${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>
+    : `${G.lv.star ? `<span class="gstar" id="gStar" role="img" aria-label="Звёздочка на трассе">${starSvg(false)}</span>` : ''}${G.lv.cps && !G.lv.endless ? `<button type="button" class="ib" data-g="cp" id="gCp" aria-label="К последнему флажку" title="К последнему флажку"${G.S && G.S.cp >= 0 ? '' : ' hidden'}>${ICO.flag}</button>` : ''}<button type="button" class="ib" data-g="again" aria-label="Заново" title="Заново">${ICO.redo}</button>
       <button type="button" class="ib" data-g="pause" aria-label="Пауза" title="Пауза">${ICO.pause}</button>`;
   G.paused = false; $('#gPause').hidden = true;
   $('#gEdit').hidden = !build;
@@ -176,14 +176,16 @@ function setPhase(ph) {
     const has = (...t) => G.m.parts.some((q) => t.includes(q.t));
     const pads = PADS.filter((p) => has(...p.t) && (p.k !== 'pop' || G.lv.w === 2));
     foot.innerHTML = `<div class="ctl l"><button type="button" class="pad" data-pad="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
-      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg></button>`).join('')}</div>` : ''}
+      <div class="ctl r">${pads.length ? `<div class="gads n${pads.length}">${pads.map((p) => `<button type="button" class="pad gp ${p.k}" data-pad="${p.k}" aria-label="${p.n}" title="${p.n}"><svg viewBox="0 0 24 24">${p.svg}</svg>${PADQ[p.k] ? (PADQ[p.k](G.S)[0] === null ? '<i></i>' : '<u></u>') : ''}</button>`).join('')}</div>` : ''}
       <button type="button" class="pad gas" data-pad="gas" aria-label="Газ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
     bindPads();
   }
   $('#gRes').hidden = true;
+  if (from) mixBack(from);
   if (!build) hideNote();
   musWorld(G.lv.w, !build);
   updUndo(); if (G.tut) tutShow();
+  if (build) palFit();
   G.dirty = true;
 }
 // «Отменить» и «Вернуть» бледнеют, когда нечего
@@ -191,7 +193,7 @@ function updUndo() { for (const [k, a] of [['undo', G.undo], ['redo', G.redo]]) 
 // ---------- пауза ----------
 function pauseOn() {
   if (!G || G.phase !== 'run' || G.paused || !G.S || G.S.state !== 'run') return;
-  G.paused = true; G.dirty = true; for (const k in KEYS) delete KEYS[k];
+  G.paused = true; G.dirty = true; toastOff(); for (const k in KEYS) delete KEYS[k];
   for (const k in G.inp) G.inp[k] = k === 'gas' ? 0 : false;
   $('#gFoot').querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on'));
   const el = $('#gPause'), tg = (k, on, t) => `<button type="button" class="btn ghost" data-g="${k}" aria-pressed="${on}">${on ? ICO.vol : ICO.mute} ${t}</button>`;
@@ -212,7 +214,23 @@ function buildPalette() {
   items.push({ t: 'cab', n: 'Кабина' }, { t: 'erase', n: 'Ластик' });
   $('#pal').innerHTML = items.map((it) => `<button type="button" class="pi${G.tool === it.t ? ' on' : ''}${G.lv && G.lv.nw === it.t ? ' new' : ''}" data-tool="${it.t}"><canvas width="150" height="150" data-ico="${it.t}"></canvas><span>${it.n}</span></button>`).join('');
   $('#pal').querySelectorAll('canvas[data-ico]').forEach(drawIcon);
+  palFit();
 }
+// лента деталей: последняя видна наполовину — ясно, что дальше есть ещё; у края тень. Помещаются все — просто стоят в ряд
+function palFit() {
+  const el = $('#pal'); if (!G || G.phase !== 'build' || el.hidden || !el.firstChild) return;
+  const land = VW > VH, cs = getComputedStyle(el), gap = 6, n = el.children.length, px = (k) => parseFloat(cs[k]) || 0;
+  const room = land ? el.clientHeight - px('paddingTop') - px('paddingBottom') : el.clientWidth - px('paddingLeft') - px('paddingRight');
+  const min = land ? (VH <= 430 ? 58 : 66) : 64, base = land ? (VH <= 430 ? 62 : 70) : 72, fits = n * base + (n - 1) * gap <= room;
+  // сколько деталей видно целиком: такой размер, чтобы k с половиной деталей заняли всё место
+  let size = base; if (!fits) for (let k = Math.floor(room / (base + gap)) + 1; k > 0; k--) { size = (room - k * gap) / (k + 0.5); if (size >= min) break; }
+  el.style.setProperty('--pi', (Math.floor(size * 10) / 10) + 'px'); palEdge();
+}
+function palEdge() {
+  const el = $('#pal'), land = VW > VH, at = land ? el.scrollTop : el.scrollLeft, max = land ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+  el.classList.toggle('more0', at > 4); el.classList.toggle('more1', at < max - 4);
+}
+$('#pal').addEventListener('scroll', palEdge, { passive: true });
 function drawIcon(cv) {
   const t = cv.dataset.ico, c = cv.getContext('2d');
   const K = cv.width / 2;
@@ -305,9 +323,11 @@ function showNote() {
   const mv = G.m.parts.length && !store.get('seen', {}).mv ? '<p class="muted">Поставленную деталь можно передвинуть: подержите на ней палец и ведите.</p>' : '';
   el.classList.remove('step');
   el.innerHTML = `${nw}${lv.hint ? `<p>${esc(lv.hint)}</p>` : ''}${mv}<button type="button" class="btn sm" data-g="note">Понятно</button>`;
-  el.hidden = false;
+  noteMix(() => { el.hidden = false; });
 }
-function hideNote() { $('#gNote').hidden = true; }
+function hideNote() { const el = $('#gNote'); if (!el.hidden) noteMix(() => { el.hidden = true; }); }
+// подсказка открылась или закрылась — сетка плавно переезжает на своё место
+function noteMix(fn) { const m = G && G.phase === 'build' && !G.fly && !G.mix && G.camB; fn(); $('#game').classList.toggle('noted', !$('#gNote').hidden); toastAgain(); if (m) mixStart(G.camB, boardAt, 220); if (G) G.dirty = true; }
 
 // ---------- действия ----------
 function remember() { G.undo.push(JSON.stringify(G.m)); if (G.undo.length > 60) G.undo.shift(); G.redo = []; }
@@ -332,7 +352,7 @@ $('#game').addEventListener('click', (e) => {
   else if (a === 'build') { quitRun(); setPhase('build'); }
   else if (a === 'next') { const i = G.lv.i + 1, tn = G.lv.trial && trialNext(G.lv); if (tn) openLevel('trial', tn.i); else if (G.lv.trial) renderTrials(G.lv.w, ['trial', G.lv.i]); else if (LEVELS[G.wk][i - 1]) openLevel(G.wk, i); else { const k = G.wk; renderWorlds(keyMode(k)); toast(`Мир «${WORLDS[keyWorld(k) - 1].name}» пройден!`, 3000); } }
   else if (a === 'note') { const seen = store.get('seen', {}); seen[seenKey(G.lv)] = 1; if (G.m.parts.length) seen.mv = 1; store.set('seen', seen); hideNote(); }
-  else if (a === 'preview') { flyEnd(); G.preview = !G.preview; b.classList.toggle('on', G.preview); if (G.preview && longTrack()) { G.pvx = null; toast('Ведите пальцем, чтобы посмотреть трассу', 2200); } G.dirty = true; }
+  else if (a === 'preview') { flyEnd(); pvSet(!G.preview); }
   else if (a === 'undo') { if (!G.undo.length) { toast('Отменять нечего'); return; } stepBack(G.undo, G.redo); }
   else if (a === 'redo') { if (!G.redo.length) { toast('Возвращать нечего'); return; } stepBack(G.redo, G.undo); }
   else if (a === 'garage') renderGarage();
@@ -398,7 +418,7 @@ function autoTxt(lv) {
 // ---------- заезд ----------
 // cp — в испытании: продолжить с этого чекпойнта (часы идут дальше: t0 — сколько секунд уже прошло)
 function runStart(cp) {
-  sfx('go');
+  sfx('go'); toastOff();
   const on = Number.isInteger(cp), was = G.S, t0 = on ? (was.t0 || 0) + (was.state === 'run' ? was.t : was.endT) : 0;
   if (G.lv.endless) { G.lv = endlessLv(G.lv.w, newSeed()); G.tr = null; }   // бесконечная трасса каждый раз новая
   G.S = simCreate(G.lv, G.m, G.mode, on ? { cp } : null);
@@ -407,8 +427,10 @@ function runStart(cp) {
   G.ghost = gh && ghostOn() ? ghostGet(G.wk, G.lv.i) : null;
   if (gh) ghostRecStart(G.S);
   G.acc = 0; G.inp = { gas: 0, gad: false, fan: false, drop: false, pop: false, winch: false, jet: false, servo: false, mag: false, pist: false }; G.resShown = false;
-  G.cam = null;
+  G.cam = G.shk = G.sparks = null; G.fdt = 0;
+  const from = G.phase === 'build' ? G.camB : null, S = G.S;
   setPhase('run');
+  mixStart(from, () => { const p = S.cabPos(); return [p.x, p.y]; }, 320, -1);   // камера едет от мастерской к заезду, машинка не прыгает
 }
 // кнопки «Водителя»: ракеты и вентиляторы — пока держат, сброс и шары — по нажатию
 const PADS = [
@@ -423,7 +445,34 @@ const PADS = [
   { k: 'winch', t: ['winch'], n: 'Лебёдка', svg: '<circle cx="8" cy="14" r="5"/><circle cx="8" cy="14" r="1.6" class="f"/><path d="M8 9L20 4M18 2.5l2 1.5-1.5 2"/>' }
 ];
 for (const w in WX) PADS.push(...WX[w].pads.filter((p) => !PADS.some((q) => q.k === p.k)));   // миры с шестого; keys — клавиши
+// запас на кнопке: [кольцо 0…1 — сколько осталось или насколько зарядилось, число — сколько штук]. Нет запаса — кнопка обычная
+const part1 = (a, b) => (b > 0 ? clamp(a / b, 0, 1) : 0);
+const PADQ = {
+  gad: (S) => [part1(S.rockets.reduce((a, r) => a + r.fuel, 0), S.rockets.length * PHYS.rocketFuel)],
+  jet: (S) => [part1(S.fuel, Math.max(S.fuel0, S.fuel))],
+  mag: (S) => [part1(S.charge, S.chargeMax)],
+  drop: (S) => [null, S.hooks.filter((h) => h.joint).length + S.claws.filter((h) => h.joint).length],
+  pop: (S) => [null, S.balloons.filter((b) => b.body && !b.popped).length],
+  up: (S) => [part1(S.air, S.airMax)],
+  torp: (S) => [null, S.torpQ.length],
+  cool: (S) => [part1(S.water, S.waterMax)],
+  turbo: (S) => { const t = S.t - S.turboAt; return [t < PHYS.turboT ? 1 - t / PHYS.turboT : part1(t - PHYS.turboT, PHYS.turboR)]; },
+  fire: (S) => [null, S.ammo],
+  jump: (S) => [part1(S.t - S.jumpAt, PHYS.jumpR)],
+  blink: (S) => [part1(S.t - S.blinkAt, PHYS.blinkR)],
+  chron: (S) => [part1(S.chg, PHYS.chronT)]
+};
+function padGauge(S) {
+  for (const b of G.pq || []) {
+    const [q, n] = PADQ[b.k](S), v = q === null ? n : Math.ceil(q * 48) / 48;
+    if (v === b.v) continue;   // на странице меняем, только когда есть что
+    b.v = v; b.el.classList.toggle('low', !v);
+    if (q === null) b.n.textContent = n; else b.el.style.setProperty('--q', v);
+  }
+}
 function bindPads() {
+  G.pq = [...$('#gFoot').querySelectorAll('.pad.gp')].filter((b) => PADQ[b.dataset.pad]).map((el) => ({ el, k: el.dataset.pad, v: null, n: el.querySelector('i') }));
+  padGauge(G.S);
   $('#gFoot').querySelectorAll('[data-pad]').forEach((b) => {
     const k = b.dataset.pad;
     const set = (on) => {
@@ -462,7 +511,7 @@ function keyInput() {
 }
 function showResult() {
   const S = G.S, won = S.state === 'won';
-  G.resShown = true;
+  G.resShown = true; toastOff();
   const el = $('#gRes');
   if (G.lv.endless) { showRun(S, el); return; }
   const st = simStars(S), tl = G.lv.trial;

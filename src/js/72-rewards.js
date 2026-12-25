@@ -137,7 +137,7 @@ function renderRewards(tab, from) {
 function rwPick(k, id) {
   const list = k === 'p' ? PAINTS : OUTFITS, x = pick(list, id), n = allStars();
   if (x.need > n) { sfx('no'); toast(`«${x.n}» откроется за ${x.need} ${plural(x.need, 'звезду', 'звезды', 'звёзд')} — осталось ${x.need - n}`, 2600); return; }
-  const s = skinGet(); store.set('skin', { p: k === 'p' ? x.id : s.p.id, h: k === 'h' ? x.id : s.h.id });
+  const s = skinGet(); store.set('skin', { p: k === 'p' ? x.id : s.p.id, h: k === 'h' ? x.id : s.h.id, t: nowS() });
   skinApply(); sfx('put');
   const y = window.scrollY; renderRewards(k); window.scrollTo(0, y);
 }

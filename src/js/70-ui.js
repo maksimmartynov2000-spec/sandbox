@@ -16,6 +16,7 @@ const ICO = {
   medal: '<svg viewBox="0 0 24 24"><path d="M8 3l2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="6"/><path d="M12 12.2l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" class="f"/></svg>',
   vol: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5z"/></svg>',
   save: '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" class="f"/></svg>',
@@ -187,6 +188,7 @@ function renderSettings() {
     else if (act === 'music') { setMusic(b.dataset.v === '1'); renderSettings(); }
     else if (act === 'ghost') { store.set('ghost', b.dataset.v === '1'); renderSettings(); }
     else if (act === 'save') renderSave();
+    else if (act === 'reset' && cloud.on()) toast('Звёзды есть в облаке и вернутся оттуда. Чтобы начать заново, сначала отключите личный код', 5000);
     else if (act === 'reset') {
       if (b.dataset.armed) { store.set('prog', Object.fromEntries(PROG_KEYS.map((k) => [k, {}]))); store.del('endless'); store.del('skip'); ghostClearAll(); skinApply(); closeSheet(); toast('Звёзды сброшены'); if (UI.view === 'home') renderHome(); }
       else { b.dataset.armed = '1'; b.textContent = 'Точно? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Сбросить звёзды'; } }, 3000); }
@@ -213,7 +215,7 @@ function renderCode() {
     }
     else if (act === 'load' && rd && rd.add) {
       const r = progRead($('#codeIn').value); if (!r) return;
-      store.set('prog', r.prog); closeSheet(); toast(`Добавлено звёзд: ${r.add}`, 3000);
+      store.set('prog', r.prog); closeSheet(); toast(`Добавлено звёзд: ${r.add}`, 3000); cloud.save();
       if (UI.view === 'home') renderHome();
     }
   });
@@ -238,6 +240,7 @@ $('#app').addEventListener('click', (e) => {
   else if (a === 'rwpick') rwPick(b.dataset.k, b.dataset.id);
   else if (a === 'rwback') { const f = UI.rwFrom; if (!f) renderHome(); else if (f[0] === 'trial' || f[0] === 'endless') renderTrials(f[2], f); else renderLevels(f[0], f[1]); }
   else if (a === 'save') renderSave();
+  else if (a === 'code') renderSave(true);
   else if (a === 'level') { if (b.classList.contains('off')) { toast('Сначала пройдите уровень ' + (+b.dataset.i - 1)); return; } openLevel(UI.mode, +b.dataset.i); }
   else if (a === 'lack') { const i = nextLack(UI.mode); if (i) { openLevel(UI.mode, i); toast(lackTxt(), 4200); } }
   else if (a === 'trials') renderWorlds('trial', b.dataset.w);

@@ -80,7 +80,7 @@ function renderHome() {
   const N = allStars(), nw = rwNew(), nn = nw.p + nw.h + nw.a, all = PAINTS.length + OUTFITS.length, on = all - PAINTS.concat(OUTFITS).filter((x) => x.need > N).length;
   $('#app').innerHTML = `<div class="home">
     <div class="hero"><canvas id="homeCv" aria-hidden="true"></canvas><div class="hero-t"><h1>Sandbox</h1><p>Собери машинку — и вперёд</p></div></div>
-    <header class="hbar"><button type="button" class="svb" data-act="save">${ICO.save}<span>${saveEmpty() ? 'Загрузить' : 'Сохранить'} прогресс</span>${saveBadge()}</button><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
+    <header class="hbar"><div class="svbs${saveEmpty() && !cloud.on() ? ' two' : ''}"><button type="button" class="svb" data-act="save">${cloud.on() ? ICO.cloud : ICO.save}<span>${cloud.on() ? 'Прогресс в облаке' : saveEmpty() ? 'Загрузить<s> прогресс</s>' : 'Сохранить прогресс'}</span>${saveBadge()}</button>${saveEmpty() && !cloud.on() ? '<button type="button" class="svb" data-act="code"><span>Войти по коду</span></button>' : ''}</div><button type="button" class="ib" data-act="settings" aria-label="Настройки">${ICO.gear}</button></header>
     <div class="hmenu">${contBtn()}
     <div class="tiles">${card('drive')}${card('auto')}
       ${tile('data-act="trials"', ICO.flag, 'Испытания', starTotal('trial'), LEVELS.trial.length * 3)}

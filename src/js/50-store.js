@@ -1,7 +1,7 @@
-// ===================== Хранение (только на этом устройстве) =====================
+// ===================== Хранение (на этом устройстве; копия в облаке — 57-cloud.js) =====================
 // Ключи btk:… (на github.io у всех приложений владельца один адрес — ключи не должны пересекаться).
 //   btk:prog            — звёзды: { drive: { 1: [1,1,0], … }, auto: {…}, drive2: {…}, auto2: {…} } (…2 — второй мир, …3 — третий, …4 — четвёртый, …5 — пятый)
-//   btk:m:<ряд>:<N>     — машинка, собранная на уровне (ряд — drive, auto, drive2, auto2, drive3, auto3, drive4, auto4, drive5, auto5)
+//   btk:m:<ряд>:<N>     — машинка, собранная на уровне: { cab, parts, t — когда менялась (с), r: 1 — пришла из облака и здесь не менялась } (ряд — drive, auto, drive2, auto2, drive3, auto3, drive4, auto4, drive5, auto5)
 //   btk:seen            — уровни, где подсказку уже закрыли: drive5 (первый мир), drive2:5 (со второго мира)
 //   btk:g:<ряд>:<N>     — призрак лучшего заезда уровня (76-ghost.js), btk:gidx — список уровней с призраками, btk:ghost — показывать ли
 //   btk:fails           — неудачные заезды подряд на уровне: { 'drive2:5': 3 } (после трёх — подсказка)
@@ -13,10 +13,12 @@
 //   btk:skin            — выбранные раскраска и наряд водителя: { p, h }; btk:stat — счётчики заездов, btk:ach — достижения, btk:rwSeen — что из наград уже видели (72-rewards.js)
 //   btk:tut             — обучение на первом уровне пройдено или пропущено (74-tutor.js)
 //   btk:theme, btk:sound, btk:music
+//   btk:cloud           — личный код и состояние облака, btk:dev — номер устройства для сервера (57-cloud.js); btk:garDel — машинки, удалённые из «Гаража»: { запись: когда, с }
 const KEY = 'btk:';
+let storeWatch = null;   // облако следит, что поменялось (78a-cloud-own.js)
 const store = {
   get(k, def) { try { const v = localStorage.getItem(KEY + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch (e) { return false; /* нет хранилища или места */ } },
+  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); if (storeWatch) storeWatch(k); return true; } catch (e) { return false; /* нет хранилища или места */ } },
   del(k) { try { localStorage.removeItem(KEY + k); } catch (e) { /* нет хранилища */ } }
 };
 

@@ -120,6 +120,7 @@ function boot() {
   $('#veil').addEventListener('click', closeSheet);
   const was = UPD_ON ? updGet() : null, back = was && /[?&]v=/.test(location.search) && was.st && NAV[(was.st.nav || [])[0]] ? was.st : null;
   if (back) try { updBack(back); } catch (e) { renderHome(); } else renderHome();
+  cloud.start();
   if (UPD_ON) {
     if (was && was.to === BUILD) updPut(null);   // обновились — молча: номер версии виден в настройках
     if (/[?&]v=/.test(location.search) && history.replaceState) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* не страшно */ } }
